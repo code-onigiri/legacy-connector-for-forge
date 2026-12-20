@@ -1,0 +1,64 @@
+# Twilight Forest's modern ids for the legacy Twilight Forest (1.7.10 TwilightForest, 1.12.2 twilightforest).
+# item: modern path, then the legacy English names it means (| between alternatives). Names equal to the modern path need no row.
+from	twilightforest
+item	steeleaf_ingot	Steeleaf
+item	cooked_venison	Venison Steak
+item	cooked_meef	Meef Steak
+item	raw_ironwood	Raw Ironwood Materials
+item	naga_chestplate	Naga Scale Tunic
+item	naga_leggings	Naga Scale Leggings
+item	twilight_scepter	Scepter of Twilight
+item	lifedrain_scepter	Scepter of Life Draining
+item	raven_feather	Raven's Feather
+item	ironwood_helmet	Ironwood Helm
+item	ironwood_chestplate	Ironwood Plate
+item	ironwood_leggings	Ironwood Legs
+item	ironwood_pickaxe	Ironwood Pick
+item	fiery_helmet	Fiery Helm
+item	fiery_chestplate	Fiery Plate
+item	fiery_leggings	Fiery Legs
+item	fiery_pickaxe	Fiery Pick
+item	steeleaf_helmet	Steeleaf Helm
+item	steeleaf_chestplate	Steeleaf Plate
+item	steeleaf_leggings	Steeleaf Legs
+item	steeleaf_pickaxe	Steeleaf Pick
+item	mazebreaker_pickaxe	Mazebreaker
+item	charm_of_life_1	Charm of Life I
+item	charm_of_life_2	Charm of Life II
+item	charm_of_keeping_1	Charm of Keeping I
+item	charm_of_keeping_2	Charm of Keeping II
+item	charm_of_keeping_3	Charm of Keeping III
+item	knightmetal_helmet	Knightly Helm
+item	knightmetal_chestplate	Knightly Plate
+item	knightmetal_leggings	Knightly Greaves
+item	knightmetal_boots	Knightly Boots
+item	knightmetal_sword	Knightly Sword
+item	knightmetal_pickaxe	Knightly Pick
+item	knightmetal_axe	Knightly Axe
+item	phantom_helmet	Phantom Helm
+item	phantom_chestplate	Phantom Plate
+item	yeti_helmet	Yeti Horned Helm
+item	yeti_chestplate	Yeti Jacket
+item	arctic_helmet	Arctic Hood
+item	arctic_chestplate	Arctic Jacket
+item	giant_pickaxe	Giant's Pickaxe
+item	giant_sword	Giant's Sword
+item	triple_bow	Tri-bow
+item	knightmetal_ring	Knightmetal Loop
+item	cube_talisman	Talisman of the Cube
+item	filled_magic_map	Magic Map
+item	filled_maze_map	Maze Map
+item	filled_ore_map	Maze/Ore Map
+item	magic_map	Blank Magic Map
+item	maze_map	Blank Maze Map
+item	ore_map	Blank Maze/Ore Map
+item	alpha_yeti_fur	Alpha Yeti Fur
+item	lamp_of_cinders	Lamp of Cinders
+tag	fiery_vial	fiery_blood|fiery_tears
+# id: modern path, then the old registry paths (1.12.2) the modern version renamed (| between alternatives); used where legacy code names
+# the native mod's content by id (API library object holders). Meta-variant blocks name their first variant.
+id	violet_force_field	force_field
+id	brown_thorns	thorns
+id	pink_castle_rune_brick	castle_rune_brick
+id	raw_ironwood	ironwood_raw
+id	frosted	frosty

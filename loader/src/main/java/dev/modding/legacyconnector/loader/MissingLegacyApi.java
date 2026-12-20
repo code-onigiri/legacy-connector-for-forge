@@ -1,0 +1,111 @@
+package dev.modding.legacyconnector.loader;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import org.objectweb.asm.ClassReader;
+
+/**
+ * A legacy add-on whose required mod is installed only as a native 1.21.1 mod of the same id, while the add-on is compiled against classes the
+ * legacy build of that mod has and the native one lacks (a 1.12.2 backport with its own package). The id check alone calls that dependency
+ * satisfied, and the add-on then fails on a missing class.
+ */
+final class MissingLegacyApi {
+    private MissingLegacyApi() {}
+
+    /**
+     * @param legacyIds what legacy jars, bridges and API libraries provide (lower case)
+     * @param nativeIds the native mods' ids
+     * @param jars      every jar whose classes are there at run time
+     * @param shim      whether the layer itself has a class
+     */
+    static List<LegacyDependencies.Problem> check(List<LegacyJar> checked, Set<String> legacyIds, Set<String> nativeIds, Collection<Path> jars, Predicate<String> shim) {
+        return check(checked, legacyIds, nativeIds, jars, shim, List.of());
+    }
+
+    /** As above; classes a provider takes from the user's copy of the legacy mod ({@link LegacyApiDonors}) count as present. */
+    static List<LegacyDependencies.Problem> check(List<LegacyJar> checked, Set<String> legacyIds, Set<String> nativeIds, Collection<Path> jars, Predicate<String> shim,
+            List<LegacyApiDonors.Donor> donors) {
+        List<LegacyDependencies.Problem> out = new ArrayList<>();
+        for (LegacyJar jar : checked) {
+            if (jar.version == null || jar.version == LegacyVersion.V1_20_1) continue;
+            for (LegacyModDecl mod : jar.mods) {
+                for (LegacyDependencies.Dep dep : LegacyDependencies.parse(mod.dependencies)) {
+                    String id = dep.id().toLowerCase(Locale.ROOT);
+                    if (!dep.required() || legacyIds.contains(id) || !nativeIds.contains(id)) continue;
+                    Set<String> missing = named(jar.existing(), id);
+                    missing.removeIf(shim);
+                    if (missing.isEmpty()) continue;
+                    for (Path p : jars) removePresent(p, missing);
+                    for (LegacyApiDonors.Donor d : donors) if (d.source() != null && d.legacyId().equalsIgnoreCase(dep.id())) removeDonated(d, missing);
+                    if (missing.isEmpty()) continue;
+                    String mc = jar.version.id(), example = missing.iterator().next();
+                    String name = mod.name != null && !mod.name.isBlank() ? mod.name : mod.legacyId;
+                    out.add(new LegacyDependencies.Problem(mod, new LegacyDependencies.Dep(dep.kind(), "the " + mc + " version of " + dep.id(), dep.range()),
+                            name + " requires the Minecraft " + mc + " version of " + dep.id() + ": the installed 1.21.1 one does not have its classes ("
+                                    + missing.size() + " missing, such as " + example.replace('/', '.') + "). Put the " + mc + " jar into mods/" + mc + "/", true));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The classes the jar uses but does not hold whose package names the mod ({@code com/x/<id>legacy/...}). */
+    static Set<String> named(Path jar, String id) {
+        Set<String> used = new TreeSet<>(), own = new HashSet<>();
+        String want = plain(id);
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            for (ZipEntry e : zip.stream().filter(n -> n.getName().endsWith(".class")).toList()) {
+                own.add(e.getName().substring(0, e.getName().length() - 6));
+                try (InputStream in = zip.getInputStream(e)) {
+                    ClassReader r = new ClassReader(in.readAllBytes());
+                    char[] buf = new char[r.getMaxStringLength()];
+                    for (int i = 1; i < r.getItemCount(); i++) {
+                        int at = r.getItem(i);
+                        if (at == 0 || r.readByte(at - 1) != 7) continue; // CONSTANT_Class
+                        String n = r.readUTF8(at, buf);
+                        if (n == null || n.startsWith("[")) continue;
+                        int slash = n.lastIndexOf('/');
+                        if (slash > 0 && plain(n.substring(0, slash)).contains(want)) used.add(n);
+                    }
+                } catch (RuntimeException bad) {
+                    // a class file ASM cannot read: the translator reports it
+                }
+            }
+        } catch (IOException e) {
+            return new TreeSet<>();
+        }
+        used.removeAll(own);
+        return used;
+    }
+
+    private static void removeDonated(LegacyApiDonors.Donor donor, Set<String> classes) {
+        try (ZipFile zip = new ZipFile(donor.source().path.toFile())) {
+            classes.removeIf(c -> LegacyApiDonors.matches(donor.patterns(), c + ".class") && zip.getEntry(c + ".class") != null);
+        } catch (IOException e) {
+            // unreadable: the translator reports it
+        }
+    }
+
+    private static void removePresent(Path jar, Set<String> classes) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            classes.removeIf(c -> zip.getEntry(c + ".class") != null);
+        } catch (IOException e) {
+            // unreadable: FML reports it
+        }
+    }
+
+    private static String plain(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/]", "");
+    }
+}

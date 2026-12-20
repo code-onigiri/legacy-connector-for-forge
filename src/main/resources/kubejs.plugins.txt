@@ -1,0 +1,1 @@
+dev.modding.legacyconnector.compat.kubejs.LegacyZenPlugin

@@ -1,0 +1,77 @@
+package dev.modding.legacyconnector.v1_12_2.bridge;
+
+import java.util.ArrayList;
+import java.util.List;
+import legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB;
+import legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge;
+import legacyconnector.v1_12_2.net.minecraftforge.event.world.GetCollisionBoxesEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * The collision boxes of a moving entity as 1.12.2 handlers of {@code GetCollisionBoxesEvent} see and change them. 1.12's
+ * {@code World.getCollisionBoxes} filled the list with the block boxes of the movement box and then posted the event, so a handler could
+ * add boxes (walk on a fluid's surface) and remove them (portal mods remove the wall behind an open portal, so the entity can step into the
+ * portal's plane and be teleported). Here the block shapes the modern movement gathers go through the same list; when no handler changed
+ * it, the modern shapes are kept as they are.
+ */
+public final class CollisionBoxes1122 {
+    private static final ThreadLocal<Boolean> IN = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+
+    private CollisionBoxes1122() {}
+
+    /** The block shapes {@code Entity.collectColliders} uses for {@code entity} in {@code box} (already expanded by the movement). */
+    public static Iterable<VoxelShape> blockCollisions(Entity entity, AABB box, Iterable<VoxelShape> shapes) {
+        if (entity == null || IN.get() || !MinecraftForge.EVENT_BUS.mcc$hasListeners(GetCollisionBoxesEvent.class)) return shapes;
+        var world = WorldBridge1122.wrap(entity.level());
+        var legacy = world == null ? null : EntityBridge1122.wrap(entity);
+        if (legacy == null) return shapes;
+        List<VoxelShape> modern = new ArrayList<>();
+        for (VoxelShape shape : shapes) modern.add(shape);
+        List<AxisAlignedBB> boxes = new ArrayList<>(modern.size());
+        for (VoxelShape shape : modern) {
+            for (AABB part : shape.toAabbs()) boxes.add(AxisAlignedBB.mcc$of(part));
+        }
+        List<AxisAlignedBB> before = new ArrayList<>(boxes);
+        if (!post(world, legacy, box, boxes)) return modern;
+        if (unchanged(before, boxes)) return modern;
+        List<VoxelShape> out = new ArrayList<>(boxes.size());
+        for (AxisAlignedBB b : boxes) if (b != null) out.add(Shapes.create(b.mcc$modern()));
+        return out;
+    }
+
+    /** An entity whose movement is zero: no block shapes are gathered, but 1.12 still posted the event for its box. */
+    public static void atRest(Entity entity) {
+        if (entity == null || IN.get() || !MinecraftForge.EVENT_BUS.mcc$hasListeners(GetCollisionBoxesEvent.class)) return;
+        var world = WorldBridge1122.wrap(entity.level());
+        var legacy = world == null ? null : EntityBridge1122.wrap(entity);
+        if (legacy == null) return;
+        post(world, legacy, entity.getBoundingBox(), new ArrayList<>());
+    }
+
+    private static boolean post(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy,
+            AABB box, List<AxisAlignedBB> boxes) {
+        IN.set(Boolean.TRUE);
+        try {
+            MinecraftForge.EVENT_BUS.post(new GetCollisionBoxesEvent(world, legacy, AxisAlignedBB.mcc$of(box), boxes));
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILURES.incrementAndGet() <= 3) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("A GetCollisionBoxesEvent handler failed", e);
+            }
+            return false;
+        } finally {
+            IN.set(Boolean.FALSE);
+        }
+    }
+
+    /** Whether the handlers left the list as it was (same boxes, same order). */
+    static boolean unchanged(List<AxisAlignedBB> before, List<AxisAlignedBB> after) {
+        if (before.size() != after.size()) return false;
+        for (int i = 0; i < before.size(); i++) if (before.get(i) != after.get(i)) return false;
+        return true;
+    }
+}

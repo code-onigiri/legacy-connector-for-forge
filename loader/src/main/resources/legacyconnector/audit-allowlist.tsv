@@ -1,0 +1,85 @@
+# Findings of the translation audit that are expected (docs/wiki/Diagnostics.md). kind <TAB> member pattern (display form, * wildcard) <TAB> reason. A reason is required.
+field-write-never-read	v1_12_2:net/minecraftforge/fml/common/ModMetadata.*	mod metadata is display-only; the layer builds the mod list entry from its own records
+field-write-never-read	v1_7_10:cpw/mods/fml/common/ModMetadata.*	mod metadata is display-only; the layer builds the mod list entry from its own records
+call-to-stub	v1_12_2:org/lwjgl/opengl/Display.*	the host owns the game window; legacy window calls are meant to do nothing
+call-to-stub	v1_7_10:org/lwjgl/opengl/Display.*	the host owns the game window; legacy window calls are meant to do nothing
+call-to-stub	*ColorizerFoliage.getFoliageColor*	the constant is the vanilla value of that colour
+vfield-read-constant	*GameSettings.mcc$get$anaglyph*	anaglyph 3D does not exist on 1.21.1; always off is the right answer
+vfield-read-constant	*GameSettings.mcc$get$fboEnable*	framebuffers are always on in 1.21.1
+vfield-write-dropped	*GameSettings.mcc$set$fboEnable*	framebuffers are always on in 1.21.1; the legacy switch has nothing to turn off
+override-removed-method	com/mojang/blaze3d/vertex/VertexConsumer.*	VertexConsumerBridge1201 adds addVertex/setColor/setUv... bridges to a class that declares vertex(DDD)
+override-removed-method	net/minecraft/data/*	data generators only run with --data, never in play (the mod ships its provider classes)
+facade-stub	*RegisterCapabilitiesEvent.register*	deliberate: a capability exists once CapabilityManager.get names it, nothing to register
+override-never-called	*IModGuiFactory.runtimeGuiCategories*	only the main config screen of a mod is used; FML's runtime option categories have no counterpart in 1.21.1
+override-never-called	*IModGuiFactory.getHandlerFor*	only the main config screen of a mod is used; FML's runtime option categories have no counterpart in 1.21.1
+override-never-called	*IFMLLoadingPlugin.getAccessTransformerClass*	loading plugins run at translation time (access transformers and coremods are applied by the loader), never as runtime calls
+override-never-called	*IFMLLoadingPlugin.getASMTransformerClass*	loading plugins run at translation time (access transformers and coremods are applied by the loader), never as runtime calls
+override-never-called	*IFMLLoadingPlugin.getModContainerClass*	loading plugins run at translation time (access transformers and coremods are applied by the loader), never as runtime calls
+override-never-called	*IFMLLoadingPlugin.getSetupClass*	loading plugins run at translation time (access transformers and coremods are applied by the loader), never as runtime calls
+override-never-called	*IFMLLoadingPlugin.injectData*	loading plugins run at translation time (access transformers and coremods are applied by the loader), never as runtime calls
+override-never-called	*IClassTransformer.transform*	coremod class transformers are applied by the loader at translation time
+override-never-called	*IConfigureNEI.getName*	NeiBridge only calls loadConfig; name and version are display strings of NEI's own plugin list
+override-never-called	*IConfigureNEI.getVersion*	NeiBridge only calls loadConfig; name and version are display strings of NEI's own plugin list
+override-never-called	*TileEntity.onDataPacket(Llegacyconnector/v1_6_4/*	1.6.4's description packet handler is found by reflection (Tiles164.find) and called by Tiles164.deliver
+override-never-called	*IChunkProvider.unloadQueuedChunks*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.canSave*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.saveChunks*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.saveExtraData*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.getLoadedChunkCount*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.makeString*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IChunkProvider.chunkExists*	chunk loading, saving and unloading belong to the host's chunk system; only provideChunk/populate of a legacy provider are used
+override-never-called	*IBlockAccess.extendedLevelsInChunkCache*	a Forge render-only height probe; 1.21.1 has no extended chunk sections
+call-to-stub	*Profiler.startSection*	profiler sections only time code; a no-op loses nothing
+call-to-stub	*Profiler.endSection*	profiler sections only time code; a no-op loses nothing
+call-to-stub	*Profiler.endStartSection*	profiler sections only time code; a no-op loses nothing
+call-to-stub	*Keyboard.enableRepeatEvents*	1.21.1 screens always receive key repeats
+call-to-stub	*RecipeSorter.register*	recipes are data pack entries; their registration order has no effect
+call-to-stub	*FMLCommonHandler.registerCrashCallable*	crash report sections only
+call-to-stub	*FMLCommonHandler.exitJava*	the host owns shutdown
+call-to-stub	*ProgressManager.pop*	loading bar bookkeeping
+override-never-called	*IBlockAccess.*	a mod's own IBlockAccess implementation (a world view or chunk cache) is only used by that mod's code; the layer never receives one to call
+override-never-called	*IEarlyMixinLoader.getMixinConfigs*	mixin loader hooks of a legacy mod are not run; its mixin configs are replaced or dropped at translation
+override-never-called	*ILateMixinLoader.getMixinConfigs*	mixin loader hooks of a legacy mod are not run; its mixin configs are replaced or dropped at translation
+override-never-called	*IChunkProvider.loadChunk*	loadChunk is the old name of provideChunk; the layer calls provideChunk and legacy providers forward loadChunk to it
+override-never-called	*NetworkMod.clientSideRequired*	a compatibility declaration (display only); the layer has its own client/server requirement rules
+override-never-called	*NetworkMod.serverSideRequired*	a compatibility declaration (display only); the layer has its own client/server requirement rules
+override-never-called	*BaseMod.getPriorities*	ModLoader load-order metadata; the layer loads mods in its own dependency order
+override-never-called	*LoadingDisplay.*	loading screen text and progress; the host owns the loading screens
+override-never-called	*ChunkSource.canSave*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*ChunkSource.getDebugInfo*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*ChunkSource.isChunkLoaded*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*ChunkSource.loadChunk*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*ChunkSource.save*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*ChunkSource.tick*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
+override-never-called	*IEarlyMixinLoader.*	mixin loader hooks of a legacy mod are not run; its mixin configs are replaced or dropped at translation
+override-never-called	*ILateMixinLoader.*	mixin loader hooks of a legacy mod are not run; its mixin configs are replaced or dropped at translation
+override-never-called	*ICrashCallable.*	crash report sections only
+field-read-never-updated	*EntityRenderer.anaglyphEnable*	anaglyph 3D does not exist on 1.21.1; always off is the right answer
+field-read-never-updated	*GameSettings.touchscreen*	touchscreen mode is off on a desktop game; the constant is the right answer
+call-to-constant-stub	v1_7_10:net/minecraft/entity/Entity.getCollisionBorderSize*	virtual call: a hosted mod entity answers with its own override (the host forwards it to getPickRadius); 0.1 is the 1.7.10 default for everything else
+call-to-constant-stub	v1_7_10:net/minecraft/entity/Entity.canAttackWithItem*	virtual call: a hosted mod entity answers with its own override (the host forwards it to skipAttackInteraction); true is the 1.7.10 default
+override-never-called	*IPlantable.getPlantMetadata*	1.7.10's ItemSeeds placed the plant with metadata 0 and never asked; only mods' own seed items call it, and their calls reach the override directly
+override-never-called	*BlockBush.getPlantMetadata*	same: no vanilla or Forge 1.7.10 caller; a mod calling it reaches the override directly
+override-never-called	*BlockReed.getPlantMetadata*	same: no vanilla or Forge 1.7.10 caller; a mod calling it reaches the override directly
+override-never-called	*ItemSeeds.getPlantMetadata*	same: 1.7.10's ItemSeeds.onItemUse placed the crop block with metadata 0
+override-never-called	*Block.idPicked(Lnet/minecraft/world/World;III)I	1.6.4 jars: BridgeMethods turns the override into a getItem bridge (forward/1.6.4/bridge-methods.tsv), which the layer calls; 1.7.10 jars have no idPicked in their game, the method is dead there too
+override-never-called	v1_12_2:net/minecraft/block/Block.canPlaceTorchOnTop*	the modern torch asks the block's face shape (sturdy top), which the layer derives from the legacy shape; no modern hook to forward to
+override-never-called	v1_12_2:net/minecraft/block/Block.isWood*	the modern counterpart is the logs block tag; tags are data, never forwarded from code
+override-never-called	v1_12_2:net/minecraft/block/BlockLog.isWood*	the modern counterpart is the logs block tag; tags are data, never forwarded from code
+call-to-constant-stub	v1_12_2:net/minecraft/block/Block.isFoliage*	the modern counterpart is the leaves block tag; false is right for blocks outside it
+call-to-constant-stub	v1_7_10:net/minecraft/block/Block.isFoliage*	the modern counterpart is the leaves block tag; false is right for blocks outside it
+override-never-called	v1_7_10:net/minecraft/block/Block.recolourBlock*	no vanilla or Forge 1.7.10 code calls it; paintbrushes and dye guns of mods call it on the block they hit and reach the override directly (vanilla coloured blocks answer in BlockColored)
+override-never-called	v1_7_10:net/minecraftforge/fluids/IFluidTank.getFluidAmount*	a tank object other mods call (BuildCraft/Waila-style displays); the layer reads getFluid().amount of a tile that is itself a tank and never needs the second view
+override-never-called	v1_7_10:net/minecraftforge/fluids/IFluidTank.getInfo*	mod-to-mod display call; the layer builds tank info through IFluidHandler.getTankInfo
+override-never-called	v1_7_10:net/minecraftforge/fluids/FluidTank.getFluidAmount*	same as IFluidTank.getFluidAmount
+override-never-called	v1_12_2:net/minecraftforge/fluids/IFluidTank.getFluidAmount*	a tank object other mods call; the layer reads getFluid().amount
+override-never-called	v1_12_2:net/minecraftforge/fluids/FluidTank.getFluidAmount*	same as IFluidTank.getFluidAmount
+override-never-called	v1_12_2:net/minecraftforge/fluids/capability/IFluidTankProperties.canDrain*	the modern handler has no per-tank drain query; the legacy handler's own drain enforces it
+override-never-called	v1_6_4:net/minecraftforge/liquids/ITankContainer.fill(I*	per-tank-index entry point called by other mods (pipes); the layer fills through the side-based fill
+override-never-called	v1_6_4:net/minecraftforge/liquids/ITankContainer.drain(II*	per-tank-index entry point called by other mods; the layer drains through the side-based drain
+override-never-called	v1_6_4:net/minecraftforge/liquids/ITankContainer.getTank*	the layer lists tanks through getTanks(side)
+override-never-called	v1_6_4:net/minecraftforge/liquids/ILiquidTank.*	the tank objects are read and written by the mods owning them; the layer goes through the tile's ITankContainer
+override-never-called	v1_6_4:net/minecraftforge/liquids/LiquidTank.*	same as ILiquidTank
+override-never-called	v1_12_2:net/minecraftforge/common/property/IUnlistedProperty.*	metadata (name, type, validation, string form) Forge used for registration and validation; the layer keeps values by property identity and the mod reads them from its own model code
+override-never-called	v1_12_2:net/minecraft/inventory/Slot.onCrafting(Lnet/minecraft/item/ItemStack;)V	vanilla Slot calls it only from the crafting-result slots (shim has them) and the two-argument onSlotChange
+override-never-called	v1_7_10:net/minecraft/inventory/Slot.onCrafting(Lnet/minecraft/item/ItemStack;)V	same as 1.12.2: only the crafting-result slots call it

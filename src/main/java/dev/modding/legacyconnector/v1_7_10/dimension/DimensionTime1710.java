@@ -1,0 +1,144 @@
+package dev.modding.legacyconnector.v1_7_10.dimension;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import legacyconnector.v1_7_10.net.minecraft.world.World;
+import legacyconnector.v1_7_10.net.minecraft.world.WorldProvider;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelTimeAccess;
+
+/**
+ * 1.7.10's time of a world, for the modern level that hosts it.
+ *
+ * <ul>
+ *   <li>A world's time came from its {@code worldInfo}, which mods replace by reflection: LOTR installs a {@code LOTRWorldInfo} on its
+ *   dimensions that runs LOTR's own clock. The server sent each world's own {@code getWorldTime()} to the players in it
+ *   ({@code S03PacketTimeUpdate}). Here the modern {@code ServerLevel.getDayTime()} answers that clock, which also syncs it to clients.</li>
+ *   <li>The sun's angle and the moon phase came from the provider: {@code provider.calculateCelestialAngle(worldTime, partial)},
+ *   {@code provider.getMoonPhase(worldTime)}. LOTR's Middle-earth day is 48000 ticks and its moon follows the Shire date. A legacy
+ *   dimension whose provider overrides either one gets it for the modern level's {@code getTimeOfDay} / {@code getMoonPhase}, on both
+ *   sides, so the sky, sky light, night mobs and beds agree with the mod.</li>
+ *   <li>Sleeping through the night ended with {@code provider.resetRainAndThunder()} (LOTR advances its clock to the morning there).</li>
+ * </ul>
+ */
+public final class DimensionTime1710 {
+    private static final ThreadLocal<Boolean> ACTIVE = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final Map<ResourceKey<Level>, Boolean> LEGACY = new ConcurrentHashMap<>();
+
+    /** Per provider class: overrides calculateCelestialAngle, getMoonPhase, resetRainAndThunder. */
+    private static final ClassValue<boolean[]> OVERRIDES = new ClassValue<>() {
+        @Override
+        protected boolean[] computeValue(Class<?> type) {
+            return new boolean[] {declares(type, "calculateCelestialAngle", long.class, float.class), declares(type, "getMoonPhase", long.class),
+                    declares(type, "resetRainAndThunder")};
+        }
+    };
+
+    private DimensionTime1710() {}
+
+    /** Whether a provider class (below the shim's own WorldProvider) declares this method. */
+    static boolean declares(Class<?> type, String name, Class<?>... params) {
+        for (Class<?> k = type; k != null && k != WorldProvider.class && k != Object.class; k = k.getSuperclass()) {
+            try {
+                k.getDeclaredMethod(name, params);
+                return true;
+            } catch (NoSuchMethodException ignored) {
+                // keep looking up
+            } catch (LinkageError e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    public static boolean overridesCelestialAngle(WorldProvider provider) {
+        return provider != null && OVERRIDES.get(provider.getClass())[0];
+    }
+
+    public static boolean overridesMoonPhase(WorldProvider provider) {
+        return provider != null && OVERRIDES.get(provider.getClass())[1];
+    }
+
+    /** The provider's angle for this time, or the modern one when it keeps vanilla's or fails. */
+    static float celestialAngle(WorldProvider provider, long worldTime, float partialTick, float nativeAngle) {
+        if (!overridesCelestialAngle(provider)) return nativeAngle;
+        float angle = provider.calculateCelestialAngle(worldTime, partialTick);
+        return Float.isFinite(angle) ? angle : nativeAngle;
+    }
+
+    static int moonPhase(WorldProvider provider, long worldTime, int nativePhase) {
+        if (!overridesMoonPhase(provider)) return nativePhase;
+        return Math.floorMod(provider.getMoonPhase(worldTime), 8);
+    }
+
+    private static boolean legacyDimension(Level level) {
+        return LEGACY.computeIfAbsent(level.dimension(), key -> LegacyDimensions.idOf(key.location()) != null);
+    }
+
+    /** The legacy view a level already has (only a level legacy code reached can carry a mod's world info), or null. */
+    private static World view(Level level) {
+        if (dev.modding.legacyconnector.core.perf.Perf.WORLD_VIEW_CACHE) {
+            return ((dev.modding.legacyconnector.core.perf.LegacySlot) level).legacyconnector$slot1710() instanceof World w ? w : null;
+        }
+        return legacyDimension(level) ? World.mcc$wrap(level) : null;
+    }
+
+    /** {@code Level.getDayTime()} of a server level: the clock of a mod's world info, as 1.7.10's {@code getWorldTime} read it. */
+    public static long dayTime(Level level, long nativeTime) {
+        if (level.isClientSide() || ACTIVE.get()) return nativeTime;
+        World view = view(level);
+        if (view == null) return nativeTime;
+        ACTIVE.set(Boolean.TRUE);
+        try {
+            return view.mcc$modWorldTime(nativeTime);
+        } catch (RuntimeException | LinkageError e) {
+            return nativeTime;
+        } finally {
+            ACTIVE.set(Boolean.FALSE);
+        }
+    }
+
+    private static WorldProvider provider(Level level, World view) {
+        return legacyDimension(level) ? World.mcc$get$provider(view) : null;
+    }
+
+    /** {@code getTimeOfDay}: the provider's celestial angle for the world's time. */
+    public static float timeOfDay(LevelTimeAccess access, float partialTick, float nativeAngle) {
+        if (ACTIVE.get() || !(access instanceof Level level) || !legacyDimension(level)) return nativeAngle;
+        ACTIVE.set(Boolean.TRUE);
+        try {
+            World view = World.mcc$wrap(level);
+            return celestialAngle(provider(level, view), view.getWorldTime(), partialTick, nativeAngle);
+        } catch (RuntimeException | LinkageError e) {
+            return nativeAngle;
+        } finally {
+            ACTIVE.set(Boolean.FALSE);
+        }
+    }
+
+    /** {@code getMoonPhase}: the provider's moon phase for the world's time. */
+    public static int moonPhase(LevelTimeAccess access, int nativePhase) {
+        if (ACTIVE.get() || !(access instanceof Level level) || !legacyDimension(level)) return nativePhase;
+        ACTIVE.set(Boolean.TRUE);
+        try {
+            World view = World.mcc$wrap(level);
+            return moonPhase(provider(level, view), view.getWorldTime(), nativePhase);
+        } catch (RuntimeException | LinkageError e) {
+            return nativePhase;
+        } finally {
+            ACTIVE.set(Boolean.FALSE);
+        }
+    }
+
+    /** Everyone woke up after sleeping through the night: 1.7.10's {@code wakeAllPlayers} ended with the provider's resetRainAndThunder. */
+    public static void wokeUp(Level level) {
+        if (!legacyDimension(level)) return;
+        try {
+            WorldProvider provider = provider(level, World.mcc$wrap(level));
+            if (provider != null && OVERRIDES.get(provider.getClass())[2]) provider.resetRainAndThunder();
+        } catch (RuntimeException | LinkageError e) {
+            // the modern wake-up goes on
+        }
+    }
+}

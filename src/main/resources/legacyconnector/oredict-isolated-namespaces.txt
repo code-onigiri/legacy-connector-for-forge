@@ -1,0 +1,5 @@
+# Mods whose items never join legacy ore dictionary names through modern tags (OreDictBridge): a mod listed here keeps its
+# materials to itself, even when it tags them with the shared c: tags (c:gems/topaz would otherwise put its topaz into gemTopaz
+# next to other mods' topaz). One item namespace per line.
+# Pastel: its gems and materials are its own (user rule, 2026-12-11).
+pastel

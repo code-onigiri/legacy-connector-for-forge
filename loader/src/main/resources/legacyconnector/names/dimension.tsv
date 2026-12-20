@@ -1,0 +1,22 @@
+# Shipped names of legacy mod dimensions (core/NameMappings, docs/wiki/Name-Mappings.md): modid<TAB>dimension id<TAB>name. Only ids a
+# mod registered with its default config in a server run (tools/dev/names_add.py); sorted, tools/dev/check_name_lists.py checks it.
+abyssalcraft	50	abyssal_wasteland
+abyssalcraft	51	dreadlands
+abyssalcraft	52	omothol
+abyssalcraft	53	dark_realm
+alfheim	-106	niflheim
+alfheim	-105	alfheim
+alfheim	-104	domains
+alfheim	-103	helheim
+candycraftmod	23	candy_world
+candycraftmod	24	candy_void
+chromaticraft	60	chroma_dimension
+eternalfrost	4	freezer
+lotr	100	middle_earth
+lotr	101	utumno
+shadowworld	-45	shadow
+shadowworld	-44	cookie
+shadowworld	-43	angel
+thaumcraft	-42	outer_lands
+thaumichorizons	69	pocket_plane
+thaumictinkerer	-19	bedrock

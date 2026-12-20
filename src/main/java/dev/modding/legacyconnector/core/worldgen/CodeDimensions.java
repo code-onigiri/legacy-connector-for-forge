@@ -1,0 +1,167 @@
+package dev.modding.legacyconnector.core.worldgen;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.Lifecycle;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.dimension.LevelStem;
+import dev.modding.legacyconnector.core.pack.GeneratedPack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Dimension types and dimensions legacy mods make in code, written as data (any version; 1.18 made both data). Each version adds a {@link Source}
+ * that fills two empty registries the way its mods register (1.16.5: the mods' mixins of {@code DimensionType.registerBuiltin} and {@code
+ * defaultDimensions}, {@code v1_16_5/world/ModDimensions1165}); while the generated data pack is written every source runs once and what it
+ * registered becomes {@code data/<ns>/dimension_type/<id>.json} ({@link DimensionType#DIRECT_CODEC}) and {@code data/<ns>/dimension/<id>.json}.
+ * Legacy generators were made from the world seed, which a data file cannot hold: the dimension's generator is written as a {@link
+ * CodeDimensionGenerator} naming the source and the dimension ({@link ChunkGenerator#CODEC} with {@link RegistryOps}), which runs the source again
+ * for each world's seed ({@link #generator}) and forwards to the generator it makes. A source that throws is logged; the others are still written.
+ */
+public final class CodeDimensions {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
+
+    /**
+     * One version's dimension registrations. Registers into the two registries; {@code registries} holds biomes, noise settings and the rest; {@code seed}
+     * is the world seed to make the generators with (0 while the files are written, the world's when a world asks). Called on any thread, once per call.
+     */
+    public interface Source {
+        void collect(MappedRegistry<DimensionType> types, MappedRegistry<LevelStem> stems, RegistryAccess registries, long seed);
+    }
+
+    private record Named(String label, Source source) {
+    }
+
+    private static final List<Named> SOURCES = new ArrayList<>();
+    private static boolean installed;
+
+    private CodeDimensions() {
+    }
+
+    /** Adds a version's source (label: for the log, e.g. "1.16.5"); the pack contributor is installed with the first. */
+    public static synchronized void addSource(String label, Source source) {
+        for (Named n : SOURCES) if (n.label.equals(label)) return;
+        SOURCES.add(new Named(label, source));
+        if (installed) return;
+        installed = true;
+        GeneratedPack.addContributor((type, out) -> {
+            if (type == PackType.SERVER_DATA) files(out);
+        });
+    }
+
+    private static synchronized List<Named> sources() {
+        return List.copyOf(SOURCES);
+    }
+
+    static void files(Map<String, Supplier<byte[]>> out) {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        RegistryAccess registries = server != null ? server.registryAccess() : RegistryAccess.EMPTY;
+        MappedRegistry<DimensionType> types = new MappedRegistry<>(Registries.DIMENSION_TYPE, Lifecycle.stable());
+        MappedRegistry<LevelStem> made = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());
+        // the stems as written: each dimension's generator made again per world seed by the source that made it
+        MappedRegistry<LevelStem> stems = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());
+        for (Named n : sources()) {
+            try {
+                n.source.collect(types, made, registries, 0L);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("{} mods' dimension types or dimensions could not be made", n.label, e);
+            }
+            for (var e : made.entrySet()) {
+                if (stems.containsKey(e.getKey())) continue;
+                register(stems, e.getKey(), new LevelStem(e.getValue().type(), new CodeDimensionGenerator(n.label, e.getKey().location())));
+            }
+        }
+        write(out, types, stems, RegistryOps.create(JsonOps.INSTANCE, registries));
+    }
+
+    /**
+     * The generator a source makes for its dimension {@code id} with {@code seed} (a world's), or null (no such source or dimension, or it threw:
+     * logged). {@code registries}: the world's, or null without a server (a source that needs them then makes nothing).
+     */
+    public static ChunkGenerator generator(String label, ResourceLocation id, long seed, RegistryAccess registries) {
+        Source source = null;
+        for (Named n : sources()) if (n.label.equals(label)) source = n.source;
+        if (source == null) {
+            LOG.warn("The dimension {} was made by {} mods, which are not loaded; it uses the vanilla overworld generator", id, label);
+            return null;
+        }
+        MappedRegistry<DimensionType> types = new MappedRegistry<>(Registries.DIMENSION_TYPE, Lifecycle.stable());
+        MappedRegistry<LevelStem> stems = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());
+        try {
+            source.collect(types, stems, registries, seed);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.error("{} mods could not make the dimension {} for seed {}; it uses the vanilla overworld generator", label, id, seed, e);
+            return null;
+        }
+        LevelStem stem = stems.get(id);
+        if (stem == null) {
+            LOG.warn("{} mods no longer make the dimension {}; it uses the vanilla overworld generator", label, id);
+            return null;
+        }
+        return stem.generator();
+    }
+
+    /** Registers {@code value} under {@code key} unless the key is taken (a source's registries are shared; the first wins). */
+    public static <T> boolean register(MappedRegistry<T> registry, ResourceKey<T> key, T value) {
+        if (registry.containsKey(key)) return false;
+        registry.register(key, value, Lifecycle.stable());
+        return true;
+    }
+
+    /** Writes the types and stems (null: none); returns how many files. */
+    public static int write(Map<String, Supplier<byte[]>> out, Registry<DimensionType> types, Registry<LevelStem> stems, RegistryOps<JsonElement> ops) {
+        int files = 0;
+        for (var e : types.entrySet()) {
+            ResourceLocation id = e.getKey().location();
+            var json = DimensionType.DIRECT_CODEC.encodeStart(ops, e.getValue());
+            if (json.error().isPresent()) {
+                LOG.warn("The dimension type {} cannot be written as data: {}", id, json.error().get().message());
+                continue;
+            }
+            put(out, "data/" + id.getNamespace() + "/dimension_type/" + id.getPath() + ".json", json.getOrThrow(false, s -> {}));
+            files++;
+        }
+        if (stems == null) return files;
+        for (var e : stems.entrySet()) {
+            ResourceLocation id = e.getKey().location();
+            LevelStem stem = e.getValue();
+            ResourceLocation type = stem.type().unwrapKey().map(ResourceKey::location).orElseGet(() -> types.getKey(stem.type().value()));
+            if (type == null) {
+                LOG.warn("The dimension {} names a dimension type that was not registered; it is not written", id);
+                continue;
+            }
+            var generator = ChunkGenerator.CODEC.encodeStart(ops, stem.generator());
+            if (generator.error().isPresent()) {
+                LOG.warn("The generator of the dimension {} cannot be written as data: {}", id, generator.error().get().message());
+                continue;
+            }
+            JsonObject json = new JsonObject();
+            json.addProperty("type", type.toString());
+            json.add("generator", generator.getOrThrow(false, s -> {}));
+            put(out, "data/" + id.getNamespace() + "/dimension/" + id.getPath() + ".json", json);
+            files++;
+        }
+        if (files > 0) LOG.info("{} dimension type(s) and dimension(s) of legacy mods written as data", files);
+        return files;
+    }
+
+    private static void put(Map<String, Supplier<byte[]>> out, String path, JsonElement json) {
+        byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+        out.put(path, () -> bytes);
+    }
+}

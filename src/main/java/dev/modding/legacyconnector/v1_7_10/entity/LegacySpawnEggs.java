@@ -1,0 +1,84 @@
+package dev.modding.legacyconnector.v1_7_10.entity;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import dev.modding.legacyconnector.core.registry.LegacyRegistrar;
+
+/**
+ * FML global entity eggs ({@code registerGlobalEntityID} with colours) as modern spawn eggs: one item per legacy mob,
+ * with the mod's colours, in the spawn egg tab.
+ */
+public final class LegacySpawnEggs {
+    private static final List<ResourceLocation> EGGS = new CopyOnWriteArrayList<>();
+
+    private LegacySpawnEggs() {}
+
+    @SuppressWarnings("unchecked")
+    public static synchronized void register(LegacyHosts.Info info, int background, int foreground) {
+        if (info == null || !info.kind().living()) return;
+        ResourceLocation id = new ResourceLocation(info.id().getNamespace(), info.id().getPath() + "_spawn_egg");
+        if (BuiltInRegistries.ITEM.containsKey(id)) return;
+        EntityType<? extends Mob> type = (EntityType<? extends Mob>) info.type();
+        Supplier<EntityType<? extends Mob>> supplier = () -> type;
+        LegacyRegistrar.register(BuiltInRegistries.ITEM, id, new Egg(supplier, background, foreground, type));
+        EGGS.add(id);
+    }
+
+    /**
+     * A legacy egg for a vanilla mob: nothing when 1.21 has an egg for it (its own colours win), else a layer egg ({@code legacyconnector:<path>_spawn_egg})
+     * for a mob type (the giant). Other types get none.
+     */
+    @SuppressWarnings("unchecked")
+    public static synchronized void registerVanilla(EntityType<?> type, int background, int foreground) {
+        if (type == null || net.minecraft.world.item.SpawnEggItem.byId(type) != null) return;
+        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        ResourceLocation id = new ResourceLocation(dev.modding.legacyconnector.LegacyConnector.MOD_ID, key.getPath() + "_spawn_egg");
+        // mob types only: every type outside MISC is a mob, and the MISC mobs (golems, villagers) have 1.21 eggs; a lightning bolt gets none
+        if (BuiltInRegistries.ITEM.containsKey(id) || type.getCategory() == net.minecraft.world.entity.MobCategory.MISC) return;
+        EntityType<? extends Mob> mob = (EntityType<? extends Mob>) type;
+        LegacyRegistrar.register(BuiltInRegistries.ITEM, id, new Egg(() -> mob, background, foreground, type));
+        EGGS.add(id);
+    }
+
+    public static List<ResourceLocation> ids() {
+        return List.copyOf(EGGS);
+    }
+
+    public static void addToTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() != CreativeModeTabs.SPAWN_EGGS) return;
+        for (ResourceLocation id : EGGS) event.accept(dev.modding.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, id));
+    }
+
+    /** Generated item models (the vanilla spawn egg template; NeoForge tints its two layers). */
+    public static void contributeModels(Map<String, Supplier<byte[]>> out) {
+        byte[] model = "{\"parent\":\"minecraft:item/template_spawn_egg\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (ResourceLocation id : EGGS) out.put("assets/" + id.getNamespace() + "/models/item/" + id.getPath() + ".json", () -> model);
+    }
+
+    private static final class Egg extends ForgeSpawnEggItem {
+        private final EntityType<?> type;
+
+        Egg(Supplier<EntityType<? extends Mob>> supplier, int background, int foreground, EntityType<?> type) {
+            super(supplier, background, foreground, dev.modding.legacyconnector.core.host.HostProperties.item());
+            this.type = type;
+        }
+
+        @Override
+        public Component getName(ItemStack stack) {
+            Component entity = LegacyHosts.displayName(type);
+            return Component.translatable("legacyconnector.spawn_egg", entity != null ? entity : type.getDescription());
+        }
+    }
+}

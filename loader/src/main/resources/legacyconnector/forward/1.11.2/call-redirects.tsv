@@ -1,0 +1,24 @@
+# Call redirects of 1.11.2 jars (see ForwardRedirects; same format as forward/1.6.4/call-redirects.tsv). Class names are the 1.12.2 ones (class-renames.tsv applies first).
+# {S} = the 1.12.2 shim prefix. Kind special = invokespecial only (a super call), the rest of the kinds as in 1.6.4.
+# --- registration: GameRegistry.register left Forge in 1.12 (registry events only)
+static	net/minecraftforge/fml/common/registry/GameRegistry	register	(L{S}net/minecraftforge/registries/IForgeRegistryEntry;)L{S}net/minecraftforge/registries/IForgeRegistryEntry;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	register
+static	net/minecraftforge/fml/common/registry/GameRegistry	register	(L{S}net/minecraftforge/registries/IForgeRegistryEntry;L{S}net/minecraft/util/ResourceLocation;)L{S}net/minecraftforge/registries/IForgeRegistryEntry;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	register
+# --- recipes in code (1.12: registry entries with names)
+static	net/minecraftforge/fml/common/registry/GameRegistry	addRecipe	(L{S}net/minecraft/item/crafting/IRecipe;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipe
+static	net/minecraftforge/fml/common/registry/GameRegistry	addRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addShapedRecipe0
+static	net/minecraftforge/fml/common/registry/GameRegistry	addShapedRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)L{S}net/minecraft/item/crafting/IRecipe;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addShapedRecipe
+static	net/minecraftforge/fml/common/registry/GameRegistry	addShapelessRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addShapelessRecipe0
+static	net/minecraft/item/crafting/CraftingManager	getInstance	()L{S}net/minecraft/item/crafting/CraftingManager;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	craftingManager
+virtual	*	getRecipeList	()Ljava/util/List;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	getRecipeList
+virtual	*	addRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)L{S}net/minecraft/item/crafting/ShapedRecipes;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeShaped
+virtual	*	addShapelessRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)L{S}net/minecraft/item/crafting/ShapelessRecipes;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeShapeless
+virtual	*	addRecipe	(L{S}net/minecraft/item/crafting/IRecipe;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeRecipe
+# --- super calls of the overridden 1.11 hooks (the bridge methods call the mod's override, so the shim's default must not call back)
+special	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	superSubItems
+special	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	superSubBlocks
+special	*	getDrops	(L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/block/state/IBlockState;I)Ljava/util/List;	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	superDrops
+# --- tile renderers: calls of 1.11's renderTileEntityAt/renderTileEntityFast (1.12 added the alpha); super calls reach 1.11's empty base method
+virtual	*	renderTileEntityAt	(L{S}net/minecraft/tileentity/TileEntity;DDDFI)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	renderTileEntityAt
+special	*	renderTileEntityAt	(L{S}net/minecraft/tileentity/TileEntity;DDDFI)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	superRenderTileEntityAt
+virtual	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	renderTileEntityFast
+special	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	dev/modding/legacyconnector/v1_11_2/bridge/Redirects1112	superRenderTileEntityFast

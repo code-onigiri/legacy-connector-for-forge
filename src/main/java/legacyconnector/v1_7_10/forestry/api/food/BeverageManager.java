@@ -1,0 +1,8 @@
+// Forestry 4.x API (1.7.10), re-implemented for the Forestry bridge (LibraryBridges "forestry"); behaviour as in Forestry's own API.
+package legacyconnector.v1_7_10.forestry.api.food;
+
+public class BeverageManager {
+    public static IBeverageEffect[] effectList = new IBeverageEffect[128];
+    public static IInfuserManager infuserManager;
+    public static IIngredientManager ingredientManager;
+}

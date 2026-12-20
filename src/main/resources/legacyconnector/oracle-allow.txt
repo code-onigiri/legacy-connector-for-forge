@@ -1,0 +1,41 @@
+# Intended differences of the shim's vanilla objects from 1.7.10's own classes (OracleSelfTest): regular expressions matched (find) against
+# "<kind> <name> <query>: 1.7.10=<value> shim=<value>". Each entry says why the shim answers differently.
+#
+# The oracle runs the VANILLA 1.7.10 jar, without Forge's patches: answers Forge added to vanilla classes show the shim base class's default on
+# the oracle side. Forge 1.7.10 made stairs solid on their full sides (isSideSolid) and logs wood (isWood).
+^block minecraft:\w+_stairs isSideSolid
+^block minecraft:log2? isWood
+# The same for Forge's top-slab rule (the top of an upper slab is solid): the shim's Block.isSideSolid tests for the shim's BlockSlab, which
+# the oracle's copy of BlockSlab is not.
+^block minecraft:(stone|wooden)_slab isSideSolid#(8|9|1[0-5])/1:
+# Shapes, survival and placement come from the modern block (1.21 shapes and survival rules), which the world actually uses.
+^block \S+ (selectedBox|collisionBox)
+^block \S+ (canBlockStay|canPlaceBlockAt)
+^block minecraft:(wooden_door|iron_door|daylight_detector|cocoa|flower_pot|skull|snow_layer) getBlocksMovement
+^block minecraft:snow_layer isReplaceable
+# Drop counts that 1.7.10 rolled: the oracle and the shim draw different random numbers.
+^block \S+ quantityDroppedWithBonus
+# Redstone torches have no metadata 0 in 1.7.10 (they are placed facing 1-5); metadata 0 has no answer to compare.
+^block minecraft:(unlit_)?redstone_torch \w+#0[/:]
+# Modern features the 1.21 block has (a block that gives power is no normal cube; a block entity block cannot be silk harvested) and 1.7.10's did not: cake and jukebox comparator output, the jukebox's state (1.7.10's tile cast throws
+# in the oracle), the noteblock's block entity.
+^block minecraft:(cake|jukebox) (comparator|hasComparatorInputOverride|canProvidePower)
+^block minecraft:jukebox (isNormalCube|isSideSolid)
+^block minecraft:noteblock (hasTileEntity|canSilkHarvest)
+# Leaves: 1.7.10 answered isOpaqueCube from the fancy-graphics setting (true on a server); the shim answers the modern block.
+^block minecraft:leaves2? isOpaqueCube
+# Technical blocks 1.7.10 left unnamed (tile.null); the shim gives them names.
+^block minecraft:(piston_head|piston_extension|end_portal) getUnlocalizedName
+# Tools: harvest levels and dig speeds come from 1.21's tool tags (an axe mines ladders and melons, a hoe leaves, a shovel clay quickly).
+^item minecraft:\w+_(axe|shovel|hoe|pickaxe|sword) (canHarvestBlock|getDigSpeed)
+# Stack sizes, subtypes and creative lists follow the modern items the shim maps each legacy item to (a modern item per subtype, 1.21 stack
+# sizes; block items 1.7.10 had for technical blocks do not exist).
+^item \S+ getItemStackLimit
+^item \S+ getHasSubtypes
+^item minecraft:(bed|skull|spawn_egg) getSubItems
+# Potions are data components in 1.21: the glint, the creative list and brewing come from the modern potion system.
+^item minecraft:potion (hasEffect|getSubItems)
+^item minecraft:fish getPotionEffect
+# The modern brewing stand has a fifth slot (blaze powder fuel), and the vanilla stand's sided view answers the modern stand's own faces
+# (fuel from the sides, the ingredient from the bottom too, bottles out only when brewed).
+^tile TileEntityBrewingStand (getSizeInventory|getAccessibleSlotsFromSide|canExtractItem|canInsertItem)

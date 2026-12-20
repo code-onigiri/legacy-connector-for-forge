@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.modding.legacyconnector.mixin.compat",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.modding.legacyconnector.mixinplugin.LegacyMixinPlugin",
+  "mixins": [
+  ],
+  "client": [
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

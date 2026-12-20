@@ -1,0 +1,5 @@
+# Extra terrain relief for hosted legacy mod dimensions (DimensionRelief): <modern dimension id> TAB <amplitude in blocks>.
+# The terrain the mod's own generator made rises and falls by up to the amplitude over smooth hills about a hundred blocks across,
+# before the mod's decoration runs; fluid fills back up to the dimension's water level. Overridden per pack by worldgen.dimensionRelief.
+# Nearly flat swamp dimension: a little height so its marshes and islands are not one plane at the water line.
+thebetweenlands:betweenlands	4

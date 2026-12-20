@@ -1,0 +1,251 @@
+package dev.modding.legacyconnector.v1_7_10.bridge;
+
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Mob;
+import dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
+
+/**
+ * 1.7.10 coremod places of mobs, villager and item sounds, legacy path requests and pane connections (round 7). Generic: keyed by the vanilla method
+ * a coremod patched, never by mod. Each place is a no-op unless the loader listed a hook for its key.
+ */
+public final class CoremodSitesMobs {
+    private static final Class<?> BLOCK = legacyconnector.v1_7_10.net.minecraft.block.Block.class;
+    private static final Class<?> WORLD = legacyconnector.v1_7_10.net.minecraft.world.World.class;
+    private static final Class<?> ENTITY = legacyconnector.v1_7_10.net.minecraft.entity.Entity.class;
+    private static final Class<?> LIVING = legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving.class;
+    private static final Class<?> LIVING_DATA = legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData.class;
+    private static final Class<?> VILLAGER = legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityVillager.class;
+    private static final Class<?> PATH = legacyconnector.v1_7_10.net.minecraft.pathfinding.PathEntity.class;
+
+    private CoremodSitesMobs() {}
+
+    /** A mob class of 1.7.10 and the 1.21.1 class whose instances ran its method (subclasses included, as the legacy super calls did). */
+    public record ForClass(Class<?> modern, Site site) {}
+
+    private static ForClass attributes(String legacy, Class<?> modern) {
+        return new ForClass(modern, CoremodSites.site("mob attributes set up (" + legacy.substring(legacy.lastIndexOf('/') + 1) + ")",
+                new Class<?>[] {LIVING}, legacy + ".func_110147_ax()V#tail"));
+    }
+
+    /**
+     * EntityXxx.applyEntityAttributes, last thing (1.7.10 ran it in the constructor, before a saved mob's NBT was read): the hook sets attribute base
+     * values or modifiers. Replayed when a mob that was not loaded from disk joins a server level (a loaded mob's saved attributes win, as in 1.7.10).
+     * Ordered from the base class down, as the super calls ran. Value: the mob.
+     */
+    private static final List<ForClass> ATTRIBUTES = List.of(
+            attributes("net/minecraft/entity/EntityLiving", Mob.class),
+            attributes("net/minecraft/entity/monster/EntityMob", net.minecraft.world.entity.monster.Monster.class),
+            attributes("net/minecraft/entity/monster/EntityZombie", net.minecraft.world.entity.monster.Zombie.class),
+            attributes("net/minecraft/entity/monster/EntityPigZombie", net.minecraft.world.entity.monster.ZombifiedPiglin.class),
+            attributes("net/minecraft/entity/monster/EntitySkeleton", net.minecraft.world.entity.monster.AbstractSkeleton.class),
+            attributes("net/minecraft/entity/monster/EntitySpider", net.minecraft.world.entity.monster.Spider.class),
+            attributes("net/minecraft/entity/monster/EntityCaveSpider", net.minecraft.world.entity.monster.CaveSpider.class),
+            attributes("net/minecraft/entity/monster/EntityCreeper", net.minecraft.world.entity.monster.Creeper.class),
+            attributes("net/minecraft/entity/monster/EntityEnderman", net.minecraft.world.entity.monster.EnderMan.class),
+            attributes("net/minecraft/entity/monster/EntityBlaze", net.minecraft.world.entity.monster.Blaze.class),
+            attributes("net/minecraft/entity/monster/EntityGiantZombie", net.minecraft.world.entity.monster.Giant.class),
+            attributes("net/minecraft/entity/monster/EntitySilverfish", net.minecraft.world.entity.monster.Silverfish.class),
+            attributes("net/minecraft/entity/monster/EntityWitch", net.minecraft.world.entity.monster.Witch.class),
+            attributes("net/minecraft/entity/monster/EntitySlime", net.minecraft.world.entity.monster.Slime.class),
+            attributes("net/minecraft/entity/monster/EntityGhast", net.minecraft.world.entity.monster.Ghast.class),
+            attributes("net/minecraft/entity/monster/EntityIronGolem", net.minecraft.world.entity.animal.IronGolem.class),
+            attributes("net/minecraft/entity/monster/EntitySnowman", net.minecraft.world.entity.animal.SnowGolem.class),
+            attributes("net/minecraft/entity/boss/EntityWither", net.minecraft.world.entity.boss.wither.WitherBoss.class),
+            attributes("net/minecraft/entity/boss/EntityDragon", net.minecraft.world.entity.boss.enderdragon.EnderDragon.class),
+            attributes("net/minecraft/entity/passive/EntityPig", net.minecraft.world.entity.animal.Pig.class),
+            attributes("net/minecraft/entity/passive/EntityCow", net.minecraft.world.entity.animal.Cow.class),
+            attributes("net/minecraft/entity/passive/EntitySheep", net.minecraft.world.entity.animal.Sheep.class),
+            attributes("net/minecraft/entity/passive/EntityChicken", net.minecraft.world.entity.animal.Chicken.class),
+            attributes("net/minecraft/entity/passive/EntityWolf", net.minecraft.world.entity.animal.Wolf.class),
+            attributes("net/minecraft/entity/passive/EntityHorse", net.minecraft.world.entity.animal.horse.AbstractHorse.class),
+            attributes("net/minecraft/entity/passive/EntityVillager", net.minecraft.world.entity.npc.Villager.class),
+            attributes("net/minecraft/entity/passive/EntitySquid", net.minecraft.world.entity.animal.Squid.class),
+            attributes("net/minecraft/entity/passive/EntityBat", net.minecraft.world.entity.ambient.Bat.class));
+
+    private static ForClass spawned(String legacy, Class<?> modern) {
+        return new ForClass(modern, CoremodSites.site("mob spawned with its data (" + legacy.substring(legacy.lastIndexOf('/') + 1) + ")",
+                new Class<?>[] {LIVING, LIVING_DATA},
+                legacy + ".func_110161_a(Lnet/minecraft/entity/IEntityLivingData;)Lnet/minecraft/entity/IEntityLivingData;#tail"));
+    }
+
+    /**
+     * EntityXxx.onSpawnWithEgg, last thing: the hook adjusts a freshly spawned mob (child, equipment, attribute bonuses). Its 1.21.1 place is the end of the
+     * matching {@code finalizeSpawn} (the hook runs after the class's own spawn setup, as at the tail in 1.7.10). The 1.7.10 group data has no modern
+     * counterpart (zombie data is a baby/jockey record now, villager zombies are their own type): the hook gets null and its result is not used.
+     * Only for mobs spawned into a server level (structure mobs placed during generation are not: legacy code must not touch the real level there).
+     * Values: mob, data (null).
+     */
+    public static final ForClass SPAWNED_LIVING = spawned("net/minecraft/entity/EntityLiving", Mob.class);
+    public static final ForClass SPAWNED_ZOMBIE = spawned("net/minecraft/entity/monster/EntityZombie", net.minecraft.world.entity.monster.Zombie.class);
+    public static final ForClass SPAWNED_SKELETON = spawned("net/minecraft/entity/monster/EntitySkeleton", net.minecraft.world.entity.monster.AbstractSkeleton.class);
+    public static final ForClass SPAWNED_SPIDER = spawned("net/minecraft/entity/monster/EntitySpider", net.minecraft.world.entity.monster.Spider.class);
+
+    /**
+     * EntityVillager.getLivingSound / getHurtSound / getDeathSound, last thing: the hook changes the sound name (null: silent). Values: name, villager;
+     * returns the name. The modern place is the end of {@code Villager.getAmbientSound/getHurtSound/getDeathSound}.
+     */
+    public static final Site VILLAGER_SOUND = CoremodSites.site("villager sound", new Class<?>[] {String.class, VILLAGER},
+            "net/minecraft/entity/passive/EntityVillager.func_70639_aQ()Ljava/lang/String;#tail",
+            "net/minecraft/entity/passive/EntityVillager.func_70621_aR()Ljava/lang/String;#tail",
+            "net/minecraft/entity/passive/EntityVillager.func_70673_aS()Ljava/lang/String;#tail").returns(String.class);
+
+    /** ItemFlintAndSteel.onItemUse: the hook stands in for the "fire.ignite" sound name. Returns the name. Place: the sounds of {@code FlintAndSteelItem.useOn}. */
+    public static final Site FLINT_SOUND = CoremodSites.site("flint and steel sound", new Class<?>[0],
+            "net/minecraft/item/ItemFlintAndSteel.func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z#const:\"fire.ignite\"")
+            .returns(String.class);
+
+    /**
+     * World.getEntityPathToXYZ / getPathEntityToEntity, taken over by the hook (the transformer emptied the method and returns the hook's path). The modern
+     * game never asks the world for a path; legacy code does, through the shim's {@code World}, which is the place. Values: world, entity, x, y, z,
+     * distance, pass open doors, open doors, avoid water, swim (to an entity: world, entity, target, distance, the four flags); returns the path.
+     */
+    public static final Site PATH_TO_XYZ = CoremodSites.site("legacy path to a block", new Class<?>[] {WORLD, ENTITY, int.class, int.class, int.class, float.class,
+                    boolean.class, boolean.class, boolean.class, boolean.class},
+            "net/minecraft/world/World.func_72844_a(Lnet/minecraft/entity/Entity;IIIFZZZZ)Lnet/minecraft/pathfinding/PathEntity;#replace:<init>(Lnet/minecraft/world/IBlockAccess;ZZZZ)V")
+            .returns(PATH);
+    public static final Site PATH_TO_ENTITY = CoremodSites.site("legacy path to an entity", new Class<?>[] {WORLD, ENTITY, ENTITY, float.class,
+                    boolean.class, boolean.class, boolean.class, boolean.class},
+            "net/minecraft/world/World.func_72865_a(Lnet/minecraft/entity/Entity;Lnet/minecraft/entity/Entity;FZZZZ)Lnet/minecraft/pathfinding/PathEntity;#replace:<init>(Lnet/minecraft/world/IBlockAccess;ZZZZ)V")
+            .returns(PATH);
+
+    /**
+     * BlockPane.canPaneConnectToBlock, taken over by the hook (pane, other block; returns whether the pane connects). Place: the end of
+     * {@code IronBarsBlock.attachsTo}; the hook can only add connections (1.7.10's own answer is a subset of what such hooks return, and Forge joined it
+     * with the solid side test the modern method keeps).
+     */
+    public static final Site PANE_CONNECTS = CoremodSites.site("pane connects to a block", new Class<?>[] {BLOCK, BLOCK},
+            "net/minecraft/block/BlockPane.func_150098_a(Lnet/minecraft/block/Block;)Z#const:1").returns(boolean.class);
+
+    /**
+     * PotionAttackDamage.func_111183_a (the attack damage amount of Strength and Weakness at an amplifier), taken over by the hook. Place: the attack
+     * damage template of 1.21's Strength and Weakness, which gets the hook as its amount curve and the operation of the potion's 1.7.10 modifier
+     * (Strength multiplies the total, Weakness adds). Values: the legacy potion, amplifier, its 1.7.10 modifier; returns the amount.
+     */
+    public static final Site ATTACK_DAMAGE_AMOUNT = CoremodSites.site("strength and weakness attack damage amount",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.potion.Potion.class, int.class,
+                    legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier.class},
+            "net/minecraft/potion/PotionAttackDamage.func_111183_a(ILnet/minecraft/entity/ai/attributes/AttributeModifier;)D#const:1").returns(double.class);
+
+    /**
+     * EntityList's static initialiser, last thing: the hook adds to the entity tables (eggs for vanilla mobs, name mappings). Run once when every mod
+     * is constructed (the tables are the shim's, filled at its own class initialisation); an egg put there for a vanilla mob 1.21 has no egg for
+     * becomes one ({@code EntityList.mcc$egg}). Value: none (a static initialiser has no instance).
+     */
+    public static final Site ENTITY_TABLES = CoremodSites.site("entity tables set up",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.entity.EntityList.class}, "net/minecraft/entity/EntityList.<clinit>()V#tail");
+
+    private static boolean entityTablesDone;
+    private static boolean damageCurvesDone;
+
+    /** After the mods' postInit, registries still open: the places that change what 1.21 registered. Each runs once, both sides. */
+    public static synchronized void afterPostInit() {
+        if (!entityTablesDone && ENTITY_TABLES.listed() && ENTITY_TABLES.active()) {
+            entityTablesDone = true;
+            ENTITY_TABLES.fire((Object) null);
+        }
+        damageCurves();
+    }
+
+    /** Strength and Weakness get the hook's amounts (also asked at server start: the hooks may not have been callable after postInit). */
+    public static synchronized void damageCurves() {
+        if (!damageCurvesDone && ATTACK_DAMAGE_AMOUNT.listed() && ATTACK_DAMAGE_AMOUNT.active()) {
+            damageCurvesDone = true;
+            damageCurve(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, legacyconnector.v1_7_10.net.minecraft.potion.Potion.damageBoost);
+            damageCurve(net.minecraft.world.effect.MobEffects.WEAKNESS, legacyconnector.v1_7_10.net.minecraft.potion.Potion.weakness);
+        }
+    }
+
+    private static void damageCurve(net.minecraft.world.effect.MobEffect effect, legacyconnector.v1_7_10.net.minecraft.potion.Potion potion) {
+        var attackDamage = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier legacy = null;
+        for (var m : potion.func_111186_k().values()) legacy = m;
+        var existing = effect.getAttributeModifiers().get(attackDamage);
+        if (legacy == null || existing == null) return;
+        var operation = switch (legacy.getOperation()) {
+            case 1 -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_BASE;
+            case 2 -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL;
+            default -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION;
+        };
+        Object[] a = ATTACK_DAMAGE_AMOUNT.answer(potion, 0, legacy);
+        double amount = a != null && a[0] instanceof Number n ? n.doubleValue() : potion.func_111183_a(0, legacy);
+        effect.addAttributeModifier(attackDamage, existing.getId().toString(), amount, operation);
+    }
+
+    /** Initialises the class (the start report counts these places). */
+    public static void touch() {}
+
+    static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
+        boolean any = false;
+        for (ForClass f : ATTRIBUTES) any |= f.site().listed();
+        if (any) gameBus.addListener(CoremodSitesMobs::attributesSetUp);
+    }
+
+    private static void attributesSetUp(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+        if (e.loadedFromDisk() || !(e.getEntity() instanceof Mob mob) || !(e.getLevel() instanceof ServerLevel)) return;
+        Object legacy = null;
+        for (ForClass f : ATTRIBUTES) {
+            if (!f.modern().isInstance(mob) || !f.site().active()) continue;
+            if (legacy == null && (legacy = EntityBridge.wrap(mob)) == null) return;
+            f.site().fire(legacy);
+        }
+    }
+
+    /** The end of {@code finalizeSpawn} of the mixin's class: the spawn hooks of that 1.7.10 class. */
+    public static void spawned(ForClass at, Mob mob, net.minecraft.world.level.ServerLevelAccessor level) {
+        if (!at.site().active() || !at.modern().isInstance(mob) || !(level instanceof ServerLevel)) return;
+        Object legacy = EntityBridge.wrap(mob);
+        if (legacy != null) at.site().fire(legacy, null);
+    }
+
+    /** {@link #VILLAGER_SOUND}: the sound the villager makes after the hooks, or {@code sound} itself when they leave it. */
+    public static SoundEvent villagerSound(net.minecraft.world.entity.npc.Villager villager, SoundEvent sound) {
+        if (sound == null || !VILLAGER_SOUND.active()) return sound;
+        String name = sound == SoundEvents.VILLAGER_TRADE ? "mob.villager.haggle" : sound == SoundEvents.VILLAGER_AMBIENT ? "mob.villager.idle"
+                : sound == SoundEvents.VILLAGER_HURT ? "mob.villager.hit" : sound == SoundEvents.VILLAGER_DEATH ? "mob.villager.death" : null;
+        if (name == null) return sound; // a sound 1.7.10 villagers did not make (the "no" of a declined trade)
+        Object legacy = EntityBridge.wrap(villager);
+        if (legacy == null) return sound;
+        Object[] answer = VILLAGER_SOUND.answer(name, legacy); // answer, not modify: a hook's null means "silent", which modify would skip
+        if (answer == null) return sound;
+        if (answer[0] == null) return null;
+        return name.equals(answer[0]) ? sound : soundOr((String) answer[0], sound);
+    }
+
+    /** {@link #FLINT_SOUND}: the sound of lighting a fire. */
+    public static SoundEvent flintSound(SoundEvent sound) {
+        if (!FLINT_SOUND.active()) return sound;
+        Object result = FLINT_SOUND.modify(0, "fire.ignite");
+        return result instanceof String name && !"fire.ignite".equals(name) ? soundOr(name, sound) : sound;
+    }
+
+    private static SoundEvent soundOr(String legacyName, SoundEvent fallback) {
+        SoundEvent s = SoundBridge.sound(legacyName);
+        // an unknown vanilla-style name falls back to a guessed id that no sound has: keep the game's sound then
+        return s != null && (BuiltInRegistries.SOUND_EVENT.containsKey(s.getLocation()) || !"minecraft".equals(s.getLocation().getNamespace())) ? s : fallback;
+    }
+
+    /** {@link #PATH_TO_XYZ}: the hooks' path, or null when none answered (the shim then finds its own). Holds the answer in an array (null: "no path"). */
+    public static Object[] pathToXYZ(Object world, Object entity, int x, int y, int z, float distance, boolean passOpenDoors, boolean openDoors,
+            boolean avoidWater, boolean swim) {
+        return PATH_TO_XYZ.active() ? PATH_TO_XYZ.answer(world, entity, x, y, z, distance, passOpenDoors, openDoors, avoidWater, swim) : null;
+    }
+
+    /** {@link #PATH_TO_ENTITY}, as {@link #pathToXYZ}. */
+    public static Object[] pathToEntity(Object world, Object entity, Object target, float distance, boolean passOpenDoors, boolean openDoors,
+            boolean avoidWater, boolean swim) {
+        return PATH_TO_ENTITY.active() ? PATH_TO_ENTITY.answer(world, entity, target, distance, passOpenDoors, openDoors, avoidWater, swim) : null;
+    }
+
+    /** {@link #PANE_CONNECTS}: whether a hook joins the pane to the block next to it. */
+    public static boolean paneConnects(net.minecraft.world.level.block.state.BlockState pane, net.minecraft.world.level.block.state.BlockState other) {
+        if (!PANE_CONNECTS.active()) return false;
+        Object a = BlockBridge.legacyBlock(pane), b = BlockBridge.legacyBlock(other);
+        if (a == null || b == null) return false;
+        Object[] answer = PANE_CONNECTS.answer(a, b);
+        return answer != null && Boolean.TRUE.equals(answer[0]);
+    }
+}

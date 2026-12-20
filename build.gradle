@@ -1,0 +1,427 @@
+buildscript {
+    repositories {
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
+}
+
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
+
+apply plugin: 'org.spongepowered.mixin'
+
+// Widened shim classes (ShimAccessWidener makes legacyconnector.v1_7_10 / v1_12_2 public and non-final)
+def widenedClasses = layout.buildDirectory.dir('classes/java/widened')
+(sourceSets.main.output.classesDirs as ConfigurableFileCollection).setFrom(widenedClasses)
+(sourceSets.main.output.classesDirs as ConfigurableFileCollection).builtBy('widenShimClasses')
+
+version = mod_version
+group = mod_group_id
+evaluationDependsOn(':loader')
+
+base {
+    archivesName = mod_id
+}
+
+// Development toolchain uses JDK 25; bytecode targets Java 17 (--release 17) for Forge 1.20.1 compatibility.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.withType(Test).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+def lcTmp = project.findProperty('lcTmp') ?: System.getenv('LEGACYCONNECTOR_TMP')
+if (lcTmp) {
+    def lcTmpDir = file(lcTmp.toString())
+    [JavaExec, Test].each { type ->
+        tasks.withType(type).configureEach {
+            doFirst { lcTmpDir.mkdirs() }
+            systemProperty 'legacyconnector.tmp', lcTmpDir.absolutePath
+            systemProperty 'java.io.tmpdir', lcTmpDir.absolutePath
+        }
+    }
+}
+
+def shimIndexFile = layout.buildDirectory.file('generated/shimIndex/legacyconnector/shim-index.txt')
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    maven {
+        url = 'https://maven.latvian.dev/releases'
+        content { includeGroup 'dev.latvian.mods' }
+    }
+    maven {
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
+    maven { url = 'https://maven.theillusivec4.top/' }
+    maven { url = 'https://maven.blamejared.com/' }
+    maven {
+        url = 'https://maven.terraformersmc.com/'
+        content { includeGroup 'dev.emi' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    maven {
+        url = 'https://maven.minecraftforge.net/'
+    }
+    maven {
+        url = 'https://libraries.minecraft.net/'
+        content { includeGroup 'lzma' }
+    }
+}
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${project.projectDir}/build/createSrgToMcp/output.srg"
+            property 'legacyconnector.shimIndex', shimIndexFile.get().asFile.absolutePath
+            property 'legacyconnector.runtimeClasses', widenedClasses.get().asFile.absolutePath
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            jvmArgs '-Xmx6G'
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        server {
+            args '--nogui'
+            property 'forge.enabledGameTestNamespaces', mod_id
+            property 'legacytest.autostop', System.getProperty('legacytest.autostop', 'false')
+        }
+
+        serverTest {
+            parent runs.server
+            workingDirectory project.file('run-servertest')
+            args '--nogui'
+            property 'legacytest.autostop', 'true'
+            property 'legacyconnector.entitySelfTest', 'true'
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, 'legacyconnector.refmap.json'
+    config 'legacyconnector.mixins.json'
+    config 'legacyconnector.compat.mixins.json'
+    config 'legacyconnector.mixinextras.mixins.json'
+}
+
+configurations {
+    legacyLibs { transitive = false }
+    loaderTools { canBeConsumed = false; canBeResolved = true }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
+
+    // Put loader on runtime classpath for development runs
+    runtimeOnly project(':loader')
+
+    // Optional integrations (compile-only: zero mandatory external mod dependencies at runtime!)
+    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}:api")
+    compileOnly fg.deobf("maven.modrinth:jade:${jade_version}")
+    compileOnly(fg.deobf("com.blamejared.crafttweaker:CraftTweaker-forge-1.20.1:${crafttweaker_version}")) { transitive = false }
+    compileOnly fg.deobf("mezz.jei:jei-1.20.1-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-1.20.1-forge-api:${jei_version}")
+    compileOnly fg.deobf("dev.emi:emi-forge:${emi_version}:api")
+    compileOnly fg.deobf("vazkii.patchouli:Patchouli:${patchouli_version}:api")
+    compileOnly fg.deobf("com.github.glitchfiend:TerraBlender-forge:${terrablender_version}")
+    compileOnly fg.deobf("dev.latvian.mods:rhino-forge:${rhino_version}")
+    compileOnly(fg.deobf("dev.latvian.mods:kubejs-forge:${kubejs_version}")) { transitive = false }
+
+    // Legacy-era libraries embedded as plain resources in META-INF/legacyconnector/libs
+    for (lib in [
+            'net.sf.trove4j:trove4j:3.0.3',
+            'javax.vecmath:vecmath:1.5.2',
+            'org.scala-lang:scala-library:2.11.1',
+            'org.scala-lang:scala-reflect:2.11.1',
+            'org.scala-lang.modules:scala-parser-combinators_2.11:1.0.1',
+            'org.scala-lang.modules:scala-xml_2.11:1.0.2',
+            'com.typesafe:config:1.2.1',
+            'com.typesafe.akka:akka-actor_2.11:2.3.3',
+            'com.sun.activation:jakarta.activation:1.2.2',
+            'net.sourceforge.argo:argo:3.5',
+            'lzma:lzma:0.0.1',
+            'commons-codec:commons-codec:1.16.0',
+            'io.netty:netty-codec-http:4.1.82.Final'
+    ]) {
+        legacyLibs(lib)
+        if (project.hasProperty('embeddedLibs')) {
+            compileOnly lib
+        } else {
+            implementation lib
+        }
+    }
+
+    implementation 'org.openjdk.nashorn:nashorn-core:15.4'
+
+    loaderTools project(':loader')
+    loaderTools 'com.google.code.gson:gson:2.10'
+    loaderTools 'org.slf4j:slf4j-api:2.0.7'
+    loaderTools 'com.electronwill.night-config:toml:3.6.4'
+    loaderTools 'com.electronwill.night-config:core:3.6.4'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'com.google.code.gson:gson:2.10'
+    testImplementation project(':loader')
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly "org.ow2.asm:asm:${asm_version}"
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.fork = true
+    options.forkOptions.memoryMaximumSize = '4g'
+    options.compilerArgs += ['-Xmaxerrs', '5000']
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform { excludeTags 'actual-mod' }
+    maxParallelForks = (project.findProperty('testForks') ?: '2').toString() as int
+    jvmArgs '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED'
+}
+
+// Widens compiled shim classes (legacyconnector.v1_7_10 / legacyconnector.v1_12_2) to public & non-final
+def widenShimClasses = tasks.register('widenShimClasses', JavaExec) {
+    group = 'build'
+    description = 'Copies compiled classes and makes shim classes/members public and non-final.'
+    dependsOn tasks.named('compileJava'), ':loader:classes', ':loader:extractMappings'
+    def compiled = tasks.named('compileJava', JavaCompile).flatMap { it.destinationDirectory }
+    inputs.dir(compiled)
+    inputs.files(configurations.loaderTools)
+    outputs.dir(widenedClasses)
+    classpath = configurations.loaderTools
+    mainClass = 'dev.modding.legacyconnector.loader.shim.ShimAccessWidener'
+    maxHeapSize = '2g'
+    doFirst {
+        def out = widenedClasses.get().asFile
+        def src = compiled.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        if (src.isDirectory()) {
+            project.copy {
+                from src
+                into out
+            }
+        }
+    }
+    argumentProviders.add({ [widenedClasses.get().asFile.absolutePath] } as CommandLineArgumentProvider)
+}
+
+def generateShimIndex = tasks.register('generateShimIndex', JavaExec) {
+    dependsOn widenShimClasses
+    classpath = configurations.loaderTools
+    mainClass = 'dev.modding.legacyconnector.loader.shim.ShimIndexGenerator'
+    def classDirs = sourceSets.main.output.classesDirs
+    inputs.files classDirs
+    outputs.file shimIndexFile
+    outputs.file layout.buildDirectory.file('generated/shimIndex/legacyconnector/shim-liveness.txt')
+    maxHeapSize = '2g'
+    argumentProviders.add({ [shimIndexFile.get().asFile.absolutePath] + classDirs.files.collect { it.absolutePath } } as CommandLineArgumentProvider)
+}
+
+sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/shimIndex'))
+
+tasks.named('processResources', ProcessResources).configure {
+    dependsOn generateShimIndex
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : project.version.toString(),
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+    from(project(':loader').layout.projectDirectory.dir('src/main/resources/legacyconnector/resource')) { into 'legacyconnector/resource' }
+    from(project(':loader').layout.projectDirectory.dir('src/main/resources/legacyconnector/names')) { into 'legacyconnector/names' }
+}
+
+['1_7_10', '1_12_2'].each { ver ->
+    tasks.register("legacyApiStubs${ver}", JavaExec) {
+        dependsOn widenShimClasses
+        classpath = configurations.loaderTools
+        mainClass = 'dev.modding.legacyconnector.loader.shim.LegacyApiStubGenerator'
+        def classDir = widenedClasses
+        def out = layout.buildDirectory.file("legacy-api/legacy-api-${ver}.jar")
+        inputs.dir classDir
+        outputs.file out
+        argumentProviders.add({
+            [classDir.get().asFile.absolutePath, "legacyconnector/v${ver}/".toString(), out.get().asFile.absolutePath]
+        } as CommandLineArgumentProvider)
+    }
+}
+
+tasks.register('checkLegacyMod', JavaExec) {
+    dependsOn generateShimIndex
+    classpath = configurations.loaderTools + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.modding.legacyconnector.loader.tools.CheckJar'
+    if (project.findProperty('checkJson')) systemProperty 'legacyconnector.check.json', project.findProperty('checkJson').toString()
+    if (project.findProperty('keepDir')) systemProperty 'legacyconnector.check.keep', project.findProperty('keepDir').toString()
+    if (project.findProperty('verify')) systemProperty 'legacyconnector.check.verify', project.findProperty('verify').toString()
+    if (project.findProperty('verifyFail')) systemProperty 'legacyconnector.check.verify.fail', project.findProperty('verifyFail').toString()
+    maxHeapSize = (project.findProperty('checkHeap') ?: '3g').toString()
+    argumentProviders.add({
+        [shimIndexFile.get().asFile.absolutePath] + (project.findProperty('legacyJar') ?: '').toString().split(',').findAll { it }
+    } as CommandLineArgumentProvider)
+}
+
+tasks.register('apiJar', Jar) {
+    group = 'build'
+    description = 'Builds the addon API jar (dev.modding.legacyconnector.api).'
+    dependsOn tasks.named('classes'), ':loader:classes'
+    archiveBaseName = 'legacyconnector-api'
+    archiveVersion = project.version.toString()
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    from(sourceSets.main.output.classesDirs) {
+        include 'dev/modding/legacyconnector/api/**'
+    }
+    from(sourceSets.main.java.srcDirs) {
+        include 'dev/modding/legacyconnector/api/**'
+        exclude 'dev/modding/legacyconnector/api/internal/**'
+    }
+    from(project(':loader').sourceSets.main.output.classesDirs) {
+        include 'dev/modding/legacyconnector/api/loader/**'
+    }
+    from(project(':loader').sourceSets.main.java.srcDirs) {
+        include 'dev/modding/legacyconnector/api/loader/**'
+    }
+}
+
+tasks.register('installTestMods', Copy) {
+    dependsOn ':testmods:assemble'
+    from project(':testmods').layout.buildDirectory.dir('libs')
+    include 'LegacyTest-*.jar'
+    into layout.projectDirectory.dir('run/mods')
+}
+
+def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {
+    from(configurations.legacyLibs)
+    into layout.buildDirectory.dir('legacy-libs')
+    doLast {
+        def names = destinationDir.listFiles().findAll { it.name.endsWith('.jar') }*.name.sort()
+        if (!names.contains('scala-library-2.11.1.jar')) {
+            throw new GradleException('The bundled libraries lack scala-library-2.11.1.jar')
+        }
+        new File(destinationDir, 'index.txt').setText(names.join('\n') + '\n', 'UTF-8')
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    archiveClassifier = 'runtime-only'
+    exclude 'dev/modding/legacyconnector/core/DevScript*', 'dev/modding/legacyconnector/core/Server*Script*'
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version.toString(),
+                'Implementation-Vendor'   : mod_authors,
+                'MixinConfigs'            : 'legacyconnector.mixins.json,legacyconnector.compat.mixins.json,legacyconnector.mixinextras.mixins.json'
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
+
+apply from: 'gradle/embed-jar.gradle'
+
+tasks.register('bundleJar', Jar) {
+    group = 'build'
+    description = 'Builds the single distributable jar (Forge 1.20.1 service/dependency locator + SRG-reobfuscated runtime mod).'
+    archiveBaseName = 'legacyconnector-for-forge'
+    archiveVersion = project.version.toString()
+    archiveClassifier = ''
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    def loaderJar = project(':loader').tasks.named('jar')
+    def runtimeJar = tasks.named('jar')
+    dependsOn loaderJar, runtimeJar, 'reobfJar', syncLegacyLibs
+    mustRunAfter 'reobfJar'
+    def libsDir = layout.buildDirectory.dir('legacy-libs')
+    inputs.dir libsDir
+    inputs.file runtimeJar.flatMap { it.archiveFile }
+    inputs.file 'gradle/embed-jar.gradle'
+    from(libsDir) {
+        include 'index.txt'
+        into 'META-INF/legacyconnector/libs'
+    }
+    from({ zipTree(loaderJar.get().archiveFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+    manifest {
+        attributes(
+                'Automatic-Module-Name': 'legacyconnector.loader',
+                'Implementation-Title': 'Legacy Connector For Forge',
+                'Implementation-Version': project.version.toString()
+        )
+    }
+    doLast {
+        java.nio.file.FileSystems.newFileSystem(archiveFile.get().asFile.toPath(), (ClassLoader) null).withCloseable { fs ->
+            def root = fs.getPath('/')
+            embedJar(runtimeJar.get().archiveFile.get().asFile, root, 'META-INF/legacyconnector/runtime')
+            libsDir.get().asFile.listFiles().findAll { it.name.endsWith('.jar') }.sort().each {
+                embedJar(it, root, "META-INF/legacyconnector/libs/${it.name[0..-5]}")
+            }
+        }
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { zip ->
+            def nested = zip.entries().findAll { it.name ==~ /(?i).*\.(jar|zip)/ }*.name
+            if (nested) throw new GradleException("The distributable jar contains nested archives: ${nested}")
+        }
+    }
+}
+tasks.named('assemble') { dependsOn 'bundleJar' }

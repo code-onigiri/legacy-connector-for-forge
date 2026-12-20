@@ -1,0 +1,137 @@
+package dev.modding.legacyconnector.v1_7_10.bridge;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.lighting.LightEngine;
+
+/**
+ * Writes a legacy mod makes straight into chunk storage ({@code ExtendedBlockStorage.func_150818_a} / {@code setExtBlockMetadata}): 1.7.10 changed the
+ * section array and nothing else (no neighbour updates, no block added callback, no packet, no relight, no snapshot capture), and mods used it for bulk
+ * placement (huge trees, filled areas), relighting and resending the chunk themselves afterwards. The modern equivalent writes the section and does only
+ * the bookkeeping the modern game needs to stay consistent, all of it cheap or batched: heightmaps, the section's empty flag for the light engine, one
+ * queued light check where the light properties changed, and the block change for clients (collected per chunk and sent once a tick).
+ * <p>
+ * Returns false (the caller takes the ordinary block change path) off the server thread, for a chunk that is not loaded, and for blocks the shortcut
+ * cannot keep consistent: block entities, fluids and points of interest.
+ */
+public final class RawStorageWrites {
+    private RawStorageWrites() {}
+
+    /** Positions whose light properties changed this tick, per level; checked once at the end of the tick ({@link #flushLight}). */
+    private static final java.util.Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet> LIGHT = new java.util.IdentityHashMap<>();
+    private static boolean listening;
+
+    /** Raw writes per chunk this tick; past {@link #PER_BLOCK_UPDATES} the chunk is sent whole at the end of the tick. */
+    private static final java.util.Map<LevelChunk, int[]> CHANGES = new java.util.IdentityHashMap<>();
+    private static final int PER_BLOCK_UPDATES = 512;
+    /** Chunks whose sky light sources are rebuilt whole before this tick's light checks (past {@link #PER_BLOCK_SKY} light-changing writes). */
+    private static final java.util.Set<LevelChunk> SKY = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final int PER_BLOCK_SKY = 64;
+
+    private static void listen() {
+        if (listening) return;
+        listening = true;
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent e) -> {
+            flushLight();
+            flushChunks();
+        });
+    }
+
+    /** Chunks that took more raw writes this tick than are sent block by block go to their watchers whole (blocks; light follows by itself). */
+    private static void flushChunks() {
+        if (CHANGES.isEmpty()) return;
+        var batch = new java.util.ArrayList<>(CHANGES.entrySet());
+        CHANGES.clear();
+        for (var e : batch) {
+            if (e.getValue()[0] <= PER_BLOCK_UPDATES) continue;
+            LevelChunk chunk = e.getKey();
+            if (!(chunk.getLevel() instanceof ServerLevel sl)) continue;
+            var players = sl.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+            if (players.isEmpty()) continue;
+            var packet = new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, sl.getLightEngine(), null, null);
+            for (var p : players) p.connection.send(packet);
+        }
+    }
+
+    private static void queueLight(ServerLevel level, BlockPos pos) {
+        listen();
+        LIGHT.computeIfAbsent(level, k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet(4096)).add(pos.asLong());
+    }
+
+    /**
+     * A bulk placement (a huge tree: hundreds of thousands of blocks) asked the light engine for one check per block, more than it (or a replacement
+     * engine such as ScalableLux) can take in one go. Only the changed positions on the surface of the changed set (one of their six neighbours
+     * unchanged) are checked: the engine propagates from a checked position into its neighbours with their new blocks, so the changes inside are
+     * reached from the surface, as for any other block change. A small change is all surface and is checked whole.
+     */
+    public static void flushLight() {
+        if (!SKY.isEmpty()) {
+            // one rebuild per chunk instead of a column walk per block: the sources must be right before the engine checks the changed blocks
+            for (LevelChunk c : SKY) c.getSkyLightSources().fillFrom(c);
+            SKY.clear();
+        }
+        if (LIGHT.isEmpty()) return;
+        var batches = new java.util.ArrayList<>(LIGHT.entrySet());
+        LIGHT.clear();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (var batch : batches) {
+            ServerLevel level = batch.getKey();
+            var changed = batch.getValue();
+            var light = level.getChunkSource().getLightEngine();
+            var it = changed.iterator();
+            while (it.hasNext()) {
+                long p = it.nextLong();
+                at.set(p);
+                boolean surface = false;
+                for (var d : net.minecraft.core.Direction.values()) {
+                    if (!changed.contains(BlockPos.offset(p, d))) {
+                        surface = true;
+                        break;
+                    }
+                }
+                if (surface) light.checkBlock(at.immutable());
+            }
+        }
+    }
+
+    public static boolean write(Level level, BlockPos pos, BlockState state) {
+        if (!(level instanceof ServerLevel sl) || !sl.getServer().isSameThread() || level.isOutsideBuildHeight(pos)) return false;
+        LevelChunk chunk = sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return false;
+        return write(sl, chunk, pos, chunk.getBlockState(pos), state);
+    }
+
+    /**
+     * {@link #write(Level, BlockPos, BlockState)} for a caller that already holds the loaded chunk and the block's current state (a legacy chunk
+     * view writing into its own storage: a bulk placement of a million blocks paid a chunk lookup and a block read per write). Server thread only.
+     */
+    public static boolean write(ServerLevel sl, LevelChunk chunk, BlockPos pos, BlockState old, BlockState state) {
+        if (old == state) return true;
+        if (sl.isOutsideBuildHeight(pos)) return false;
+        if (old.hasBlockEntity() || state.hasBlockEntity() || !old.getFluidState().isEmpty() || !state.getFluidState().isEmpty()) return false;
+        if (old.getBlock() != state.getBlock() && (net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(old).isPresent()
+                || net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(state).isPresent())) return false;
+        listen();
+        LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
+        boolean wasEmpty = section.hasOnlyAir();
+        section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
+        boolean empty = section.hasOnlyAir();
+        if (wasEmpty != empty) sl.getChunkSource().getLightEngine().updateSectionStatus(pos, empty);
+        for (var e : chunk.getHeightmaps()) e.getValue().update(pos.getX() & 15, pos.getY(), pos.getZ() & 15, state);
+        chunk.setUnsaved(true);
+        if (LightEngine.hasDifferentLightProperties(chunk, pos, old, state)) {
+            // as LevelChunk.setBlockState: the sky light engine reads the chunk's lowest open-sky height per column, so a tree written without it cast no shadow
+            int[] n = CHANGES.get(chunk);
+            if (n == null || n[0] < PER_BLOCK_SKY) chunk.getSkyLightSources().update(chunk, pos.getX() & 15, pos.getY(), pos.getZ() & 15);
+            else SKY.add(chunk);
+            queueLight(sl, pos);
+        }
+        // a bulk placement resends its chunk once at the end of the tick (as 1.7.10's mods did after writing storage) instead of a block update each
+        if (CHANGES.computeIfAbsent(chunk, k -> new int[1])[0]++ < PER_BLOCK_UPDATES) sl.getChunkSource().blockChanged(pos);
+        return true;
+    }
+}

@@ -1,0 +1,544 @@
+# What 1.7.10's own vanilla blocks and items held (VanillaObjects1710), written by the vanilla oracle (OracleSelfTest).
+# block name hardness resistance light opacity slipperiness sound material tab neighborBrightness randomTicks mapColor[meta] damageDropped[meta] itemDropped[meta] quantityDropped opaqueCube normalBlock renderType renderPass
+# item name tab full3D enchantability rarity[meta]
+block	minecraft:air	0.0	0.0	0	0	0.6	soundTypeStone	air	-	0	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	1	-1	0
+block	minecraft:stone	1.5	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone,minecraft:cobblestone	1	1	1	0	0
+block	minecraft:grass	0.6	3.0	0	255	0.6	soundTypeGrass	grass	tabBlock	0	1	1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt	1	1	1	0	0
+block	minecraft:dirt	0.5	2.5	0	255	0.6	soundTypeGravel	ground	tabBlock	0	0	10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:cobblestone	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:planks	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:sapling	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,1,2,3,4,5,5,5,0,1,2,3,4,5,5,5	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	1	0
+block	minecraft:bedrock	-1.0	1.8E7	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:flowing_water	100.0	500.0	0	3	0.6	soundTypeStone	water	-	0	1	12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	4	1
+block	minecraft:water	100.0	500.0	0	3	0.6	soundTypeStone	water	-	0	0	12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	4	1
+block	minecraft:flowing_lava	100.0	500.0	15	0	0.6	soundTypeStone	lava	-	1	1	4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	4	0
+block	minecraft:lava	100.0	500.0	15	0	0.6	soundTypeStone	lava	-	1	1	4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	4	0
+block	minecraft:sand	0.5	2.5	0	255	0.6	soundTypeSand	sand	tabBlock	0	0	2,10,2,2,2,2,2,2,2,2,2,2,2,2,2,2	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:gravel	0.6	3.0	0	255	0.6	soundTypeGravel	sand	tabBlock	0	0	2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:gold_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:iron_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:coal_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:log	2.0	10.0	0	255	0.6	soundTypeWood	wood	tabBlock	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	31	0
+block	minecraft:leaves	0.2	1.0	0	1	0.6	soundTypeGrass	leaves	tabDecorations	0	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3	minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling	0	1	1	0	0
+block	minecraft:sponge	0.6	3.0	0	255	0.6	soundTypeGrass	sponge	tabBlock	0	0	3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:glass	0.3	1.5	0	0	0.6	soundTypeGlass	glass	tabBlock	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	0	0	0
+block	minecraft:lapis_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:lapis_block	3.0	15.0	0	255	0.6	soundTypePiston	iron	tabBlock	0	0	32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:dispenser	3.5	17.5	0	255	0.6	soundTypePiston	rock	tabRedstone	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:sandstone	0.8	4.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:noteblock	0.8	4.0	0	255	0.6	soundTypeStone	wood	tabRedstone	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:bed	0.2	1.0	0	0	0.6	soundTypeStone	cloth	-	1	0	3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:bed,minecraft:bed,minecraft:bed,minecraft:bed,minecraft:bed,minecraft:bed,minecraft:bed,minecraft:bed,-,-,-,-,-,-,-,-	1	0	0	14	0
+block	minecraft:golden_rail	0.7	3.5	0	0	0.6	soundTypeMetal	circuits	tabTransport	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	9	0
+block	minecraft:detector_rail	0.7	3.5	0	0	0.6	soundTypeMetal	circuits	tabTransport	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	9	0
+block	minecraft:sticky_piston	0.5	2.5	0	0	0.6	soundTypePiston	piston	tabRedstone	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	16	0
+block	minecraft:web	4.0	20.0	0	1	0.6	soundTypeStone	web	tabDecorations	0	0	3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string	1	0	0	1	0
+block	minecraft:tallgrass	0.0	0.0	0	0	0.6	soundTypeGrass	vine	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	1	0
+block	minecraft:deadbush	0.0	0.0	0	0	0.6	soundTypeGrass	vine	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	1	0
+block	minecraft:piston	0.5	2.5	0	0	0.6	soundTypePiston	piston	tabRedstone	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	16	0
+block	minecraft:piston_head	0.5	2.5	0	0	0.6	soundTypePiston	piston	-	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	17	0
+block	minecraft:wool	0.8	4.0	0	255	0.6	soundTypeCloth	cloth	tabBlock	0	0	8,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:piston_extension	-1.0	0.0	0	0	0.6	soundTypeStone	piston	-	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	-1	0
+block	minecraft:yellow_flower	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	1	0
+block	minecraft:red_flower	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	1	0
+block	minecraft:brown_mushroom	0.0	0.0	1	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	1	0
+block	minecraft:red_mushroom	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	1	0
+block	minecraft:gold_block	3.0	30.0	0	255	0.6	soundTypeMetal	iron	tabBlock	0	0	30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:iron_block	5.0	30.0	0	255	0.6	soundTypeMetal	iron	tabBlock	0	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:double_stone_slab	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7	minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab	2	1	1	0	0
+block	minecraft:stone_slab	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7	minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab,minecraft:stone_slab	1	0	0	0	0
+block	minecraft:brick_block	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:tnt	0.0	0.0	0	255	0.6	soundTypeGrass	tnt	tabRedstone	0	0	4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:bookshelf	1.5	7.5	0	255	0.6	soundTypeWood	wood	tabBlock	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book,minecraft:book	3	1	1	0	0
+block	minecraft:mossy_cobblestone	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:obsidian	50.0	6000.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,34	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian	1	1	1	0	0
+block	minecraft:torch	0.0	0.0	14	0	0.6	soundTypeWood	circuits	tabDecorations	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	2	0
+block	minecraft:fire	0.0	0.0	15	0	0.6	soundTypeWood	fire	-	1	1	4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	0	3	0
+block	minecraft:mob_spawner	5.0	25.0	0	0	0.6	soundTypeMetal	rock	-	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	1	0	0
+block	minecraft:oak_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:chest	2.5	12.5	0	0	0.6	soundTypeWood	wood	tabDecorations	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	22	0
+block	minecraft:redstone_wire	0.0	0.0	0	0	0.6	soundTypeStone	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone	1	0	0	5	0
+block	minecraft:diamond_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:diamond_block	5.0	30.0	0	255	0.6	soundTypeMetal	iron	tabBlock	0	0	31,31,31,31,31,31,31,31,31,31,31,31,31,31,31,31	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:crafting_table	2.5	12.5	0	255	0.6	soundTypeWood	wood	tabDecorations	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:wheat	0.0	0.0	0	0	0.6	soundTypeGrass	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds,minecraft:wheat_seeds	1	0	0	6	0
+block	minecraft:farmland	0.6	3.0	0	255	0.6	soundTypeGravel	ground	-	1	1	10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt	1	0	0	0	0
+block	minecraft:furnace	3.5	17.5	0	255	0.6	soundTypePiston	rock	tabDecorations	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace	1	1	1	0	0
+block	minecraft:lit_furnace	3.5	17.5	13	255	0.6	soundTypePiston	rock	-	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace,minecraft:furnace	1	1	1	0	0
+block	minecraft:standing_sign	1.0	5.0	0	0	0.6	soundTypeWood	wood	-	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign	1	0	0	-1	0
+block	minecraft:wooden_door	3.0	15.0	0	0	0.6	soundTypeWood	wood	-	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,minecraft:wooden_door,-,-,-,-,-,-,-,-	1	0	0	7	0
+block	minecraft:ladder	0.4	2.0	0	0	0.6	soundTypeLadder	circuits	tabDecorations	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	8	0
+block	minecraft:rail	0.7	3.5	0	0	0.6	soundTypeMetal	circuits	tabTransport	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	9	0
+block	minecraft:stone_stairs	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:wall_sign	1.0	5.0	0	0	0.6	soundTypeWood	wood	-	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign,minecraft:sign	1	0	0	-1	0
+block	minecraft:lever	0.5	2.5	0	0	0.6	soundTypeWood	circuits	tabRedstone	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	12	0
+block	minecraft:stone_pressure_plate	0.5	2.5	0	0	0.6	soundTypePiston	rock	tabRedstone	1	1	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:iron_door	5.0	25.0	0	0	0.6	soundTypeMetal	iron	-	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,minecraft:iron_door,-,-,-,-,-,-,-,-	1	0	0	7	0
+block	minecraft:wooden_pressure_plate	0.5	2.5	0	0	0.6	soundTypeWood	wood	tabRedstone	1	1	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:redstone_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone	5	1	1	0	0
+block	minecraft:lit_redstone_ore	3.0	15.0	9	255	0.6	soundTypePiston	rock	-	0	1	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone,minecraft:redstone	5	1	1	0	0
+block	minecraft:unlit_redstone_torch	0.0	0.0	0	0	0.6	soundTypeWood	circuits	-	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch	1	0	0	2	0
+block	minecraft:redstone_torch	0.0	0.0	7	0	0.6	soundTypeWood	circuits	tabRedstone	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch,minecraft:redstone_torch	1	0	0	2	0
+block	minecraft:stone_button	0.5	2.5	0	0	0.6	soundTypePiston	circuits	tabRedstone	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:snow_layer	0.1	0.5	0	0	0.6	soundTypeSnow	snow	tabDecorations	1	1	8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball	0	0	0	0	0
+block	minecraft:ice	0.5	2.5	0	3	0.98	soundTypeGlass	ice	tabBlock	0	1	5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	1	0	1
+block	minecraft:snow	0.2	1.0	0	255	0.6	soundTypeSnow	craftedSnow	tabBlock	0	1	8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball,minecraft:snowball	4	1	1	0	0
+block	minecraft:cactus	0.4	2.0	0	0	0.6	soundTypeCloth	cactus	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	13	0
+block	minecraft:clay	0.6	3.0	0	255	0.6	soundTypeGravel	clay	tabBlock	0	0	9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball,minecraft:clay_ball	4	1	1	0	0
+block	minecraft:reeds	0.0	0.0	0	0	0.6	soundTypeGrass	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds,minecraft:reeds	1	0	0	1	0
+block	minecraft:jukebox	2.0	30.0	0	255	0.6	soundTypePiston	wood	tabDecorations	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:fence	2.0	15.0	0	0	0.6	soundTypeWood	wood	tabDecorations	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	11	0
+block	minecraft:pumpkin	1.0	5.0	0	255	0.6	soundTypeWood	gourd	tabBlock	0	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:netherrack	0.4	2.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:soul_sand	0.5	2.5	0	255	0.6	soundTypeSand	sand	tabBlock	0	0	2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:glowstone	0.3	1.5	15	255	0.6	soundTypeGlass	glass	tabBlock	0	0	2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust,minecraft:glowstone_dust	3	1	1	0	0
+block	minecraft:portal	-1.0	0.0	11	0	0.6	soundTypeGlass	portal	-	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	0	0	1
+block	minecraft:lit_pumpkin	1.0	5.0	15	255	0.6	soundTypeWood	gourd	tabBlock	0	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:cake	0.5	2.5	0	0	0.6	soundTypeCloth	cake	-	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	0	0
+block	minecraft:unpowered_repeater	0.0	0.0	0	0	0.6	soundTypeWood	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater	1	0	0	15	0
+block	minecraft:powered_repeater	0.0	0.0	9	0	0.6	soundTypeWood	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater,minecraft:repeater	1	0	0	15	0
+block	minecraft:stained_glass	0.3	1.5	0	0	0.6	soundTypeGlass	glass	tabBlock	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	0	0	1
+block	minecraft:trapdoor	3.0	15.0	0	0	0.6	soundTypeWood	wood	tabRedstone	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:monster_egg	0.75	3.75	0	255	0.6	soundTypeStone	clay	tabDecorations	0	0	9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	1	1	0	0
+block	minecraft:stonebrick	1.5	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:brown_mushroom_block	0.2	1.0	0	255	0.6	soundTypeWood	wood	-	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom,minecraft:brown_mushroom	0	1	1	0	0
+block	minecraft:red_mushroom_block	0.2	1.0	0	255	0.6	soundTypeWood	wood	-	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom,minecraft:red_mushroom	0	1	1	0	0
+block	minecraft:iron_bars	5.0	30.0	0	0	0.6	soundTypeMetal	iron	tabDecorations	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	18	0
+block	minecraft:glass_pane	0.3	1.5	0	0	0.6	soundTypeGlass	glass	tabDecorations	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	41	0
+block	minecraft:melon_block	1.0	5.0	0	255	0.6	soundTypeWood	gourd	tabBlock	0	0	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon,minecraft:melon	3	1	1	0	0
+block	minecraft:pumpkin_stem	0.0	0.0	0	0	0.6	soundTypeWood	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	19	0
+block	minecraft:melon_stem	0.0	0.0	0	0	0.6	soundTypeWood	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	19	0
+block	minecraft:vine	0.2	1.0	0	0	0.6	soundTypeGrass	vine	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	20	0
+block	minecraft:fence_gate	2.0	15.0	0	0	0.6	soundTypeWood	wood	tabRedstone	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	21	0
+block	minecraft:brick_stairs	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:stone_brick_stairs	1.5	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:mycelium	0.6	3.0	0	255	0.6	soundTypeGrass	grass	tabBlock	0	1	1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt,minecraft:dirt	1	1	1	0	0
+block	minecraft:waterlily	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	23	0
+block	minecraft:nether_brick	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:nether_brick_fence	2.0	30.0	0	0	0.6	soundTypePiston	rock	tabDecorations	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	11	0
+block	minecraft:nether_brick_stairs	2.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:nether_wart	0.0	0.0	0	0	0.6	soundTypeStone	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	0	0	0	6	0
+block	minecraft:enchanting_table	5.0	6000.0	0	0	0.6	soundTypeStone	rock	tabDecorations	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:brewing_stand	0.5	2.5	1	0	0.6	soundTypeStone	iron	-	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand,minecraft:brewing_stand	1	0	0	25	0
+block	minecraft:cauldron	2.0	10.0	0	0	0.6	soundTypeStone	iron	-	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron,minecraft:cauldron	1	0	0	24	0
+block	minecraft:end_portal	-1.0	1.8E7	15	0	0.6	soundTypeStone	portal	-	1	0	34,34,34,34,34,34,34,34,34,34,34,34,34,34,34,34	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	0	0	-1	0
+block	minecraft:end_portal_frame	-1.0	1.8E7	1	0	0.6	soundTypeGlass	rock	tabDecorations	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	1	26	0
+block	minecraft:end_stone	3.0	45.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:dragon_egg	3.0	45.0	1	0	0.6	soundTypePiston	dragonEgg	-	1	0	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	27	0
+block	minecraft:redstone_lamp	0.3	1.5	0	255	0.6	soundTypeGlass	redstoneLight	tabRedstone	0	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp	1	1	1	0	0
+block	minecraft:lit_redstone_lamp	0.3	1.5	15	255	0.6	soundTypeGlass	redstoneLight	-	0	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp,minecraft:redstone_lamp	1	1	1	0	0
+block	minecraft:double_wooden_slab	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7	minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab	2	1	1	0	0
+block	minecraft:wooden_slab	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7	minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab,minecraft:wooden_slab	1	0	0	0	0
+block	minecraft:cocoa	0.2	15.0	0	0	0.6	soundTypeWood	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	28	0
+block	minecraft:sandstone_stairs	0.8	4.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:emerald_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:ender_chest	22.5	3000.0	7	0	0.6	soundTypePiston	rock	tabDecorations	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian,minecraft:obsidian	8	0	0	22	0
+block	minecraft:tripwire_hook	0.0	0.0	0	0	0.6	soundTypeStone	circuits	tabRedstone	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	29	0
+block	minecraft:tripwire	0.0	0.0	0	0	0.6	soundTypeStone	circuits	-	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string,minecraft:string	1	0	0	30	1
+block	minecraft:emerald_block	5.0	30.0	0	255	0.6	soundTypeMetal	iron	tabBlock	0	0	33,33,33,33,33,33,33,33,33,33,33,33,33,33,33,33	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:spruce_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:birch_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:jungle_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:command_block	-1.0	1.8E7	0	255	0.6	soundTypeStone	iron	-	0	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	1	1	0	0
+block	minecraft:beacon	3.0	15.0	15	0	0.6	soundTypeStone	glass	tabMisc	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	34	0
+block	minecraft:cobblestone_wall	2.0	30.0	0	0	0.6	soundTypePiston	rock	tabBlock	1	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	32	0
+block	minecraft:flower_pot	0.0	0.0	0	0	0.6	soundTypeStone	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot,minecraft:flower_pot	1	0	0	33	0
+block	minecraft:carrots	0.0	0.0	0	0	0.6	soundTypeGrass	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot,minecraft:carrot	1	0	0	6	0
+block	minecraft:potatoes	0.0	0.0	0	0	0.6	soundTypeGrass	plants	-	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato,minecraft:potato	1	0	0	6	0
+block	minecraft:wooden_button	0.5	2.5	0	0	0.6	soundTypeWood	circuits	tabRedstone	1	1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:skull	1.0	5.0	0	0	0.6	soundTypePiston	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull,minecraft:skull	1	0	0	-1	0
+block	minecraft:anvil	5.0	6000.0	0	0	0.6	soundTypeAnvil	anvil	tabDecorations	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	35	0
+block	minecraft:trapped_chest	2.5	12.5	0	0	0.6	soundTypeWood	wood	tabDecorations	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	22	0
+block	minecraft:light_weighted_pressure_plate	0.5	2.5	0	0	0.6	soundTypeWood	iron	tabRedstone	1	1	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:heavy_weighted_pressure_plate	0.5	2.5	0	0	0.6	soundTypeWood	iron	tabRedstone	1	1	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:unpowered_comparator	0.0	0.0	0	0	0.6	soundTypeWood	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator	1	0	0	37	0
+block	minecraft:powered_comparator	0.0	0.0	9	0	0.6	soundTypeWood	circuits	-	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator,minecraft:comparator	1	0	0	37	0
+block	minecraft:daylight_detector	0.2	1.0	0	0	0.6	soundTypeWood	wood	tabRedstone	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:redstone_block	5.0	30.0	0	255	0.6	soundTypeMetal	iron	tabRedstone	0	0	4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:quartz_ore	3.0	15.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:hopper	3.0	24.0	0	0	0.6	soundTypeWood	iron	tabRedstone	1	0	6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	38	0
+block	minecraft:quartz_block	0.8	4.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14	0,1,2,2,2,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	39	0
+block	minecraft:quartz_stairs	0.8	4.0	0	255	0.6	soundTypePiston	rock	tabBlock	1	0	14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:activator_rail	0.7	3.5	0	0	0.6	soundTypeMetal	circuits	tabTransport	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	9	0
+block	minecraft:dropper	3.5	17.5	0	255	0.6	soundTypePiston	rock	tabRedstone	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:stained_hardened_clay	1.25	21.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	8,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:stained_glass_pane	0.3	1.5	0	0	0.6	soundTypeGlass	glass	tabDecorations	1	0	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-	1	0	0	41	1
+block	minecraft:leaves2	0.2	1.0	0	1	0.6	soundTypeGrass	leaves	tabDecorations	0	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	4,5,6,7,4,5,6,7,4,5,6,7,4,5,6,7	minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling,minecraft:sapling	0	1	1	0	0
+block	minecraft:log2	2.0	10.0	0	255	0.6	soundTypeWood	wood	tabBlock	0	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	31	0
+block	minecraft:acacia_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:dark_oak_stairs	2.0	15.0	0	255	0.6	soundTypeWood	wood	tabBlock	1	0	13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	10	0
+block	minecraft:hay_block	0.5	2.5	0	255	0.6	soundTypeGrass	grass	tabBlock	0	0	1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1	0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	31	0
+block	minecraft:carpet	0.1	0.5	0	0	0.6	soundTypeCloth	carpet	tabDecorations	1	1	3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	0	0	0	0
+block	minecraft:hardened_clay	1.25	21.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:coal_block	5.0	30.0	0	255	0.6	soundTypePiston	rock	tabBlock	0	0	11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	1	1	1	0	0
+block	minecraft:packed_ice	0.5	2.5	0	255	0.98	soundTypeGlass	packedIce	tabBlock	0	0	5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0	=,=,=,=,=,=,=,=,=,=,=,=,=,=,=,=	0	1	1	0	0
+block	minecraft:double_plant	0.0	0.0	0	0	0.6	soundTypeGrass	plants	tabDecorations	1	1	7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7	0,1,2,3,4,5,6,7,0,0,0,0,0,0,0,0	=,=,-,-,=,=,=,=,-,-,-,-,-,-,-,-	1	0	0	40	0
+item	minecraft:iron_shovel	tabTools	1	14	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_pickaxe	tabTools	1	14	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_axe	tabTools	1	14	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:flint_and_steel	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:apple	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bow	tabCombat	0	1	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:arrow	tabCombat	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:coal	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_ingot	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gold_ingot	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_sword	tabCombat	1	14	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_sword	tabCombat	1	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_shovel	tabTools	1	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_pickaxe	tabTools	1	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_axe	tabTools	1	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_sword	tabCombat	1	5	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_shovel	tabTools	1	5	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_pickaxe	tabTools	1	5	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_axe	tabTools	1	5	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_sword	tabCombat	1	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_shovel	tabTools	1	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_pickaxe	tabTools	1	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_axe	tabTools	1	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stick	tabMaterials	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bowl	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mushroom_stew	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_sword	tabCombat	1	22	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_shovel	tabTools	1	22	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_pickaxe	tabTools	1	22	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_axe	tabTools	1	22	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:string	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:feather	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gunpowder	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_hoe	tabTools	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_hoe	tabTools	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_hoe	tabTools	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_hoe	tabTools	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_hoe	tabTools	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wheat_seeds	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wheat	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bread	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leather_helmet	tabCombat	0	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leather_chestplate	tabCombat	0	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leather_leggings	tabCombat	0	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leather_boots	tabCombat	0	15	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chainmail_helmet	tabCombat	0	12	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chainmail_chestplate	tabCombat	0	12	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chainmail_leggings	tabCombat	0	12	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chainmail_boots	tabCombat	0	12	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_helmet	tabCombat	0	9	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_chestplate	tabCombat	0	9	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_leggings	tabCombat	0	9	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_boots	tabCombat	0	9	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_helmet	tabCombat	0	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_chestplate	tabCombat	0	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_leggings	tabCombat	0	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_boots	tabCombat	0	10	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_helmet	tabCombat	0	25	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_chestplate	tabCombat	0	25	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_leggings	tabCombat	0	25	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_boots	tabCombat	0	25	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:flint	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:porkchop	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cooked_porkchop	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:painting	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_apple	tabFood	0	0	rare,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic,epic
+item	minecraft:sign	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_door	tabRedstone	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bucket	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:water_bucket	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lava_bucket	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:minecart	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:saddle	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_door	tabRedstone	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:redstone	tabRedstone	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:snowball	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:boat	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leather	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:milk_bucket	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brick	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:clay_ball	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:reeds	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:paper	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:book	tabMisc	0	1	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:slime_ball	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chest_minecart	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:furnace_minecart	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:egg	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:compass	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fishing_rod	tabTools	1	1	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:clock	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:glowstone_dust	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fish	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cooked_fished	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dye	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bone	tabMisc	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sugar	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cake	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bed	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:repeater	tabRedstone	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cookie	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:filled_map	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:shears	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:melon	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:pumpkin_seeds	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:melon_seeds	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:beef	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cooked_beef	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chicken	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cooked_chicken	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:rotten_flesh	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ender_pearl	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:blaze_rod	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ghast_tear	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gold_nugget	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_wart	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:potion	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:glass_bottle	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:spider_eye	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fermented_spider_eye	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:blaze_powder	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:magma_cream	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brewing_stand	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cauldron	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ender_eye	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:speckled_melon	tabBrewing	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:spawn_egg	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:experience_bottle	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fire_charge	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:writable_book	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:written_book	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:emerald	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:item_frame	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:flower_pot	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:carrot	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:potato	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:baked_potato	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:poisonous_potato	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:map	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_carrot	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:skull	tabDecorations	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:carrot_on_a_stick	tabTransport	1	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_star	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:pumpkin_pie	tabFood	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fireworks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:firework_charge	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:enchanted_book	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:comparator	tabRedstone	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:netherbrick	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:quartz	tabMaterials	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:tnt_minecart	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:hopper_minecart	tabTransport	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_horse_armor	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_horse_armor	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_horse_armor	tabMisc	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lead	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:name_tag	tabTools	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:command_block_minecart	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:record_13	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_cat	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_blocks	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_chirp	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_far	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_mall	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_mellohi	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_stal	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_strad	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_ward	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_11	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:record_wait	tabMisc	0	0	rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare,rare
+item	minecraft:stone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:grass	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dirt	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cobblestone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:planks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sapling	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bedrock	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:flowing_water	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:water	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:flowing_lava	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lava	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sand	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gravel	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gold_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:coal_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:log2	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leaves	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:leaves2	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sponge	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:glass	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lapis_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lapis_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dispenser	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sandstone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:noteblock	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:golden_rail	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:detector_rail	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sticky_piston	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:web	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:tallgrass	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:deadbush	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:piston	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wool	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:yellow_flower	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:red_flower	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brown_mushroom	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:red_mushroom	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gold_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:double_stone_slab	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_slab	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brick_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:tnt	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:bookshelf	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mossy_cobblestone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:obsidian	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:torch	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fire	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mob_spawner	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:oak_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:chest	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:diamond_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:crafting_table	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:farmland	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:furnace	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lit_furnace	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ladder	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:rail	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lever	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_pressure_plate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_pressure_plate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:redstone_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:redstone_torch	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_button	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:snow_layer	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ice	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:snow	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cactus	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:clay	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:jukebox	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fence	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:pumpkin	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:netherrack	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:soul_sand	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:glowstone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:portal	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lit_pumpkin	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:trapdoor	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:monster_egg	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stonebrick	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brown_mushroom_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:red_mushroom_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:iron_bars	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:glass_pane	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:melon_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:vine	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:fence_gate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brick_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stone_brick_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mycelium	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:waterlily	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_brick	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_brick_fence	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_brick_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:enchanting_table	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:end_portal	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:end_portal_frame	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:end_stone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dragon_egg	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:redstone_lamp	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:double_wooden_slab	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_slab	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cocoa	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sandstone_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:emerald_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ender_chest	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:tripwire_hook	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:emerald_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:spruce_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:birch_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:jungle_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:command_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:beacon	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cobblestone_wall	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:carrots	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:potatoes	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:wooden_button	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:anvil	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:trapped_chest	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:light_weighted_pressure_plate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:heavy_weighted_pressure_plate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:daylight_detector	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:redstone_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:quartz_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:hopper	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:quartz_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:quartz_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:activator_rail	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dropper	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stained_hardened_clay	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:hay_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:carpet	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:hardened_clay	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:coal_block	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:packed_ice	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:acacia_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:dark_oak_stairs	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:double_plant	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stained_glass	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stained_glass_pane	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:yellow_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:white_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:red_sandstone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:smooth_red_sandstone	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:basalt	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:smooth_basalt	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:red_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:purple_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:pink_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:orange_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:ancient_debris	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:magenta_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:lime_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:sea_pickle	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:light_gray_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:light_blue_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:green_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:gray_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:nether_gold_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:kelp	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cobbled_deepslate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:deepslate	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cyan_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:polished_blackstone_bricks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cracked_polished_blackstone_bricks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cracked_nether_bricks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:deepslate_tiles	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cracked_deepslate_tiles	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:deepslate_bricks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cracked_deepslate_bricks	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:deepslate_copper_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:copper_ore	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_dark_oak_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_dark_oak_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_oak_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_oak_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_acacia_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_acacia_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_birch_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_birch_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_jungle_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_jungle_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_spruce_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_spruce_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mangrove_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:mangrove_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_mangrove_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_mangrove_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cherry_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:cherry_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_cherry_log	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:stripped_cherry_wood	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:brown_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:blue_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common
+item	minecraft:black_glazed_terracotta	-	0	0	common,common,common,common,common,common,common,common,common,common,common,common,common,common,common,common

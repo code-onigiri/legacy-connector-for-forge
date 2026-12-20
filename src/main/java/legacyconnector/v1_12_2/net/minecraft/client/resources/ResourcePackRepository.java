@@ -1,0 +1,379 @@
+package legacyconnector.v1_12_2.net.minecraft.client.resources;
+
+import com.google.common.util.concurrent.ListenableFuture;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import legacyconnector.v1_12_2.net.minecraft.client.resources.data.IMetadataSection;
+import legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer;
+import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
+
+/**
+ * The resource packs the player can choose ({@code Minecraft.getResourcePackRepository()}), a view over the game's pack repository: the
+ * entries are the game's packs, the active ones its selected packs, and choosing entries selects them and reloads the resources.
+ */
+public class ResourcePackRepository {
+    public final IResourcePack rprDefaultResourcePack;
+    public final MetadataSerializer rprMetadataSerializer;
+    private final File dirResourcepacks;
+
+    public ResourcePackRepository(File dirResourcepacks, File dirServerResourcepacks, IResourcePack defaultPack, MetadataSerializer serializer,
+            legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings settings) {
+        this.dirResourcepacks = dirResourcepacks;
+        this.rprDefaultResourcePack = defaultPack;
+        this.rprMetadataSerializer = serializer;
+    }
+
+    private static net.minecraft.server.packs.repository.PackRepository modern() {
+        return net.minecraft.client.Minecraft.getInstance().getResourcePackRepository();
+    }
+
+    public File getDirResourcepacks() {
+        return dirResourcepacks;
+    }
+
+    /** Finds packs added to the folder since the last scan. */
+    public void updateRepositoryEntriesAll() {
+        modern().reload();
+    }
+
+    /** Every pack the player can choose. */
+    public List<Entry> getRepositoryEntriesAll() {
+        List<Entry> out = new ArrayList<>();
+        for (var pack : modern().getAvailablePacks()) out.add(new Entry(pack));
+        return out;
+    }
+
+    /** The active packs, lowest priority first. */
+    public List<Entry> getRepositoryEntries() {
+        List<Entry> out = new ArrayList<>();
+        for (var pack : modern().getSelectedPacks()) out.add(new Entry(pack));
+        return out;
+    }
+
+    /** Makes these the active packs (the game's required packs stay) and reloads the resources. */
+    public void setRepositories(List<Entry> entries) {
+        List<String> ids = new ArrayList<>();
+        for (var pack : modern().getSelectedPacks()) if (pack.isRequired()) ids.add(pack.getId());
+        for (Entry e : entries) if (e.pack != null && !ids.contains(e.pack.getId())) ids.add(e.pack.getId());
+        modern().setSelected(ids);
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        mc.options.updateResourcePacks(modern());
+    }
+
+    /** The server's resource pack is handled by the game when it asks; mods cannot set one. */
+    public IResourcePack getServerResourcePack() {
+        return null;
+    }
+
+    public ListenableFuture<Object> downloadResourcePack(String url, String hash) {
+        return com.google.common.util.concurrent.Futures.immediateFailedFuture(new UnsupportedOperationException("server packs are downloaded by the game"));
+    }
+
+    public ListenableFuture<Object> setServerResourcePack(File file) {
+        return com.google.common.util.concurrent.Futures.immediateFailedFuture(new UnsupportedOperationException("server packs are applied by the game"));
+    }
+
+    /** Drops the server's pack: the game's own pack manager does it when leaving the server. */
+    public void clearResourcePack() {
+        try {
+            net.minecraft.client.Minecraft.getInstance().getDownloadedPackSource().clearServerPack();
+        } catch (RuntimeException | LinkageError e) {
+            // nothing to drop
+        }
+    }
+
+    /** One pack the player can choose. */
+    public class Entry {
+        final net.minecraft.server.packs.repository.Pack pack;
+        private IResourcePack resources;
+
+        Entry(net.minecraft.server.packs.repository.Pack pack) {
+            this.pack = pack;
+        }
+
+        /** A mod's own legacy pack as an entry (listed and read like the game's; the game's pack manager does not know it). */
+        public Entry(IResourcePack legacyPack) {
+            this.pack = null;
+            this.resources = legacyPack;
+        }
+
+        /** A pack in a folder or zip file. */
+        public Entry(File file) {
+            this(file.isDirectory() ? new FolderResourcePack(file) : new FileResourcePack(file));
+        }
+
+        /** Opens the pack (read its metadata and icon). */
+        public void updateResourcePack() {
+            getResourcePack();
+        }
+
+        public void bindTexturePackIcon(legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureManager textureManager) {
+            textureManager.bindTexture(new ResourceLocation("textures/misc/unknown_pack.png"));
+        }
+
+        public void closeResourcePack() {
+            if (pack != null && resources instanceof ModernPack m) {
+                m.close();
+                resources = null;
+            }
+        }
+
+        public synchronized IResourcePack getResourcePack() {
+            if (resources == null) resources = modernPack(pack);
+            return resources;
+        }
+
+        public String getResourcePackName() {
+            if (pack == null) return resources.getPackName();
+            String id = pack.getId();
+            return id.startsWith("file/") ? id.substring("file/".length()) : id;
+        }
+
+        public String getTexturePackDescription() {
+            if (pack == null) return "";
+            return dev.modding.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(pack.getDescription());
+        }
+
+        /** 1.12's pack format of the pack: 3 when it fits the game, otherwise older or newer. */
+        public int getPackFormat() {
+            if (pack == null) return 3;
+            return switch (pack.getCompatibility()) {
+                case TOO_OLD -> 2;
+                case TOO_NEW -> 4;
+                default -> 3;
+            };
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Entry e && (pack == null ? e.pack == null && e.resources == resources : e.pack != null && e.pack.getId().equals(pack.getId()));
+        }
+
+        @Override
+        public int hashCode() {
+            return pack == null ? System.identityHashCode(resources) : pack.getId().hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return getResourcePackName();
+        }
+    }
+
+    /**
+     * A pack of the game (a resource pack the player chose, the vanilla assets) as a legacy pack. 1.12's repository held file and folder
+     * packs, and mods cast them or test their kind: a pack is a {@code FileResourcePack} when it came from a zip, a
+     * {@code FolderResourcePack} when it came from a folder, and a plain {@code AbstractResourcePack} otherwise.
+     */
+    public interface ModernPack extends IResourcePack, java.io.Closeable {
+        net.minecraft.server.packs.repository.Pack mcc$pack();
+
+        @Override
+        void close();
+    }
+
+    /** The legacy view of a modern pack, of the kind its source is. */
+    public static IResourcePack modernPack(net.minecraft.server.packs.repository.Pack pack) {
+        String id = pack.getId();
+        File file = new File(id.startsWith("file/") ? id.substring("file/".length()) : id);
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc != null && id.startsWith("file/")) file = new File(mc.getResourcePackDirectory().toFile(), file.getPath());
+        if (id.startsWith("file/") && file.isDirectory()) return new ModernFolderPack(pack, file);
+        if (id.startsWith("file/") && file.isFile()) return new ModernFilePack(pack, file);
+        return new ModernOtherPack(pack, file);
+    }
+
+    /** Reads a modern pack for the legacy views. */
+    private static final class ModernAccess {
+        final net.minecraft.server.packs.repository.Pack pack;
+        private net.minecraft.server.packs.PackResources resources;
+        /** Whether {@link #resources} was opened here (and is closed here), not borrowed from the game's resource manager. */
+        private boolean owned;
+
+        ModernAccess(net.minecraft.server.packs.repository.Pack pack) {
+            this.pack = pack;
+        }
+
+        /**
+         * The pack's resources: the instance the game's resource manager has open when the pack is loaded, else one opened here. Opening a
+         * pack builds it again, and a generated pack (the translated legacy assets) is rebuilt in full: a mod that scans the pack list at
+         * load (Dynamic Surroundings looks for its manifest in every pack) cost a whole asset translation per scan, run while the reload
+         * it raced was baking models.
+         */
+        private synchronized net.minecraft.server.packs.PackResources resources() {
+            if (owned && resources != null) return resources;
+            // borrowed: asked again each time, since a later reload closes the instance it replaces
+            var live = loaded(pack.getId());
+            if (live != null) {
+                resources = live;
+                return live;
+            }
+            resources = pack.open();
+            owned = true;
+            return resources;
+        }
+
+        private static net.minecraft.server.packs.PackResources loaded(String id) {
+            try {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc == null) return null;
+                return mc.getResourceManager().listPacks().filter(p -> p.packId().equals(id)).findFirst().orElse(null);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        private net.minecraft.server.packs.resources.IoSupplier<InputStream> supplier(String name) {
+            String n = name.startsWith("/") ? name.substring(1) : name;
+            if (n.startsWith("assets/")) {
+                int slash = n.indexOf('/', "assets/".length());
+                if (slash < 0) return null;
+                return resources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                        dev.modding.legacyconnector.v1_7_10.client.TextureLocations.modern(n.substring("assets/".length(), slash), n.substring(slash + 1)));
+            }
+            return resources().getRootResource(n.split("/"));
+        }
+
+        InputStream byName(String name) throws IOException {
+            var supplier = supplier(name);
+            if (supplier == null) throw new FileNotFoundException(name);
+            return supplier.get();
+        }
+
+        boolean hasName(String name) {
+            try {
+                return supplier(name) != null;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
+        private net.minecraft.server.packs.resources.IoSupplier<InputStream> supplier(ResourceLocation location) {
+            return resources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                    dev.modding.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath()));
+        }
+
+        InputStream open(ResourceLocation location) throws IOException {
+            var supplier = supplier(location);
+            if (supplier == null) throw new FileNotFoundException(location.toString());
+            return supplier.get();
+        }
+
+        boolean exists(ResourceLocation location) {
+            try {
+                return supplier(location) != null;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
+        Set<String> domains() {
+            return new HashSet<>(resources().getNamespaces(net.minecraft.server.packs.PackType.CLIENT_RESOURCES));
+        }
+
+        <T extends IMetadataSection> T metadata(MetadataSerializer serializer, String section) throws IOException {
+            var root = resources().getRootResource("pack.mcmeta");
+            if (root == null) return null;
+            try (InputStream in = root.get()) {
+                @SuppressWarnings("unchecked")
+                T out = (T) MetadataSerializer.mcc$parse(serializer, in.readAllBytes(), section);
+                return out;
+            }
+        }
+
+        BufferedImage image() throws IOException {
+            var icon = resources().getRootResource("pack.png");
+            if (icon == null) return null;
+            try (InputStream in = icon.get()) {
+                return javax.imageio.ImageIO.read(in);
+            }
+        }
+
+        synchronized void close() {
+            if (resources != null) {
+                if (owned) resources.close(); // a borrowed instance belongs to the game's resource manager
+                resources = null;
+            }
+        }
+    }
+
+    /** A modern pack shown as a {@code FileResourcePack}; everything comes from the modern pack (1.12 paths mapped). */
+    public static final class ModernFilePack extends FileResourcePack implements ModernPack {
+        private final ModernAccess access;
+
+        ModernFilePack(net.minecraft.server.packs.repository.Pack pack, File file) {
+            super(file);
+            this.access = new ModernAccess(pack);
+        }
+
+        @Override public net.minecraft.server.packs.repository.Pack mcc$pack() { return access.pack; }
+        @Override protected InputStream getInputStreamByName(String name) throws IOException { return access.byName(name); }
+        @Override public boolean hasResourceName(String name) { return access.hasName(name); }
+        @Override public InputStream getInputStream(ResourceLocation location) throws IOException { return access.open(location); }
+        @Override public boolean resourceExists(ResourceLocation location) { return access.exists(location); }
+        @Override public Set<String> getResourceDomains() { return access.domains(); }
+        @Override public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer serializer, String section) throws IOException { return access.metadata(serializer, section); }
+        @Override public BufferedImage getPackImage() throws IOException { return access.image(); }
+        @Override public String getPackName() { return access.pack.getId(); }
+        @Override public void close() { access.close(); }
+    }
+
+    /** A modern pack shown as a {@code FolderResourcePack}; everything comes from the modern pack (1.12 paths mapped). */
+    public static final class ModernFolderPack extends FolderResourcePack implements ModernPack {
+        private final ModernAccess access;
+
+        ModernFolderPack(net.minecraft.server.packs.repository.Pack pack, File file) {
+            super(file);
+            this.access = new ModernAccess(pack);
+        }
+
+        @Override public net.minecraft.server.packs.repository.Pack mcc$pack() { return access.pack; }
+        @Override protected InputStream getInputStreamByName(String name) throws IOException { return access.byName(name); }
+        @Override public boolean hasResourceName(String name) { return access.hasName(name); }
+        @Override public InputStream getInputStream(ResourceLocation location) throws IOException { return access.open(location); }
+        @Override public boolean resourceExists(ResourceLocation location) { return access.exists(location); }
+        @Override public Set<String> getResourceDomains() { return access.domains(); }
+        @Override public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer serializer, String section) throws IOException { return access.metadata(serializer, section); }
+        @Override public BufferedImage getPackImage() throws IOException { return access.image(); }
+        @Override public String getPackName() { return access.pack.getId(); }
+        @Override public void close() { access.close(); }
+    }
+
+    /** A modern pack shown as a {@code AbstractResourcePack}; everything comes from the modern pack (1.12 paths mapped). */
+    public static final class ModernOtherPack extends AbstractResourcePack implements ModernPack {
+        private final ModernAccess access;
+
+        ModernOtherPack(net.minecraft.server.packs.repository.Pack pack, File file) {
+            super(file);
+            this.access = new ModernAccess(pack);
+        }
+
+        @Override public net.minecraft.server.packs.repository.Pack mcc$pack() { return access.pack; }
+        @Override protected InputStream getInputStreamByName(String name) throws IOException { return access.byName(name); }
+        @Override public boolean hasResourceName(String name) { return access.hasName(name); }
+        @Override public InputStream getInputStream(ResourceLocation location) throws IOException { return access.open(location); }
+        @Override public boolean resourceExists(ResourceLocation location) { return access.exists(location); }
+        @Override public Set<String> getResourceDomains() { return access.domains(); }
+        @Override public <T extends IMetadataSection> T getPackMetadata(MetadataSerializer serializer, String section) throws IOException { return access.metadata(serializer, section); }
+        @Override public BufferedImage getPackImage() throws IOException { return access.image(); }
+        @Override public String getPackName() { return access.pack.getId(); }
+        @Override public void close() { access.close(); }
+    }
+
+    // ---- gap batch (kept together at the end)
+
+    /** Phantom: every pack the player can choose (redirected to {@link #mcc$get$repositoryEntriesAll}). */
+    @Deprecated
+    public List<Entry> repositoryEntriesAll;
+
+    public static List<Entry> mcc$get$repositoryEntriesAll(ResourcePackRepository r) {
+        return r.getRepositoryEntriesAll();
+    }
+}

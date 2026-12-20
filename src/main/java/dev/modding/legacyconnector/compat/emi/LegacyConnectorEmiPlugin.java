@@ -1,0 +1,428 @@
+package dev.modding.legacyconnector.compat.emi;
+
+import dev.emi.emi.api.EmiEntrypoint;
+import dev.emi.emi.api.EmiPlugin;
+import dev.emi.emi.api.EmiRegistry;
+import dev.emi.emi.api.forge.ForgeEmiStack;
+import dev.emi.emi.api.recipe.EmiRecipe;
+import dev.emi.emi.api.recipe.EmiRecipeCategory;
+import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
+import dev.emi.emi.api.stack.Comparison;
+import dev.emi.emi.api.stack.EmiIngredient;
+import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.widget.SlotWidget;
+import dev.emi.emi.api.widget.WidgetHolder;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import legacyconnector.v1_7_10.codechicken.nei.recipe.TemplateRecipeHandler;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import dev.modding.legacyconnector.compat.nei.NeiBridge;
+import dev.modding.legacyconnector.compat.nei.RecipeScreen;
+import dev.modding.legacyconnector.core.data.CompatComponents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * NEI -> EMI bridge, EMI half (the JEI half is {@code compat.jei.LegacyConnectorJeiPlugin}): in a pack with EMI and no JEI, every legacy
+ * NEI recipe handler becomes an EMI category showing its recipes as NEI drew them (the handler's own {@code drawBackground}/
+ * {@code drawForeground}, its tooltips), with the item and fluid slots where the handler put them, its machines as workstations and NEI's
+ * hidden items hidden. With the real JEI installed EMI shows JEI's categories, so this plugin stays out of the way and the JEI half serves
+ * both; with Too Many Recipe Viewers (JEI's API emulated on EMI) this plugin serves EMI and the JEI half lists no NEI handlers.
+ *
+ * <p>EMI has no per-item recipe lookup, which NEI and JEI have. A handler that lists nothing on its own (it answers only "recipes of this
+ * item" and "uses of this item", as Chisel's or an aspect browser does) is asked for every item of the list once while EMI reloads, and
+ * what it answers is registered.
+ */
+@EmiEntrypoint
+public final class LegacyConnectorEmiPlugin implements EmiPlugin {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/NEI");
+    private static final int WIDTH = 166;
+    private static final int HEIGHT = 65;
+    /** Per handler time limit of the item-by-item lookup of a handler without a recipe list. */
+    private static final long LOOKUP_BUDGET_NANOS = 4_000_000_000L;
+    private static final Set<Class<?>> DRAW_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<Class<?>> TOOLTIP_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public void register(EmiRegistry registry) {
+        // buttons legacy mods add to the game's screens (an inventory tab beside the inventory): EMI's panels keep clear of them
+        registry.addGenericExclusionArea((screen, out) -> {
+            for (int[] a : dev.modding.legacyconnector.client.LegacyWidgets.areas(screen)) out.accept(new dev.emi.emi.api.widget.Bounds(a[0], a[1], a[2], a[3]));
+        });
+        if (!NeiBridge.emiNative()) return; // the real JEI is installed: EMI shows the JEI half's categories
+        // stacks hidden by NEI plugins and subtypes their items stopped listing after init; before anything that can give up
+        for (ItemStack hidden : NeiBridge.hiddenItems()) {
+            registry.removeEmiStacks(s -> sameLegacyStack(s.getItemStack(), hidden));
+        }
+        try {
+            NeiBridge.loadConfigs();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("NEI configs could not be loaded for EMI: {}", e.toString());
+            return;
+        }
+        legacyComparisons(registry);
+        List<Category> lookupOnly = new ArrayList<>();
+        int categories = 0, recipes = 0;
+        Map<String, Category> tableGroups = tableGroups();
+        for (TemplateRecipeHandler handler : NeiBridge.templateHandlers()) {
+            try {
+                List<NeiBridge.Recipe> listed = NeiBridge.recipes(handler);
+                Category group = tableGroups.get(NeiBridge.keyName(handler));
+                if (group != null && !listed.isEmpty()) {
+                    // one of a mod's many tables: its recipes join the mod's crafting category, each with its table(s) under the result
+                    if (group.registered == 0) {
+                        registry.addCategory(group);
+                        categories++;
+                        for (ItemStack catalyst : group.catalysts) if (!catalyst.isEmpty()) registry.addWorkstation(group, EmiStack.of(catalyst));
+                    }
+                    group.registered++;
+                    List<ItemStack> tables = NeiBridge.tables(handler);
+                    for (NeiBridge.Recipe r : listed) {
+                        registry.addRecipe(new Recipe(group, r, tables));
+                        recipes++;
+                    }
+                    continue;
+                }
+                Category c = category(handler, listed);
+                if (c == null) continue;
+                registry.addCategory(c);
+                categories++;
+                for (ItemStack catalyst : c.catalysts) {
+                    if (!catalyst.isEmpty()) registry.addWorkstation(c, EmiStack.of(catalyst));
+                }
+                for (NeiBridge.Recipe r : listed) {
+                    registry.addRecipe(new Recipe(c, r));
+                    recipes++;
+                }
+                if (listed.isEmpty()) lookupOnly.add(c);
+            } catch (RuntimeException | LinkageError e) {
+                NeiBridge.routeToJei(handler);
+                LOG.warn("NEI handler {} could not become an EMI category ({}); it is shown through the JEI plugin (Too Many Recipe Viewers) instead",
+                        handler.getClass().getName(), e.toString());
+            }
+        }
+        // legacy workbenches (automatic, advanced) craft the crafting-table recipes
+        try {
+            for (ItemStack station : dev.modding.legacyconnector.v1_7_10.bridge.CraftingStations.find(legacyconnector.v1_7_10.codechicken.nei.ItemList.items)) {
+                registry.addWorkstation(VanillaEmiRecipeCategories.CRAFTING, EmiStack.of(station));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Could not list the legacy crafting stations: {}", e.toString());
+        }
+        NeiBridge.emiPluginRan();
+        if (!lookupOnly.isEmpty()) registry.addDeferredRecipes(add -> lookupRecipes(lookupOnly, add));
+        LOG.info("NEI -> EMI: {} categories, {} recipes ({} handlers answer only item lookups)", categories, recipes, lookupOnly.size());
+    }
+
+    /**
+     * Legacy items of one kind often differ only in their legacy metadata (and NBT): EMI compares them by it, as the JEI half's subtype
+     * interpreter does, so a recipe for one subtype is not shown for the others.
+     */
+    private static void legacyComparisons(EmiRegistry registry) {
+        Comparison byMeta = Comparison.compareData(s -> CompatComponents.getLegacyMeta(s.getItemStack()));
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (item instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyItemHolder) registry.setDefaultComparison(item, byMeta);
+        }
+    }
+
+    private static boolean sameLegacyStack(ItemStack a, ItemStack b) {
+        return !a.isEmpty() && a.getItem() == b.getItem()
+                && java.util.Objects.equals(CompatComponents.getLegacyMeta(a), CompatComponents.getLegacyMeta(b));
+    }
+
+    /** The recipes of handlers without a list of their own: every item of the list asked once ("recipes of", then "uses of" when nothing makes it). */
+    private static void lookupRecipes(List<Category> handlers, java.util.function.Consumer<EmiRecipe> add) {
+        List<ItemStack> items = new ArrayList<>();
+        try {
+            for (var legacy : legacyconnector.v1_7_10.codechicken.nei.ItemList.items) {
+                if (legacy == null) continue;
+                ItemStack modern = legacy.mcc$modern();
+                if (!modern.isEmpty()) items.add(modern);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("NEI item list unavailable for EMI lookups: {}", e.toString());
+            return;
+        }
+        for (Category c : handlers) {
+            long start = System.nanoTime();
+            Set<String> seen = new HashSet<>();
+            int found = 0;
+            boolean cut = false;
+            for (boolean usage : new boolean[] {false, true}) {
+                if (usage && found > 0) break; // the crafting side already gave this handler's recipes
+                for (ItemStack stack : items) {
+                    if (System.nanoTime() - start > LOOKUP_BUDGET_NANOS) {
+                        cut = true;
+                        break;
+                    }
+                    for (NeiBridge.Recipe r : NeiBridge.lookup(c.handler, stack, usage)) {
+                        if (seen.add(key(r))) {
+                            add.accept(new Recipe(c, r));
+                            found++;
+                        }
+                    }
+                }
+                if (cut) break;
+            }
+            if (cut) LOG.warn("NEI handler {} answered item lookups too slowly; EMI shows the {} recipes found in {} s", c.handler.getClass().getName(), found,
+                    LOOKUP_BUDGET_NANOS / 1_000_000_000L);
+            else LOG.debug("NEI handler {}: {} recipes from item lookups", c.handler.getClass().getName(), found);
+        }
+    }
+
+    private static String key(NeiBridge.Recipe r) {
+        StringBuilder sb = new StringBuilder();
+        for (var group : List.of(r.inputs(), r.outputs(), r.others())) {
+            for (NeiBridge.Slot s : group) {
+                sb.append(s.x()).append(',').append(s.y()).append(':');
+                for (ItemStack st : s.stacks()) sb.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem())).append('@')
+                        .append(CompatComponents.getLegacyMeta(st)).append('x').append(st.getCount()).append(';');
+                for (var f : s.fluids()) sb.append(net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(f.getFluid())).append('x').append(f.getAmount()).append(';');
+                sb.append('|');
+            }
+            sb.append('/');
+        }
+        return sb.toString();
+    }
+
+    /** A mod with at least this many table categories of its own shows them as one ("LOTR Crafting"). */
+    private static final int TABLE_GROUP_MIN = 3;
+
+    /**
+     * A mod with many crafting tables of its own (The Lord of the Rings' fifty faction tables) would fill the category tabs with one tab per
+     * table: their recipes become one category per mod, "<mod> Crafting", with every table as a workstation and each recipe's own table(s)
+     * shown under its result. Keyed by handler key name; a mod with fewer tables keeps a category per table.
+     */
+    private static Map<String, Category> tableGroups() {
+        Map<String, List<TemplateRecipeHandler>> byMod = new java.util.LinkedHashMap<>();
+        for (TemplateRecipeHandler handler : NeiBridge.templateHandlers()) {
+            try {
+                List<ItemStack> tables = NeiBridge.tables(handler);
+                if (tables == null || tables.isEmpty()) continue;
+                String ns = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(tables.get(0).getItem()).getNamespace();
+                byMod.computeIfAbsent(ns, k -> new ArrayList<>()).add(handler);
+            } catch (RuntimeException | LinkageError e) {
+                // stays a category of its own
+            }
+        }
+        Map<String, Category> out = new java.util.HashMap<>();
+        for (var e : byMod.entrySet()) {
+            if (e.getValue().size() < TABLE_GROUP_MIN) continue;
+            TemplateRecipeHandler first = e.getValue().get(0);
+            List<ItemStack> all = new ArrayList<>();
+            int height = HEIGHT;
+            for (TemplateRecipeHandler h : e.getValue()) {
+                for (ItemStack t : NeiBridge.tables(h)) if (all.stream().noneMatch(x -> ItemStack.isSameItemSameTags(x, t))) all.add(t.copyWithCount(1));
+                try {
+                    List<NeiBridge.Recipe> listed = NeiBridge.recipes(h);
+                    NeiBridge.measurePageStep(h, listed);
+                    height = Math.max(height, height(h, listed));
+                    for (NeiBridge.Recipe r : listed) height = Math.max(height, tableRowY(r) + 18);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // the standard height
+                }
+            }
+            String mod = NeiBridge.modNameOf(first);
+            Component title = Component.literal((mod != null ? mod : e.getKey()) + " Crafting");
+            Category group = new Category(new ResourceLocation(e.getKey(), "nei_tables"), EmiStack.of(all.get(0)), title, first, all, height);
+            for (TemplateRecipeHandler h : e.getValue()) out.put(NeiBridge.keyName(h), group);
+            LOG.info("NEI -> EMI: {} table categories of {} shown as one, \"{}\"", e.getValue().size(), e.getKey(), title.getString());
+        }
+        return out;
+    }
+
+    /** Where a grouped recipe's table row goes: under its first result. */
+    private static int tableRowY(NeiBridge.Recipe r) {
+        if (r.outputs().isEmpty()) return 0;
+        return r.outputs().get(0).y() - NeiBridge.pageShift(r) + 18;
+    }
+
+    private static Category category(TemplateRecipeHandler handler, List<NeiBridge.Recipe> recipes) {
+        NeiBridge.Presentation shown = NeiBridge.present(handler, recipes);
+        if (!shown.listed()) return null;
+        NeiBridge.measurePageStep(handler, recipes);
+        String path = "nei_" + NeiBridge.keyName(handler).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+        ItemStack iconStack = !shown.catalysts().isEmpty() ? shown.catalysts().get(0)
+                : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() && !recipes.get(0).outputs().get(0).stacks().isEmpty()
+                ? recipes.get(0).outputs().get(0).stacks().get(0)
+                : new ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
+        return new Category(new ResourceLocation(shown.namespace(), path), EmiStack.of(iconStack), Component.literal(shown.title()),
+                handler, shown.catalysts(), height(handler, recipes));
+    }
+
+    private static int height(TemplateRecipeHandler handler, List<NeiBridge.Recipe> recipes) {
+        int height = HEIGHT;
+        try {
+            if (handler.recipiesPerPage() <= 1) height = 2 * HEIGHT;
+        } catch (RuntimeException | LinkageError e) {
+            // the standard recipe height
+        }
+        for (NeiBridge.Recipe recipe : recipes) {
+            for (NeiBridge.Slot slot : recipe.inputs()) height = Math.max(height, slot.y() - NeiBridge.pageShift(recipe) + 28);
+            for (NeiBridge.Slot slot : recipe.outputs()) height = Math.max(height, slot.y() - NeiBridge.pageShift(recipe) + 28);
+            for (NeiBridge.Slot slot : recipe.others()) height = Math.max(height, slot.y() - NeiBridge.pageShift(recipe) + 28);
+        }
+        return height;
+    }
+
+    private static final class Category extends EmiRecipeCategory {
+        final Component title;
+        final TemplateRecipeHandler handler;
+        final List<ItemStack> catalysts;
+        final int height;
+        /** Handlers whose recipes joined this category (a mod's table group). */
+        int registered;
+
+        Category(ResourceLocation id, EmiStack icon, Component title, TemplateRecipeHandler handler, List<ItemStack> catalysts, int height) {
+            super(id, icon);
+            this.title = title;
+            this.handler = handler;
+            this.catalysts = catalysts;
+            this.height = height;
+        }
+
+        @Override
+        public Component getName() {
+            return title;
+        }
+    }
+
+    private static EmiIngredient ingredient(NeiBridge.Slot s) {
+        List<EmiStack> stacks = new ArrayList<>();
+        for (ItemStack st : s.stacks()) stacks.add(EmiStack.of(st));
+        for (var f : s.fluids()) stacks.add(ForgeEmiStack.of(f));
+        return stacks.size() == 1 ? stacks.get(0) : EmiIngredient.of(stacks);
+    }
+
+    private static final class Recipe implements EmiRecipe {
+        private final Category category;
+        private final NeiBridge.Recipe recipe;
+        private final List<EmiIngredient> inputs = new ArrayList<>();
+        private final List<EmiStack> outputs = new ArrayList<>();
+        private final List<EmiIngredient> catalysts = new ArrayList<>();
+
+        /** The tables this recipe is made at, shown under its result (a mod's table group); empty otherwise. */
+        private final List<ItemStack> tables;
+
+        Recipe(Category category, NeiBridge.Recipe recipe) {
+            this(category, recipe, null);
+        }
+
+        Recipe(Category category, NeiBridge.Recipe recipe, List<ItemStack> tables) {
+            this.category = category;
+            this.recipe = recipe;
+            this.tables = tables == null ? List.of() : tables;
+            for (NeiBridge.Slot s : recipe.inputs()) inputs.add(ingredient(s));
+            for (NeiBridge.Slot s : recipe.outputs()) outputs.addAll(ingredient(s).getEmiStacks());
+            // what a machine merely needs or shows (fuel, a catalyst): shown, and found under its "uses" as the JEI half does
+            for (NeiBridge.Slot s : recipe.others()) catalysts.add(ingredient(s));
+        }
+
+        @Override
+        public EmiRecipeCategory getCategory() {
+            return category;
+        }
+
+        @Override
+        public ResourceLocation getId() {
+            return recipe.id();
+        }
+
+        @Override
+        public List<EmiIngredient> getInputs() {
+            return inputs;
+        }
+
+        @Override
+        public List<EmiIngredient> getCatalysts() {
+            return catalysts;
+        }
+
+        @Override
+        public List<EmiStack> getOutputs() {
+            return outputs;
+        }
+
+        @Override
+        public int getDisplayWidth() {
+            return WIDTH;
+        }
+
+        @Override
+        public int getDisplayHeight() {
+            return category.height;
+        }
+
+        @Override
+        public boolean supportsRecipeTree() {
+            return !inputs.isEmpty() && !outputs.isEmpty();
+        }
+
+        /**
+         * NEI's GuiRecipe drew the handler's background and foreground at the recipe's origin and the stacks on top; EMI's widgets are drawn
+         * in the order added, relative to the recipe's origin. A slot sits one pixel up and left of its item, as EMI's 18-pixel slot frames do.
+         */
+        @Override
+        public void addWidgets(WidgetHolder widgets) {
+            TemplateRecipeHandler h = recipe.handler();
+            widgets.addDrawable(0, 0, WIDTH, category.height, (graphics, mouseX, mouseY, delta) -> draw(h, graphics));
+            for (NeiBridge.Slot s : recipe.inputs()) slot(widgets, s, false);
+            for (NeiBridge.Slot s : recipe.outputs()) slot(widgets, s, true);
+            for (NeiBridge.Slot s : recipe.others()) slot(widgets, s, false).catalyst(true);
+            if (!tables.isEmpty() && !recipe.outputs().isEmpty()) {
+                // the table(s) this recipe is made at, under its result (cycling when several tables share the list)
+                List<EmiStack> stations = new ArrayList<>();
+                for (ItemStack t : tables) stations.add(EmiStack.of(t));
+                NeiBridge.Slot out = recipe.outputs().get(0);
+                widgets.addSlot(stations.size() == 1 ? stations.get(0) : EmiIngredient.of(stations), out.x() - 1, tableRowY(recipe) - 1).catalyst(true);
+            }
+            if (h != null) widgets.addTooltip((mouseX, mouseY) -> tooltip(h, mouseX, mouseY), 0, 0, WIDTH, category.height);
+        }
+
+        private SlotWidget slot(WidgetHolder widgets, NeiBridge.Slot s, boolean output) {
+            SlotWidget slot = widgets.addSlot(ingredient(s), s.x() - 1, s.y() - NeiBridge.pageShift(recipe) - 1).drawBack(false); // the handler's background has the slot
+            return output ? slot.recipeContext(this) : slot;
+        }
+
+        private void draw(TemplateRecipeHandler h, net.minecraft.client.gui.GuiGraphics graphics) {
+            if (h == null) return;
+            h.cycleticks = (int) (net.minecraft.Util.getMillis() / 50L);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, (float) -NeiBridge.pageShift(recipe), 0.0F); // see NeiBridge.measurePageStep
+            dev.modding.legacyconnector.v1_7_10.client.RenderContext.beginGui(graphics);
+            dev.modding.legacyconnector.v1_7_10.client.IconDrawLog.begin();
+            try {
+                h.drawBackground(recipe.index());
+                h.drawForeground(recipe.index());
+            } catch (RuntimeException | LinkageError e) {
+                if (DRAW_FAILED.add(h.getClass())) LOG.warn("NEI handler {} failed to draw a recipe: {}", h.getClass().getName(), e.toString());
+            } finally {
+                NeiBridge.drawn(recipe, dev.modding.legacyconnector.v1_7_10.client.IconDrawLog.end());
+                dev.modding.legacyconnector.v1_7_10.client.RenderContext.end();
+                graphics.pose().popPose();
+            }
+        }
+
+        private List<ClientTooltipComponent> tooltip(TemplateRecipeHandler h, int mouseX, int mouseY) {
+            try {
+                int my = mouseY + NeiBridge.pageShift(recipe);
+                List<String> tips = new RecipeScreen(h, mouseX, my).getTooltip(h, recipe.index());
+                if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mouseX, my);
+                if (tips.isEmpty()) return List.of();
+                List<ClientTooltipComponent> out = new ArrayList<>(tips.size());
+                for (String line : tips) out.add(ClientTooltipComponent.create(Component.literal(line).getVisualOrderText()));
+                return out;
+            } catch (RuntimeException | LinkageError e) {
+                if (TOOLTIP_FAILED.add(h.getClass())) LOG.warn("NEI handler {} failed to give a tooltip: {}", h.getClass().getName(), e.toString());
+                return List.of();
+            }
+        }
+    }
+}

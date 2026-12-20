@@ -1,0 +1,275 @@
+package dev.modding.legacyconnector.v1_7_10.bridge;
+
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
+
+/**
+ * 1.7.10 coremod places of world generation and block updates ({@link CoremodSites} holds the catalog's first part, {@link CoremodSitesWorld} the second):
+ * the biome layers' special biomes and river mix, the overworld populator (biome decorator, ice and snow), the End's island falloff, the flat
+ * generator's chunk, a chunk's sky and precipitation checks, the grass and mycelium tick, an entity pushed out of a block. Values are legacy views.
+ *
+ * <p>Where the place is in a shim class the shim calls the helper here; where the modern game does the same work (snow and ice on generation, grass
+ * spreading, items pushed out of blocks) a {@code *HookMixin} does. Hooks that post legacy events from generation workers run under one lock ({@link
+ * #locked}): 1.7.10 ran them on one thread.
+ */
+public final class CoremodSitesGen {
+    private CoremodSitesGen() {}
+
+    private static final Class<?> CHUNK = legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk.class;
+    private static final Class<?> BLOCK = legacyconnector.v1_7_10.net.minecraft.block.Block.class;
+    private static final Class<?> WORLD = legacyconnector.v1_7_10.net.minecraft.world.World.class;
+    private static final Class<?> BIOME = legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase.class;
+    private static final Class<?> ENTITY = legacyconnector.v1_7_10.net.minecraft.entity.Entity.class;
+    private static final Class<?> FLAT = legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderFlat.class;
+
+    private static final String GEN_LAYER_BIOME = "net/minecraft/world/gen/layer/GenLayerBiome.func_75904_a(IIII)[I#before:iastore";
+    private static final String POPULATE = "net/minecraft/world/gen/ChunkProviderGenerate.func_73153_a(Lnet/minecraft/world/chunk/IChunkProvider;II)V";
+
+    /**
+     * GenLayerBiome.getInts, where it stores a special biome (the plateau of mesa, its forested variant, jungle, mega taiga) and the fallback
+     * (mushroom island): the hook answers the biome id in its stead. Index 0 to 4 in that order (the loader's places {@code @1} to {@code @5}).
+     * Value: the special flag of the cell ({@code (k & 3840) >> 8}).
+     */
+    public static final Site[] SPECIAL_BIOME = {
+            CoremodSites.site("biome layer: hot special biome", new Class<?>[] {int.class}, "=" + GEN_LAYER_BIOME).returns(int.class).plain(),
+            CoremodSites.site("biome layer: second hot special biome", new Class<?>[] {int.class}, "=" + GEN_LAYER_BIOME + "@2").returns(int.class).plain(),
+            CoremodSites.site("biome layer: warm special biome", new Class<?>[] {int.class}, "=" + GEN_LAYER_BIOME + "@3").returns(int.class).plain(),
+            CoremodSites.site("biome layer: cool special biome", new Class<?>[] {int.class}, "=" + GEN_LAYER_BIOME + "@4").returns(int.class).plain(),
+            CoremodSites.site("biome layer: fallback biome", new Class<?>[] {int.class}, "=" + GEN_LAYER_BIOME + "@5").returns(int.class).plain()};
+
+    /** GenLayerRiverMix.getInts, where a river cell takes the river's id: the hook sets {@code out[i]} in its stead. Values: biomes, rivers, out, index. */
+    public static final Site RIVER_MIX = CoremodSites.site("biome layer: river mixed in", new Class<?>[] {int[].class, int[].class, int[].class, int.class},
+            "net/minecraft/world/gen/layer/GenLayerRiverMix.func_75904_a(IIII)[I#const:255");
+
+    /** ChunkProviderGenerate.populate, its call of BiomeGenBase.decorate: the hook runs the decoration in its stead. Values: biome, world, random, x, z. */
+    public static final Site BIOME_DECORATOR = CoremodSites.site("biome decorator runs",
+            new Class<?>[] {BIOME, WORLD, java.util.Random.class, int.class, int.class},
+            POPULATE + "#replace:func_76728_a(Lnet/minecraft/world/World;Ljava/util/Random;II)V");
+
+    /** ChunkProviderGenerate.populate, its World.isBlockFreezable check: whether water turns to ice on generation. Values: world, x, y, z. */
+    public static final Site ICE_ON_GEN = CoremodSites.site("ice forms on generation", new Class<?>[] {WORLD, int.class, int.class, int.class},
+            POPULATE + "#replace:func_72884_u(III)Z").returns(boolean.class);
+
+    /** The same for snow (World.func_147478_e): whether a snow layer forms on generation. Values: world, x, y, z, whether light counts. */
+    public static final Site SNOW_ON_GEN = CoremodSites.site("snow forms on generation",
+            new Class<?>[] {WORLD, int.class, int.class, int.class, boolean.class}, POPULATE + "#replace:func_147478_e(IIIZ)Z").returns(boolean.class);
+
+    /**
+     * ChunkProviderEnd.initializeNoiseField, right after the island falloff of a column is computed (before it is clamped): the hook answers the
+     * falloff. Values: world, the falloff, the column's x and z in noise cells (floats), the chunk's first cell x and z.
+     */
+    public static final Site END_ISLAND_BIAS = CoremodSites.site("End island falloff",
+            new Class<?>[] {WORLD, float.class, float.class, float.class, int.class, int.class},
+            "net/minecraft/world/gen/ChunkProviderEnd.func_73187_a([DIIIIII)[D#after:fload 22",
+            // Forge's class: its InitNoiseField event is local 8, so the falloff is local 23
+            "net/minecraft/world/gen/ChunkProviderEnd.func_73187_a([DIIIIII)[D#after:fload 23").returns(float.class).plain();
+
+    /** ChunkProviderFlat.provideChunk, once the chunk is filled (before the structure generators). Values: generator, world, chunk x, chunk z, chunk. */
+    public static final Site FLAT_CHUNK = CoremodSites.site("flat chunk filled", new Class<?>[] {FLAT, WORLD, int.class, int.class, CHUNK},
+            "net/minecraft/world/gen/ChunkProviderFlat.func_73154_d(II)Lnet/minecraft/world/chunk/Chunk;#after:aload 0");
+
+    /** Chunk.canBlockSeeTheSky, its height-map comparison: the hook answers. Values: chunk, x and z in the chunk, y. */
+    public static final Site CAN_SEE_SKY = CoremodSites.site("block sees the sky", new Class<?>[] {CHUNK, int.class, int.class, int.class},
+            "net/minecraft/world/chunk/Chunk.func_76619_d(III)Z#const:4").returns(boolean.class);
+
+    /** Chunk.getPrecipitationHeight, its check of a block's material: whether the block stops rain and snow. Values: chunk, block, x and z in the chunk, y. */
+    public static final Site PRECIPITATION_STOP = CoremodSites.site("block stops precipitation",
+            new Class<?>[] {CHUNK, BLOCK, int.class, int.class, int.class}, "net/minecraft/world/chunk/Chunk.func_76626_d(II)I#replace:func_76230_c()Z")
+            .returns(boolean.class);
+
+    /** BlockGrass.updateTick: the hook runs the grass tick (dying in the dark, spreading in the light) in its stead. Values: world, x, y, z, random, block. */
+    public static final Site GRASS_SPREAD = CoremodSites.site("grass tick", new Class<?>[] {WORLD, int.class, int.class, int.class, java.util.Random.class, BLOCK},
+            "net/minecraft/block/BlockGrass.func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V#replace:nextInt(I)I");
+
+    /** The same for mycelium (BlockMycelium.updateTick). */
+    public static final Site MYCELIUM_SPREAD = CoremodSites.site("mycelium tick",
+            new Class<?>[] {WORLD, int.class, int.class, int.class, java.util.Random.class, BLOCK},
+            "net/minecraft/block/BlockMycelium.func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V#replace:func_147449_b(IIILnet/minecraft/block/Block;)Z");
+
+    /**
+     * Entity.pushOutOfBlocks (items and experience orbs inside a block), its check of the block: true leaves the entity where it is. Values: entity, the
+     * block boxes its box collides with, the block's x, y, z.
+     */
+    public static final Site PUSH_OUT = CoremodSites.site("entity pushed out of a block",
+            new Class<?>[] {ENTITY, java.util.List.class, int.class, int.class, int.class},
+            "net/minecraft/entity/Entity.func_145771_j(DDD)Z#replace:func_147469_q(III)Z").returns(boolean.class);
+
+    /** Initialises the class (the start report counts these places). */
+    public static void touch() {}
+
+    // ------------------------------------------------------------------ one thread at a time
+
+    private static final ReentrantLock LOCK = new ReentrantLock();
+
+    /**
+     * Runs a hook that posts a legacy event under one lock: 1.7.10 ran generation on one thread, and generation workers (C2ME) reach these places at the
+     * same time. A thread that cannot get the lock soon runs unlocked: the server thread may hold it while it waits for a chunk a worker generates.
+     */
+    private static <T> T locked(Supplier<T> body) {
+        boolean held = false;
+        try {
+            held = LOCK.tryLock(100, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            return body.get();
+        } finally {
+            if (held) LOCK.unlock();
+        }
+    }
+
+    private static Boolean bool(Object[] answer) {
+        return answer != null && answer[0] instanceof Boolean b ? b : null;
+    }
+
+    // ------------------------------------------------------------------ biome layers
+
+    /** {@link #SPECIAL_BIOME}: the hook's biome id for place {@code place}, or {@code vanilla}. */
+    public static int specialBiome(int place, int vanilla, int special) {
+        Site site = SPECIAL_BIOME[place];
+        if (!site.listed() || !site.active()) return vanilla;
+        return site.replace(vanilla, special) instanceof Integer id ? id : vanilla;
+    }
+
+    /** {@link #RIVER_MIX}: true when a hook set {@code out[i]} (the layer's own store is then left out). */
+    public static boolean riverMix(int[] biomes, int[] rivers, int[] out, int i) {
+        if (!RIVER_MIX.listed() || !RIVER_MIX.active()) return false;
+        return locked(() -> RIVER_MIX.stands(biomes, rivers, out, i));
+    }
+
+    // ------------------------------------------------------------------ population
+
+    /** {@link #BIOME_DECORATOR}: true when a hook decorated (the caller's {@code biome.decorate} is then left out). Runs under the caller's locks. */
+    public static boolean biomeDecorator(legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase biome, legacyconnector.v1_7_10.net.minecraft.world.World world,
+            java.util.Random random, int x, int z) {
+        if (!BIOME_DECORATOR.listed() || !BIOME_DECORATOR.active()) return false;
+        return BIOME_DECORATOR.stands(biome, world, random, x, z);
+    }
+
+    /** {@link #ICE_ON_GEN} from the shim's populator: the hook's answer, or World.isBlockFreezable when no hook answered. */
+    public static boolean iceOnGen(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
+        Boolean hooked = ICE_ON_GEN.active() ? locked(() -> bool(ICE_ON_GEN.answer(world, x, y, z))) : null;
+        return hooked != null ? hooked : world.isBlockFreezable(x, y, z);
+    }
+
+    /** {@link #SNOW_ON_GEN} from the shim's populator: the hook's answer, or World.func_147478_e (canSnowAt) when no hook answered. */
+    public static boolean snowOnGen(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, boolean checkLight) {
+        Boolean hooked = SNOW_ON_GEN.active() ? locked(() -> bool(SNOW_ON_GEN.answer(world, x, y, z, checkLight))) : null;
+        return hooked != null ? hooked : world.canSnowAt(x, y, z, checkLight);
+    }
+
+    /**
+     * {@link #ICE_ON_GEN} / {@link #SNOW_ON_GEN} from the modern game's snow-and-freeze feature (the top layer every overworld biome freezes, 1.7.10's
+     * pass at the end of populate): the hook's answer at the position (ice: the water block, snow: the block above the ground), or null for the game's
+     * own check. Legacy code reads the generation region, never the live level.
+     */
+    public static Boolean onGenFeature(boolean snow, LevelReader level, BlockPos pos) {
+        Site site = snow ? SNOW_ON_GEN : ICE_ON_GEN;
+        if (!site.active() || !(level instanceof WorldGenLevel region)) return null;
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ(); // the feature hands a mutable position: copied before legacy code runs
+        net.minecraft.world.level.LevelAccessor previous = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$enterRegion(region);
+        try {
+            legacyconnector.v1_7_10.net.minecraft.world.World world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(region);
+            return locked(() -> bool(snow ? site.answer(world, x, y, z, true) : site.answer(world, x, y, z)));
+        } finally {
+            legacyconnector.v1_7_10.net.minecraft.world.World.mcc$leaveRegion(previous);
+        }
+    }
+
+    /** {@link #END_ISLAND_BIAS}: the hook's falloff, or {@code bias}. Pure arithmetic in the hooks: no lock. */
+    public static float endIslandBias(legacyconnector.v1_7_10.net.minecraft.world.World world, float bias, float cellX, float cellZ, int x, int z) {
+        if (!END_ISLAND_BIAS.listed() || !END_ISLAND_BIAS.active()) return bias;
+        return END_ISLAND_BIAS.replace(bias, world, bias, cellX, cellZ, x, z) instanceof Float f ? f : bias;
+    }
+
+    /** {@link #FLAT_CHUNK}: the hooks change the filled chunk (caves and ravines carved into a flat world). */
+    public static void flatChunk(legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderFlat provider, legacyconnector.v1_7_10.net.minecraft.world.World world,
+            int cx, int cz, legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk chunk) {
+        if (!FLAT_CHUNK.listed() || !FLAT_CHUNK.active()) return;
+        locked(() -> {
+            FLAT_CHUNK.fire(provider, world, cx, cz, chunk);
+            return null;
+        });
+    }
+
+    // ------------------------------------------------------------------ chunk checks
+
+    /** The private chunk view {@link #canSeeSky} hands the hook, kept per thread for the same chunk (one at a time, like the world's region view). */
+    private record SkyChunk(legacyconnector.v1_7_10.net.minecraft.world.World world, ChunkAccess access, legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk view) {}
+
+    private static final ThreadLocal<SkyChunk> SKY_CHUNK = new ThreadLocal<>();
+
+    /**
+     * {@link #CAN_SEE_SKY}: the hook's answer, its default ({@code y >= heightMap[...]}, 1.7.10's own check) being the layer's answer {@code sky}: the hook
+     * gets a private view of the chunk whose height-map entry for the column says so (a modern chunk's view keeps no legacy height map, and the shared view
+     * is never written to).
+     */
+    public static boolean canSeeSky(legacyconnector.v1_7_10.net.minecraft.world.World world, legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk chunk,
+            int x, int y, int z, boolean sky) {
+        if (chunk == null || !CAN_SEE_SKY.active()) return sky;
+        ChunkAccess access = chunk.mcc$modern();
+        if (access == null) return sky; // an empty stand-in chunk: nothing to ask about
+        SkyChunk own = SKY_CHUNK.get();
+        if (own == null || own.world() != world || own.access() != access) {
+            own = new SkyChunk(world, access, new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(world, access));
+            SKY_CHUNK.set(own);
+        }
+        legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk view = own.view();
+        int lx = x & 15, lz = z & 15;
+        view.heightMap[lz << 4 | lx] = sky ? y : y + 1;
+        Boolean hooked = locked(() -> bool(CAN_SEE_SKY.answer(view, lx, y, lz)));
+        return hooked != null ? hooked : sky;
+    }
+
+    /** {@link #PRECIPITATION_STOP}: the hook's answer for a block of the column, or {@code stops} (whether the block blocks motion or holds liquid). */
+    public static boolean precipitationStops(legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk chunk, legacyconnector.v1_7_10.net.minecraft.block.Block block,
+            int x, int y, int z, boolean stops) {
+        if (!PRECIPITATION_STOP.active()) return stops;
+        Boolean hooked = locked(() -> bool(PRECIPITATION_STOP.answer(chunk, block, x, y, z)));
+        return hooked != null ? hooked : stops;
+    }
+
+    // ------------------------------------------------------------------ block and entity updates
+
+    /**
+     * {@link #GRASS_SPREAD} / {@link #MYCELIUM_SPREAD} from the modern block's random tick (vanilla grass and mycelium): true when a hook ran the tick
+     * (the game's own tick is then left out). The first hook that runs stands in: each replaces the whole tick, so running a second would tick twice.
+     */
+    public static boolean spreadTick(boolean mycelium, ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, RandomSource random) {
+        Site site = mycelium ? MYCELIUM_SPREAD : GRASS_SPREAD;
+        if (!site.active()) return false;
+        Object block = BlockBridge.legacyBlock(state);
+        return site.answer(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level), pos.getX(), pos.getY(), pos.getZ(),
+                new java.util.Random(random.nextLong()), block) != null;
+    }
+
+    /** The same from the shim's BlockGrass.updateTick (a mod's grass block that keeps 1.7.10's grass tick). */
+    public static boolean spreadTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random,
+            legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        if (!GRASS_SPREAD.listed() || !GRASS_SPREAD.active()) return false;
+        return GRASS_SPREAD.answer(world, x, y, z, random, block) != null;
+    }
+
+    /**
+     * {@link #PUSH_OUT} from the modern {@code Entity.moveTowardsClosestSpace} (items and experience orbs stuck in a block, as 1.7.10's
+     * pushOutOfBlocks): true when a hook keeps the entity where it is.
+     */
+    public static boolean staysInBlock(net.minecraft.world.entity.Entity entity, double x, double y, double z) {
+        if (!PUSH_OUT.active() || entity.level().isClientSide()) return false;
+        Object view = EntityBridge.wrap(entity);
+        if (view == null) return false;
+        legacyconnector.v1_7_10.net.minecraft.world.World world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(entity.level());
+        java.util.List<?> boxes = world.func_147461_a(legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB.mcc$of(entity.getBoundingBox()));
+        return PUSH_OUT.cancels(view, boxes, Mth.floor(x), Mth.floor(y), Mth.floor(z));
+    }
+}

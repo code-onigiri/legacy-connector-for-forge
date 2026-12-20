@@ -1,0 +1,3 @@
+# Tables of core/ModernNames: one file per modern mod id (<id>.tsv). Mod-specific data, labelled per mod and easy to remove.
+twilightforest.tsv
+aether.tsv

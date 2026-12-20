@@ -1,0 +1,280 @@
+package dev.modding.legacyconnector.compat.top;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.TheOneProbe;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IElement;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IProbeConfig;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IProbeHitData;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IProbeHitEntityData;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IProbeInfoAccessor;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.IProbeInfoEntityAccessor;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.ITheOneProbe;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.ProbeMode;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeConfig;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeHitData;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeHitEntityData;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeInfo;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.TheOneProbeImp;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.elements.ElementEntity;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.elements.ElementItem;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.elements.ElementItemLabel;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.elements.ElementProgress;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.elements.ElementText;
+import legacyconnector.v1_12_2.net.minecraft.block.Block;
+import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraft.world.World;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The One Probe (1.12.2) -> Jade bridge, Jade-independent half. Collects what legacy mods register on TOP (the IMC callback
+ * {@code sendFunctionMessage("theoneprobe", "getTheOneProbe", "<class>")}, a direct {@code TheOneProbe.theOneProbeImp.register...}, blocks and
+ * entities implementing {@code IProbeInfoAccessor}/{@code IProbeInfoEntityAccessor}) and runs them on the server for the block or entity a player looks at,
+ * the way TOP did. {@link #buildBlock}/{@link #buildEntity} fill a probe info; {@link #toNode} reduces it to a {@link TopNode} tree that the Jade half
+ * ({@code compat.jade.LegacyJadeTop1122}) sends to the client and draws.
+ */
+public final class TopBridge1122 {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/TheOneProbe");
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    private static boolean done;
+    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
+
+    private TopBridge1122() {}
+
+    public static TheOneProbeImp probe() {
+        return TheOneProbe.theOneProbeImp;
+    }
+
+    /** Runs the {@code getTheOneProbe} callbacks queued for the probe; called once after every legacy mod finished postInit. */
+    public static synchronized void processRegistrations() {
+        if (done) return;
+        done = true;
+        int calls = 0;
+        for (FMLInterModComms.IMCMessage msg : FMLInterModComms.mcc$drain("theoneprobe")) {
+            if (!"getTheOneProbe".equalsIgnoreCase(msg.key)) continue;
+            try {
+                Optional<Function<ITheOneProbe, Void>> function = msg.getFunctionValue(ITheOneProbe.class, Void.class);
+                if (function.isEmpty()) {
+                    LOG.warn("The One Probe callback of {} is not a function", msg.getSender());
+                    continue;
+                }
+                probe().mcc$apply(function.get(), msg.getSender());
+                calls++;
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("The One Probe callback of {} failed: {}", msg.getSender(), e.toString());
+            }
+        }
+        report(calls);
+    }
+
+    private static void report(int calls) {
+        TheOneProbeImp p = probe();
+        if (p.mcc$isEmpty() && calls == 0) return;
+        Map<String, int[]> perMod = new TreeMap<>();
+        for (var e : p.mcc$providers()) perMod.computeIfAbsent(e.owner(), k -> new int[2])[0]++;
+        for (var e : p.mcc$entityProviders()) perMod.computeIfAbsent(e.owner(), k -> new int[2])[1]++;
+        StringBuilder sb = new StringBuilder();
+        perMod.forEach((mod, n) -> sb.append(' ').append(mod).append('=').append(n[0]).append('+').append(n[1]));
+        LOG.info("Ran {} The One Probe callback(s): {} block and {} entity providers, {} block and {} entity display overrides, {} config providers; "
+                        + "per mod (block+entity):{}", calls, p.mcc$providers().size(), p.mcc$entityProviders().size(), p.mcc$blockOverrides().size(),
+                p.mcc$entityOverrides().size(), p.mcc$configProviders().size(), sb);
+    }
+
+    /** Providers per owning mod: {@code mod -> [block providers, entity providers]} (the self test prints it). */
+    public static Map<String, int[]> providersPerMod() {
+        Map<String, int[]> perMod = new TreeMap<>();
+        TheOneProbeImp p = probe();
+        for (var e : p.mcc$providers()) perMod.computeIfAbsent(e.owner(), k -> new int[2])[0]++;
+        for (var e : p.mcc$entityProviders()) perMod.computeIfAbsent(e.owner(), k -> new int[2])[1]++;
+        return perMod;
+    }
+
+    /** Whether anything could add lines for a block: a provider or override is registered, or the block brings its own. */
+    public static boolean appliesToBlock(Block block) {
+        TheOneProbeImp p = probe();
+        return block instanceof IProbeInfoAccessor || !p.mcc$providers().isEmpty() || !p.mcc$blockOverrides().isEmpty();
+    }
+
+    public static boolean appliesToEntity(Entity entity) {
+        TheOneProbeImp p = probe();
+        return entity instanceof IProbeInfoEntityAccessor || !p.mcc$entityProviders().isEmpty() || !p.mcc$entityOverrides().isEmpty();
+    }
+
+    // ------------------------------------------------------------------ running the providers
+
+    /** How many provider calls threw so far (the self test checks it stays at what broken fixtures cause). */
+    public static int failureCount() {
+        return FAILURES.get();
+    }
+
+    private static void warnOnce(Object owner, String what, Throwable e) {
+        FAILURES.incrementAndGet();
+        String key = owner.getClass().getName();
+        if (WARNED.add(key)) LOG.warn("The One Probe {} {} failed (reported once): {}", what, key, e.toString());
+    }
+
+    /** Runs the block-side providers in TOP's order: config providers, display overrides, the block's own accessor, then the registered providers. */
+    public static ProbeInfo buildBlock(ProbeMode mode, EntityPlayer player, World world, IBlockState state, IProbeHitData hit, Block block) {
+        TheOneProbeImp p = probe();
+        ProbeInfo info = new ProbeInfo();
+        ProbeConfig config = new ProbeConfig();
+        for (var e : p.mcc$configProviders()) {
+            try {
+                e.value().getProbeConfig(config, player, world, state, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "config provider", ex);
+            }
+        }
+        for (var e : p.mcc$blockOverrides()) {
+            try {
+                if (e.value().overrideStandardInfo(mode, info, player, world, state, hit)) return info;
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "block display override", ex);
+            }
+        }
+        if (block instanceof IProbeInfoAccessor accessor) {
+            try {
+                accessor.addProbeInfo(mode, info, player, world, state, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(accessor, "block accessor", ex);
+            }
+        }
+        for (var e : p.mcc$providers()) {
+            try {
+                e.value().addProbeInfo(mode, info, player, world, state, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "provider", ex);
+            }
+        }
+        return info;
+    }
+
+    public static ProbeInfo buildEntity(ProbeMode mode, EntityPlayer player, World world, Entity entity, IProbeHitEntityData hit) {
+        TheOneProbeImp p = probe();
+        ProbeInfo info = new ProbeInfo();
+        ProbeConfig config = new ProbeConfig();
+        for (var e : p.mcc$configProviders()) {
+            try {
+                e.value().getProbeConfig(config, player, world, entity, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "config provider", ex);
+            }
+        }
+        for (var e : p.mcc$entityOverrides()) {
+            try {
+                if (e.value().overrideStandardInfo(mode, info, player, world, entity, hit)) return info;
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "entity display override", ex);
+            }
+        }
+        if (entity instanceof IProbeInfoEntityAccessor accessor) {
+            try {
+                accessor.addProbeInfo(mode, info, player, world, entity, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(accessor, "entity accessor", ex);
+            }
+        }
+        for (var e : p.mcc$entityProviders()) {
+            try {
+                e.value().addProbeEntityInfo(mode, info, player, world, entity, hit);
+            } catch (RuntimeException | LinkageError ex) {
+                warnOnce(e.value(), "entity provider", ex);
+            }
+        }
+        return info;
+    }
+
+    // ------------------------------------------------------------------ reducing the tree
+
+    /** Turns a legacy item stack into the NBT the client draws it from (null for an empty stack). */
+    public interface StackEncoder {
+        net.minecraft.nbt.CompoundTag encode(ItemStack stack);
+
+        /** The name to show for an item label. */
+        default String name(ItemStack stack) {
+            return stack == null ? "" : stack.getDisplayName();
+        }
+    }
+
+    /** The tree the provider filled as {@link TopNode}s; null when it holds nothing to show. */
+    public static TopNode toNode(ProbeInfo info, StackEncoder stacks) {
+        TopNode node = convert(info, stacks);
+        return node == null || TopNode.isEmpty(node) ? null : node;
+    }
+
+    private static TopNode convert(IElement element, StackEncoder stacks) {
+        if (element instanceof ProbeInfo layout) {
+            List<TopNode> children = new ArrayList<>();
+            for (IElement child : layout.getElements()) {
+                TopNode n = convert(child, stacks);
+                if (n != null) children.add(n);
+            }
+            return new TopNode.Layout(layout.isVertical(), layout.getStyle() == null ? 0 : layout.getStyle().getSpacing(), children);
+        }
+        if (element instanceof ElementText t) return new TopNode.Text(t.getText());
+        if (element instanceof ElementItem i) {
+            var tag = stacks.encode(i.getStack());
+            return tag == null ? null : new TopNode.Item(tag);
+        }
+        if (element instanceof ElementItemLabel i) {
+            var tag = stacks.encode(i.getStack());
+            return tag == null ? null : new TopNode.ItemLabel(tag);
+        }
+        if (element instanceof ElementProgress p) {
+            var s = p.getStyle();
+            if (s == null) return new TopNode.Progress(p.getCurrent(), p.getMax(), 0xff000099, 0xff000077, 0xffffffff, 0xff444444, true, 0, "", "", false, false);
+            return new TopNode.Progress(p.getCurrent(), p.getMax(), s.getFilledColor(), s.getAlternatefilledColor(), s.getBorderColor(), s.getBackgroundColor(),
+                    s.isShowText(), s.getNumberFormat() == null ? 0 : s.getNumberFormat().ordinal(), s.getPrefix() == null ? "" : s.getPrefix(),
+                    s.getSuffix() == null ? "" : s.getSuffix(), s.isLifeBar(), s.isArmorBar());
+        }
+        if (element instanceof ElementEntity e) {
+            String name = e.getEntity() != null ? String.valueOf(e.getEntity().getName()) : e.getEntityName();
+            return name == null || name.isBlank() ? null : new TopNode.Entity(name);
+        }
+        return null; // icons and custom elements have no tooltip equivalent
+    }
+
+    /** The lines the tree amounts to (for the self test and logs): text only, bars as "[cur/max]", items as their name. */
+    public static List<String> describe(TopNode node, StackEncoder stacks) {
+        List<String> lines = new ArrayList<>();
+        describe(node, lines, new StringBuilder(), true);
+        return lines;
+    }
+
+    private static void describe(TopNode node, List<String> lines, StringBuilder line, boolean vertical) {
+        if (node instanceof TopNode.Layout l) {
+            if (l.vertical()) {
+                flush(lines, line);
+                for (TopNode c : l.children()) {
+                    describe(c, lines, line, true);
+                    flush(lines, line);
+                }
+            } else {
+                for (TopNode c : l.children()) describe(c, lines, line, false);
+            }
+            return;
+        }
+        if (line.length() > 0) line.append(' ');
+        if (node instanceof TopNode.Text t) line.append(t.text());
+        else if (node instanceof TopNode.Progress p) line.append('[').append(p.prefix()).append(p.current()).append('/').append(p.max()).append(p.suffix()).append(']');
+        else if (node instanceof TopNode.Entity e) line.append(e.name());
+        else if (node instanceof TopNode.Item i) line.append("<item ").append(i.stack().getString("id")).append('>');
+        else if (node instanceof TopNode.ItemLabel i) line.append("<label ").append(i.stack().getString("id")).append('>');
+    }
+
+    private static void flush(List<String> lines, StringBuilder line) {
+        if (line.length() > 0) lines.add(line.toString());
+        line.setLength(0);
+    }
+}

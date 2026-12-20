@@ -1,0 +1,3 @@
+# Methods the layer calls but the original game of the listed versions never called (translation audit, kind override-era-uncalled).
+# member (display form, * wildcard) <TAB> legacy version ids <TAB> reason
+v1_7_10:net/minecraft/item/Item.getDamageVsEntity(*	1.7.10	1.7.10 attacks took damage from the item's attribute modifiers and never asked Item.getDamageVsEntity; a mod override of it changes damage the original ignored.

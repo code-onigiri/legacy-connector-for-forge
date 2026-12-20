@@ -1,0 +1,58 @@
+package dev.modding.legacyconnector.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import java.util.List;
+import java.util.stream.Stream;
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import dev.modding.legacyconnector.mixinplugin.CoremodHook;
+import dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Coremod hook sites (generic, {@code CoremodSitesGame1122.TABLE_CANDIDATES/REMOVE_INCOMPATIBLE/CREATURE_DAMAGE/PROTECTION}): 1.12.2 coremods answered the
+ * enchantments the enchanting table may roll ({@code EnchantmentHelper.getEnchantmentDatas}), removed the ones that cannot go with a chosen one
+ * ({@code removeIncompatible}), and added to the damage bonus against a kind of creature ({@code getModifierForCreature}) and to armour protection
+ * ({@code getEnchantmentModifierDamage}). The same steps of the 1.21 enchantment helper. A no-op without such hooks.
+ */
+@CoremodHook
+@Mixin(EnchantmentHelper.class)
+public abstract class EnchantmentHelperGame1122Mixin {
+    @WrapMethod(method = "getAvailableEnchantmentResults", require = 0)
+    private static List<EnchantmentInstance> legacyconnector$coremodTableCandidates(int level, ItemStack stack, Stream<Holder<Enchantment>> possible,
+            Operation<List<EnchantmentInstance>> original) {
+        if (!CoremodSitesGame1122.TABLE_CANDIDATES.listed()) return original.call(level, stack, possible);
+        List<Holder<Enchantment>> offered = possible.toList();
+        List<EnchantmentInstance> answer = CoremodSitesGame1122.tableCandidates(level, stack, offered);
+        return answer != null ? answer : original.call(level, stack, offered.stream());
+    }
+
+    @Inject(method = "filterCompatibleEnchantments", at = @At("HEAD"), cancellable = true, require = 0)
+    private static void legacyconnector$coremodRemoveIncompatible(List<EnchantmentInstance> list, EnchantmentInstance chosen, CallbackInfo ci) {
+        if (CoremodSitesGame1122.REMOVE_INCOMPATIBLE.listed() && CoremodSitesGame1122.removeIncompatible(list, chosen)) ci.cancel();
+    }
+
+    @ModifyReturnValue(method = "modifyDamage", at = @At("RETURN"), require = 0)
+    private static float legacyconnector$coremodCreatureDamage(float total, ServerLevel level, ItemStack tool, Entity target, DamageSource source, float damage) {
+        if (!CoremodSitesGame1122.CREATURE_DAMAGE.listed()) return total;
+        return CoremodSitesGame1122.creatureDamage(tool, target, source, total);
+    }
+
+    @ModifyReturnValue(method = "getDamageProtection", at = @At("RETURN"), require = 0)
+    private static float legacyconnector$coremodProtection(float total, ServerLevel level, LivingEntity entity, DamageSource source) {
+        if (!CoremodSitesGame1122.PROTECTION.listed()) return total;
+        return CoremodSitesGame1122.protection(entity, source, total);
+    }
+}

@@ -1,0 +1,202 @@
+plugins {
+    id 'java-library'
+}
+
+// The loader runs on Forge 1.20.1's SERVICE module layer, before Minecraft classes exist.
+// Build toolchain uses Java 25; emitted bytecode targets Java 17 (coremodApi targets Java 8).
+group = mod_group_id
+version = rootProject.version
+base.archivesName = 'legacyconnector-loader'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.withType(Test).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+def lcTmp = project.findProperty('lcTmp') ?: System.getenv('LEGACYCONNECTOR_TMP')
+if (lcTmp) {
+    def lcTmpDir = file(lcTmp.toString())
+    [JavaExec, Test].each { type ->
+        tasks.withType(type).configureEach {
+            doFirst { lcTmpDir.mkdirs() }
+            systemProperty 'legacyconnector.tmp', lcTmpDir.absolutePath
+            systemProperty 'java.io.tmpdir', lcTmpDir.absolutePath
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.minecraftforge.net/'
+        metadataSources { mavenPom(); artifact() }
+    }
+    maven {
+        url = 'https://libraries.minecraft.net/'
+    }
+}
+
+configurations {
+    forge1710
+    mcp1710
+    mcp1122
+    mcp1112
+}
+
+dependencies {
+    compileOnly("net.minecraftforge:fmlloader:${minecraft_version}-${forge_version}") { transitive = false }
+    compileOnly("net.minecraftforge:forgespi:7.0.1") { transitive = false }
+    compileOnly("net.minecraftforge:fmlearlydisplay:${minecraft_version}-${forge_version}") { transitive = false }
+    compileOnly "org.apache.maven:maven-artifact:3.8.5"
+    compileOnly("cpw.mods:securejarhandler:2.1.10") { transitive = false }
+    compileOnly("cpw.mods:modlauncher:10.0.9") { transitive = false }
+    compileOnly("net.sf.jopt-simple:jopt-simple:5.0.4") { transitive = false }
+    compileOnly("org.lwjgl:lwjgl:3.3.1") { transitive = false }
+    compileOnly("org.lwjgl:lwjgl-opengl:3.3.1") { transitive = false }
+    compileOnly "org.slf4j:slf4j-api:2.0.7"
+    compileOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    compileOnly "org.apache.logging.log4j:log4j-api:2.19.0"
+    compileOnly "com.google.code.gson:gson:2.10"
+    compileOnly "org.jetbrains:annotations:24.1.0"
+    compileOnly "com.electronwill.night-config:toml:3.6.4"
+    compileOnly "com.electronwill.night-config:core:3.6.4"
+
+    api "org.ow2.asm:asm:${asm_version}"
+    api "org.ow2.asm:asm-commons:${asm_version}"
+    api "org.ow2.asm:asm-tree:${asm_version}"
+    api "org.ow2.asm:asm-analysis:${asm_version}"
+    compileOnly "org.ow2.asm:asm-util:${asm_version}"
+
+    forge1710 "net.minecraftforge:forge:${forge_1_7_10}:userdev@jar"
+    mcp1710 "de.oceanlabs.mcp:mcp_stable:${mcp_1_7_10}@zip"
+    mcp1122 "de.oceanlabs.mcp:mcp_stable:${mcp_1_12_2}@zip"
+    mcp1112 "de.oceanlabs.mcp:mcp_stable:${mcp_1_11_2}@zip"
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation "org.ow2.asm:asm-util:${asm_version}"
+    testImplementation "com.google.code.gson:gson:2.10"
+    testImplementation("cpw.mods:securejarhandler:2.1.10") { transitive = false }
+    testImplementation "com.electronwill.night-config:toml:3.6.4"
+    testImplementation "com.electronwill.night-config:core:3.6.4"
+    testImplementation "org.slf4j:slf4j-api:2.0.7"
+    testRuntimeOnly "org.slf4j:slf4j-simple:2.0.7"
+    testRuntimeOnly "org.apache.logging.log4j:log4j-api:2.19.0"
+    testImplementation "org.apache.logging.log4j:log4j-core:2.19.0"
+    testRuntimeOnly "com.google.guava:guava:31.1-jre"
+    testRuntimeOnly "it.unimi.dsi:fastutil:8.5.9"
+    testRuntimeOnly "org.apache.commons:commons-lang3:3.12.0"
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+
+def extractMappings = tasks.register('extractMappings', Sync) {
+    into layout.buildDirectory.dir('generated/mappings')
+    [('1.7.10'): configurations.mcp1710, ('1.12.2'): configurations.mcp1122, ('1.11.2'): configurations.mcp1112].each { ver, conf ->
+        from({ zipTree(conf.singleFile) }) {
+            include 'methods.csv', 'fields.csv'
+            into "legacyconnector/mappings/${ver}"
+            if (ver == '1.7.10') rename { "fallback-${it}" }
+        }
+    }
+    from({ zipTree(configurations.forge1710.singleFile) }) {
+        include 'conf/methods.csv', 'conf/fields.csv'
+        eachFile { it.path = "legacyconnector/mappings/1.7.10/${it.name}" }
+        includeEmptyDirs = false
+    }
+}
+sourceSets.main.resources.srcDir extractMappings
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs += ['-Xmaxerrs', '500']
+}
+
+test {
+    useJUnitPlatform()
+    maxParallelForks = (project.findProperty('testForks') ?: '2').toString() as int
+    mustRunAfter ':compileJava'
+    jvmArgs '--add-opens', 'java.base/java.lang.invoke=ALL-UNNAMED'
+}
+
+jar {
+    manifest {
+        attributes(
+                'Automatic-Module-Name': 'legacyconnector.loader',
+                'Implementation-Version': project.version
+        )
+    }
+}
+
+def buildIdDir = layout.buildDirectory.dir('generated/buildId')
+def generateBuildId = tasks.register('generateBuildId') {
+    def classesDir = sourceSets.main.java.classesDirectory
+    def hierarchy = fileTree('src/main/resources/legacyconnector')
+    def mappings = fileTree(layout.buildDirectory.dir('generated/mappings'))
+    dependsOn 'extractMappings'
+    inputs.files(classesDir, hierarchy, mappings)
+    outputs.dir buildIdDir
+    doLast {
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        (classesDir.get().asFileTree.files + hierarchy.files + mappings.files).sort { it.absolutePath }.each { md.update(it.bytes) }
+        def out = buildIdDir.get().file('legacyconnector/loader-build-id.txt').asFile
+        out.parentFile.mkdirs()
+        out.text = md.digest().encodeHex().toString()
+    }
+}
+sourceSets.main.resources.srcDir(files(buildIdDir).builtBy(generateBuildId))
+
+// Legacy LaunchWrapper / FML relauncher APIs for 1.7.10 and 1.12.2 coremods
+sourceSets {
+    coremodApi
+    coremodApi1122 {
+        compileClasspath += sourceSets.coremodApi.output
+    }
+}
+
+dependencies {
+    coremodApiCompileOnly "org.ow2.asm:asm-commons:${asm_version}"
+    coremodApiCompileOnly "org.apache.logging.log4j:log4j-api:2.19.0"
+    coremodApiCompileOnly "com.google.guava:guava:31.1-jre"
+    coremodApi1122CompileOnly "org.ow2.asm:asm-commons:${asm_version}"
+    coremodApi1122CompileOnly "org.apache.logging.log4j:log4j-api:2.19.0"
+    coremodApi1122CompileOnly "com.google.guava:guava:31.1-jre"
+}
+
+def coremodApiJar = tasks.register('coremodApiJar', Jar) {
+    from sourceSets.coremodApi.output
+    archiveFileName = 'coremod-api-1.7.10.jar'
+    destinationDirectory = layout.buildDirectory.dir('coremod-api-jars')
+}
+def coremodApi1122Jar = tasks.register('coremodApi1122Jar', Jar) {
+    from sourceSets.coremodApi1122.output
+    from(sourceSets.coremodApi.output) { exclude 'cpw/**' }
+    archiveFileName = 'coremod-api-1.12.2.jar'
+    destinationDirectory = layout.buildDirectory.dir('coremod-api-jars')
+}
+
+apply from: rootProject.file('gradle/embed-jar.gradle')
+def embedCoremodApi = tasks.register('embedCoremodApi') {
+    def jars = ['1.7.10': coremodApiJar, '1.12.2': coremodApi1122Jar]
+    def out = layout.buildDirectory.dir('generated/coremodApiEmbedded')
+    inputs.files jars.values()
+    inputs.file rootProject.file('gradle/embed-jar.gradle')
+    outputs.dir out
+    doLast {
+        def outDir = out.get().asFile
+        outDir.deleteDir()
+        jars.each { ver, task -> embedJar(task.get().archiveFile.get().asFile, outDir.toPath(), "META-INF/legacyconnector/coremod-api/${ver}") }
+    }
+}
+sourceSets.main.resources.srcDir(embedCoremodApi)

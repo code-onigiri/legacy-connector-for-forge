@@ -1,0 +1,112 @@
+package dev.modding.legacyconnector.compat.top;
+
+import legacyconnector.v1_12_2.mcjty.theoneprobe.api.ProbeMode;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeHitData;
+import legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeHitEntityData;
+import legacyconnector.v1_12_2.net.minecraft.block.Block;
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
+import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122;
+import dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The server half of the The One Probe -> Jade bridge: for the block or entity a player looks at it wraps the modern objects as legacy ones, runs
+ * {@link TopBridge1122}'s providers and returns the probe info as NBT for Jade's server data ({@link #KEY}), or null when no provider had anything to
+ * say. Jade-independent, so a server test can call it with a fake player.
+ */
+public final class TopServer1122 {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/TheOneProbe");
+    /** Key of the probe tree in Jade's server data. */
+    public static final String KEY = "mcc_top_1122";
+
+    private TopServer1122() {}
+
+    /** TOP's extended mode is the one the player gets by sneaking. */
+    public static ProbeMode modeOf(Player player) {
+        return player != null && player.isShiftKeyDown() ? ProbeMode.EXTENDED : ProbeMode.NORMAL;
+    }
+
+    /** Whether a legacy block at {@code state} is one the providers apply to. */
+    public static boolean appliesToBlock(BlockState state) {
+        Block block = StatesBridge1122.legacyBlock(state);
+        return block != null && TopBridge1122.appliesToBlock(block);
+    }
+
+    public static boolean appliesToEntity(net.minecraft.world.entity.Entity modern) {
+        if (!(modern instanceof dev.modding.legacyconnector.v1_12_2.entity.Host1122)) return false;
+        Entity e = EntityBridge1122.wrap(modern);
+        return e != null && TopBridge1122.appliesToEntity(e);
+    }
+
+    public static CompoundTag blockData(Player player, Level level, BlockPos pos, BlockState state, Direction side, Vec3 hit,
+            net.minecraft.world.item.ItemStack picked) {
+        Block block = StatesBridge1122.legacyBlock(state);
+        if (block == null || !TopBridge1122.appliesToBlock(block)) return null;
+        try {
+            EntityPlayer legacyPlayer = EntityBridge1122.wrap(player) instanceof EntityPlayer p ? p : null;
+            var world = WorldBridge1122.wrap(level);
+            var legacyState = StatesBridge1122.toLegacy(state);
+            ItemStack pick = picked == null || picked.isEmpty() ? ItemStack.EMPTY : Stacks1122.fromModern(picked);
+            var data = new ProbeHitData(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ()),
+                    new Vec3d(hit.x, hit.y, hit.z), EnumFacing.byIndex(side == null ? 1 : side.get3DDataValue()), pick);
+            var info = TopBridge1122.buildBlock(modeOf(player), legacyPlayer, world, legacyState, data, block);
+            return encode(info, level.registryAccess());
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("The One Probe data for {} failed: {}", pos, e.toString());
+            return null;
+        }
+    }
+
+    public static CompoundTag entityData(Player player, Level level, net.minecraft.world.entity.Entity modern, Vec3 hit) {
+        Entity entity = EntityBridge1122.wrap(modern);
+        if (entity == null || !TopBridge1122.appliesToEntity(entity)) return null;
+        try {
+            EntityPlayer legacyPlayer = EntityBridge1122.wrap(player) instanceof EntityPlayer p ? p : null;
+            var world = WorldBridge1122.wrap(level);
+            var data = new ProbeHitEntityData(hit == null ? Vec3d.ZERO : new Vec3d(hit.x, hit.y, hit.z));
+            var info = TopBridge1122.buildEntity(modeOf(player), legacyPlayer, world, entity, data);
+            return encode(info, level.registryAccess());
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("The One Probe data for {} failed: {}", modern, e.toString());
+            return null;
+        }
+    }
+
+    private static CompoundTag encode(legacyconnector.v1_12_2.mcjty.theoneprobe.apiimpl.ProbeInfo info, HolderLookup.Provider registries) {
+        TopNode node = TopBridge1122.toNode(info, new Stacks(registries));
+        return node == null ? null : TopNode.encode(node);
+    }
+
+    /** Saves stacks with the level's registries (the client parses them with its own). */
+    public static final class Stacks implements TopBridge1122.StackEncoder {
+        private final HolderLookup.Provider registries;
+
+        public Stacks(HolderLookup.Provider registries) {
+            this.registries = registries;
+        }
+
+        @Override
+        public CompoundTag encode(ItemStack stack) {
+            if (stack == null || stack.isEmpty()) return null;
+            net.minecraft.world.item.ItemStack modern = Stacks1122.toModern(stack);
+            if (modern.isEmpty()) return null;
+            return modern.save(new CompoundTag());
+        }
+    }
+}

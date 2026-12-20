@@ -1,0 +1,188 @@
+package dev.modding.legacyconnector.api.internal;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import dev.modding.legacyconnector.api.LegacyMod;
+import dev.modding.legacyconnector.api.LegacyVersion;
+import dev.modding.legacyconnector.core.LegacyLifecycle;
+import dev.modding.legacyconnector.core.LegacyModRecord;
+import dev.modding.legacyconnector.core.LegacyMods;
+
+/** {@link LegacyMod} views of the runtime's {@link LegacyModRecord}s. */
+public final class ModViews {
+    private ModViews() {}
+
+    public static List<LegacyMod> all() {
+        List<LegacyMod> out = new java.util.ArrayList<>();
+        LegacyMods.ordered().forEach(m -> out.add(new View(m)));
+        for (String id : InPlaceMods.ids()) out.add(new InPlaceView(id));
+        return out;
+    }
+
+    public static Optional<LegacyMod> find(String id) {
+        LegacyModRecord record = LegacyMods.find(id);
+        if (record != null) return Optional.of(new View(record));
+        if (id != null && InPlaceMods.ids().contains(id)) return Optional.of(new InPlaceView(id));
+        return Optional.empty();
+    }
+
+    /** A Forge 1.20.1 mod: a real NeoForge mod after the in-place remap, so its container, class loader and instance are the ordinary ones. */
+    private record InPlaceView(String id) implements LegacyMod {
+        private java.util.Optional<net.minecraftforge.fml.ModContainer> container() {
+            return net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> (net.minecraftforge.fml.ModContainer) c);
+        }
+
+        @Override
+        public String legacyId() {
+            return id;
+        }
+
+        @Override
+        public String name() {
+            return container().map(c -> c.getModInfo().getDisplayName()).orElse(id);
+        }
+
+        @Override
+        public String version() {
+            return container().map(c -> c.getModInfo().getVersion().toString()).orElse("");
+        }
+
+        @Override
+        public LegacyVersion minecraftVersion() {
+            return LegacyVersion.V1_20_1;
+        }
+
+        @Override
+        public boolean failed() {
+            return false;
+        }
+
+        @Override
+        public Optional<String> failureMessage() {
+            return Optional.empty();
+        }
+
+        @Override
+        public ClassLoader classLoader() {
+            // FML keeps the mod's entry classes (not the instance); their loader is the mod's
+            return mainClass().map(Class::getClassLoader).orElse(ModViews.class.getClassLoader());
+        }
+
+        @SuppressWarnings("unchecked")
+        private Optional<Class<?>> mainClass() {
+            return container().filter(c -> c instanceof net.minecraftforge.fml.javafmlmod.FMLModContainer).flatMap(c -> {
+                try {
+                    var f = net.minecraftforge.fml.javafmlmod.FMLModContainer.class.getDeclaredField("modClasses");
+                    f.setAccessible(true);
+                    var classes = (java.util.List<Class<?>>) f.get(c);
+                    return classes.isEmpty() ? Optional.<Class<?>>empty() : Optional.<Class<?>>of(classes.get(0));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return Optional.<Class<?>>empty();
+                }
+            });
+        }
+
+        @Override
+        public Optional<Class<?>> classOf(String className) {
+            try {
+                return Optional.of(Class.forName(className, false, classLoader()));
+            } catch (ClassNotFoundException | LinkageError e) {
+                return Optional.empty();
+            }
+        }
+
+        @Override
+        public Optional<Object> instance() {
+            return Optional.empty(); // FML does not keep the instance of a NeoForge mod; mainClass() is what the API can offer
+        }
+
+        @Override
+        public Path file() {
+            // a class-only translation holds only what the layer changed: the installed jar is the documented answer and complete
+            return container().map(c -> {
+                Path translated = c.getModInfo().getOwningFile().getFile().getFilePath();
+                Path installed = dev.modding.legacyconnector.core.TranslatedJars.originalOf(translated);
+                return installed != null ? installed : translated;
+            }).orElse(null);
+        }
+    }
+
+    private record View(LegacyModRecord mod) implements LegacyMod {
+        @Override
+        public String id() {
+            return mod.modernId;
+        }
+
+        @Override
+        public String legacyId() {
+            return mod.legacyId;
+        }
+
+        @Override
+        public String name() {
+            return mod.name();
+        }
+
+        @Override
+        public String version() {
+            return mod.modVersion();
+        }
+
+        @Override
+        public LegacyVersion minecraftVersion() {
+            // a Minecraft 1.2.5 jar is hosted as 1.4.7; the loader records the version the mod was written for
+            if (mod.metadata != null && mod.metadata.has("sourceVersion")) {
+                java.util.Optional<LegacyVersion> source = LegacyVersion.byId(mod.metadata.get("sourceVersion").getAsString());
+                if (source.isPresent()) return source.get();
+            }
+            return LegacyVersion.byId(mod.version).orElseThrow(() -> new IllegalStateException("Unknown legacy version " + mod.version));
+        }
+
+        @Override
+        public boolean failed() {
+            return LegacyLifecycle.failures().containsKey(mod);
+        }
+
+        @Override
+        public Optional<String> failureMessage() {
+            Throwable t = LegacyLifecycle.failures().get(mod);
+            return t == null ? Optional.empty() : Optional.ofNullable(t.getMessage());
+        }
+
+        @Override
+        public List<String> missingDependencies() {
+            return LegacyLifecycle.missingDependencies(mod.legacyId);
+        }
+
+        @Override
+        public Optional<String> failedPhase() {
+            Throwable t = LegacyLifecycle.failures().get(mod);
+            return t instanceof dev.modding.legacyconnector.core.LegacyModException e ? Optional.ofNullable(e.phase()) : Optional.empty();
+        }
+
+        @Override
+        public ClassLoader classLoader() {
+            return mod.mainClass != null ? mod.mainClass.getClassLoader() : ModViews.class.getClassLoader();
+        }
+
+        @Override
+        public Optional<Class<?>> classOf(String className) {
+            try {
+                return Optional.of(Class.forName(className, false, classLoader()));
+            } catch (ClassNotFoundException | LinkageError e) {
+                return Optional.empty();
+            }
+        }
+
+        @Override
+        public Optional<Object> instance() {
+            return Optional.ofNullable(mod.instance);
+        }
+
+        @Override
+        public Path file() {
+            return mod.originalFile();
+        }
+    }
+}

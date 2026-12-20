@@ -1,0 +1,449 @@
+package dev.modding.legacyconnector.v1_12_2.client;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.nio.ByteBuffer;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.BufferBuilder;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.RegionRenderCacheBuilder;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.ChunkCompileTaskGenerator;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.CompiledChunk;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.RenderChunk;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormatElement;
+import legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites;
+import dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
+import dev.modding.legacyconnector.v1_7_10.client.RenderContext;
+
+/**
+ * Coremod hook places of Minecraft 1.12.2's chunk renderer (round 8, part B), at the places of 1.21's section renderer that do the same thing:
+ * <ul>
+ * <li>{@code ChunkRenderContainer.preRenderChunk} (the chunk's translation before one of its layers is drawn): {@code LevelRenderer.renderSectionLayer},
+ * where each section's {@code CHUNK_OFFSET} is set. The hooks run inside a legacy render context of their own; what they do to the legacy model-view
+ * matrix (1.12 code moved a chunk with {@code GlStateManager.translate}) is applied to the section: a translation joins the chunk offset, anything
+ * else is folded into the shader's model-view matrix for that section ({@code view * T(offset) * M * T(-offset)}, the 1.12 order), restored after.</li>
+ * <li>{@code RenderChunk.setPosition} (a section placed at a new origin): {@code RenderSection.setOrigin}, which 1.21 calls only when the origin
+ * changes (as 1.12's hook, inside its "position changed" branch), once from the constructor.</li>
+ * <li>{@code RenderChunk.postRenderBlocks} and {@code ChunkRenderDispatcher.uploadChunk} (a compiled layer, before it is finished and uploaded):
+ * {@code SectionCompiler.compile}, each started layer before its mesh is built. The hooks get a legacy buffer begun as 1.12 began a chunk layer (block
+ * format, origin at the section's corner); what they put in it is appended to the section's 1.21 mesh, so geometry a hook adds is drawn with the
+ * section (and sorted with it when translucent). They see only what legacy code adds, not the 1.21 blocks' vertices.</li>
+ * <li>{@code RenderChunk.resortTransparency} (a hook that does the translucent resort): the 1.21 resort task, before it sorts. The 1.21 resort still
+ * runs: it orders the section's index buffer, which covers every quad, including those hooks appended.</li>
+ * </ul>
+ * Legacy views ({@link RenderChunk}, {@link CompiledChunk}, {@link ChunkCompileTaskGenerator}) are kept per section, so legacy code that keys data by the
+ * RenderChunk sees one object per section. With Sodium (or another renderer that replaces the section pipeline) these 1.21 methods do not run and the
+ * places simply do not fire. Each place does nothing unless the loader listed a hook for it. Nothing here knows a mod.
+ */
+public final class CoremodSitesR8B1122 {
+    /** Initialises the sites (so the start report sees their keys). */
+    public static void touch() {
+    }
+
+    private CoremodSitesR8B1122() {}
+
+    private static final String R = "net/minecraft/client/renderer/";
+    private static final Class<?> RENDER_CHUNK = RenderChunk.class;
+    private static final Class<?> COMPILED = CompiledChunk.class;
+    private static final Class<?> GENERATOR = ChunkCompileTaskGenerator.class;
+    private static final Class<?> LAYER = BlockRenderLayer.class;
+    private static final Class<?> BUFFER = BufferBuilder.class;
+
+    /** ChunkRenderContainer.preRenderChunk, at the end (the chunk's translation is set). Value: the chunk. */
+    public static final Site PRE_RENDER = CoremodSites.site("chunk about to be drawn", new Class<?>[] {RENDER_CHUNK},
+            R + "ChunkRenderContainer.func_178003_a(Lnet/minecraft/client/renderer/chunk/RenderChunk;)V#tail").returns(void.class);
+    /** RenderChunk.setPosition, when the position changes (before it is set). Values: the chunk, the new x, y, z. */
+    public static final Site SECTION_MOVED = CoremodSites.site("chunk moved to a new position", new Class<?>[] {RENDER_CHUNK, int.class, int.class, int.class},
+            R + "chunk/RenderChunk.func_189562_a(III)V#after:aload 0").returns(void.class);
+    /** RenderChunk.postRenderBlocks, first thing. Values: the chunk, the layer, the camera x, y, z, the layer's buffer, the compiled chunk. */
+    public static final Site POST_RENDER = CoremodSites.site("chunk layer compiled", new Class<?>[] {RENDER_CHUNK, LAYER, float.class, float.class, float.class, BUFFER, COMPILED},
+            R + "chunk/RenderChunk.func_178584_a(Lnet/minecraft/util/BlockRenderLayer;FFFLnet/minecraft/client/renderer/BufferBuilder;Lnet/minecraft/client/renderer/chunk/CompiledChunk;)V#after:aload 1")
+            .returns(void.class);
+    /** ChunkRenderDispatcher.uploadChunk, first thing. Values: the layer, its buffer, the chunk, the compiled chunk, the squared camera distance. */
+    public static final Site UPLOAD = CoremodSites.site("chunk layer uploaded", new Class<?>[] {LAYER, BUFFER, RENDER_CHUNK, COMPILED, double.class},
+            R + "chunk/ChunkRenderDispatcher.func_188245_a(Lnet/minecraft/util/BlockRenderLayer;Lnet/minecraft/client/renderer/BufferBuilder;Lnet/minecraft/client/renderer/chunk/RenderChunk;Lnet/minecraft/client/renderer/chunk/CompiledChunk;D)Lcom/google/common/util/concurrent/ListenableFuture;#head")
+            .returns(void.class);
+    /** RenderChunk.resortTransparency, where it takes the task's buffers: the hook does the resort. Values: the chunk, the camera x, y, z, the task. */
+    public static final Site RESORT = CoremodSites.site("chunk translucency resorted", new Class<?>[] {RENDER_CHUNK, float.class, float.class, float.class, GENERATOR},
+            R + "chunk/RenderChunk.func_178570_a(FFFLnet/minecraft/client/renderer/chunk/ChunkCompileTaskGenerator;)V#replace:func_178545_d()Lnet/minecraft/client/renderer/RegionRenderCacheBuilder;")
+            .returns(void.class);
+
+    /** Whether a place of the section compile is listed (fixed at start). */
+    public static final boolean COMPILE = POST_RENDER.listed() || UPLOAD.listed();
+
+    /** The camera position of the section renderer (any thread), or null before a level is drawn. */
+    public static Vec3 camera() {
+        var renderer = Minecraft.getInstance().levelRenderer;
+        ChunkRenderDispatcher dispatcher = renderer == null ? null : renderer.getChunkRenderDispatcher();
+        return dispatcher == null ? null : dispatcher.getCameraPosition();
+    }
+
+    // ---- drawing (render thread): LevelRenderer.renderSectionLayer
+
+    private static ChunkRenderDispatcher.RenderChunk drawing;
+    private static boolean viewChanged;
+    private static final PoseStack POSE = new PoseStack();
+    private static final float[] OFFSET = new float[3];
+    private static final Matrix4f VIEW = new Matrix4f();
+    private static final float EPSILON = 1.0E-6F;
+
+    /** renderSectionLayer reads the origin of the section it is about to draw. */
+    public static void drawing(ChunkRenderDispatcher.RenderChunk section) {
+        drawing = section;
+    }
+
+    /**
+     * The chunk offset of the section about to be drawn (the hooks' translation added), from the offset 1.21 computed ({@code x, y, z}) and the
+     * model-view matrix of the pass. The returned array is reused: read it at once.
+     */
+    public static float[] sectionOffset(float x, float y, float z, Matrix4f modelView) {
+        ChunkRenderDispatcher.RenderChunk section = drawing;
+        drawing = null;
+        float[] out = OFFSET;
+        out[0] = x;
+        out[1] = y;
+        out[2] = z;
+        ShaderInstance shader = RenderSystem.getShader();
+        if (section == null || !PRE_RENDER.active()) {
+            restoreView(shader, modelView);
+            return out;
+        }
+        Matrix4f moved;
+        try {
+            moved = preRender(section);
+        } catch (RuntimeException e) {
+            RenderErrors1122.report("running the chunk pre-render hooks", e);
+            moved = null;
+        }
+        if (shader != null) {
+            // a hook may have used GL in between (another program, textures): the section's shader is bound and applied again
+            if (RenderSystem.getShader() != shader) RenderSystem.setShader(() -> shader);
+            GlStateManager._glUseProgram(shader.getId());
+            shader.apply();
+        }
+        if (moved == null) {
+            restoreView(shader, modelView);
+        } else if (translationOnly(moved)) {
+            restoreView(shader, modelView);
+            out[0] += moved.m30();
+            out[1] += moved.m31();
+            out[2] += moved.m32();
+        } else if (shader != null && shader.MODEL_VIEW_MATRIX != null && modelView != null) {
+            VIEW.set(modelView).translate(x, y, z).mul(moved).translate(-x, -y, -z);
+            shader.MODEL_VIEW_MATRIX.set(VIEW);
+            shader.MODEL_VIEW_MATRIX.upload();
+            viewChanged = true;
+        }
+        return out;
+    }
+
+    /** renderSectionLayer finished its sections: a model-view matrix changed for one of them is put back. */
+    public static void sectionsDrawn(Matrix4f modelView) {
+        drawing = null;
+        restoreView(RenderSystem.getShader(), modelView);
+    }
+
+    private static void restoreView(ShaderInstance shader, Matrix4f modelView) {
+        if (!viewChanged) return;
+        viewChanged = false;
+        if (shader != null && shader.MODEL_VIEW_MATRIX != null && modelView != null) {
+            shader.MODEL_VIEW_MATRIX.set(modelView);
+            shader.MODEL_VIEW_MATRIX.upload();
+        }
+    }
+
+    /** Runs the hooks for a section in a legacy render context; the legacy model-view matrix they left, or null when they did not move it. */
+    private static Matrix4f preRender(ChunkRenderDispatcher.RenderChunk section) {
+        RenderChunk view = RenderChunk.mcc$view(section);
+        while (!POSE.clear()) POSE.popPose();
+        POSE.setIdentity();
+        RenderContext.beginWorld(POSE, Minecraft.getInstance().renderBuffers().bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        try {
+            PRE_RENDER.fire(view);
+        } finally {
+            RenderContext.end();
+        }
+        while (!POSE.clear()) POSE.popPose();
+        Matrix4f m = POSE.last().pose();
+        return identity(m) ? null : m;
+    }
+
+    private static boolean near(float value, float expected) {
+        return Math.abs(value - expected) < EPSILON;
+    }
+
+    private static boolean translationOnly(Matrix4f m) {
+        return near(m.m00(), 1) && near(m.m01(), 0) && near(m.m02(), 0) && near(m.m03(), 0)
+                && near(m.m10(), 0) && near(m.m11(), 1) && near(m.m12(), 0) && near(m.m13(), 0)
+                && near(m.m20(), 0) && near(m.m21(), 0) && near(m.m22(), 1) && near(m.m23(), 0) && near(m.m33(), 1);
+    }
+
+    private static boolean identity(Matrix4f m) {
+        return translationOnly(m) && near(m.m30(), 0) && near(m.m31(), 0) && near(m.m32(), 0);
+    }
+
+    // ---- moving (render thread): RenderSection.setOrigin
+
+    /** A section is placed at a new origin (it still has the old one). */
+    public static void sectionMoved(ChunkRenderDispatcher.RenderChunk section, int x, int y, int z) {
+        if (!SECTION_MOVED.active()) return;
+        try {
+            SECTION_MOVED.fire(RenderChunk.mcc$view(section), x, y, z);
+        } catch (RuntimeException e) {
+            RenderErrors1122.report("running the chunk position hooks", e);
+        }
+    }
+
+    // ---- compiling (section compile threads): RebuildTask.doTask -> SectionCompiler.compile
+
+    /** The section a thread compiles, and the legacy compiled chunk its layers fill. */
+    static final class Compile {
+        final ChunkRenderDispatcher.RenderChunk section;
+        final RenderChunk view;
+        CompiledChunk compiled;
+        /** The render type of the layer the compile builds next. */
+        RenderType type;
+
+        Compile(ChunkRenderDispatcher.RenderChunk section) {
+            this.section = section;
+            this.view = RenderChunk.mcc$view(section);
+        }
+    }
+
+    private static final ThreadLocal<Compile> COMPILING = new ThreadLocal<>();
+    /** One legacy buffer per compile thread, reused for every layer (1.12's per-worker region buffers). */
+    private static final ThreadLocal<BufferBuilder> LAYER_BUFFER = ThreadLocal.withInitial(() -> new BufferBuilder(2048));
+
+    /** A rebuild task is about to compile this section on this thread. */
+    public static void compileStarts(ChunkRenderDispatcher.RenderChunk section) {
+        if (!COMPILE || section == null) return;
+        COMPILING.set(new Compile(section));
+    }
+
+    /** The compile of this thread ended: when it finished, the legacy compiled chunk becomes the view of the section's next compiled state. */
+    public static void compileEnds(boolean finished) {
+        if (!COMPILE) return;
+        Compile c = COMPILING.get();
+        if (c == null) return;
+        COMPILING.remove();
+        if (finished && c.compiled != null) c.view.mcc$compiled(c.compiled);
+    }
+
+    /** The compile's layer loop took the render type of the layer it builds next (the key of its map of started layers). */
+    public static void layerType(Object key) {
+        Compile c = COMPILING.get();
+        if (c != null) c.type = key instanceof RenderType type ? type : null;
+    }
+
+    /**
+     * A started layer of the compile, before 1.21 builds its mesh: 1.12's {@code postRenderBlocks} and {@code uploadChunk} for it. What the hooks put in
+     * the legacy buffer is appended to {@code builder}.
+     */
+    public static void layerBuilt(com.mojang.blaze3d.vertex.BufferBuilder builder, SectionPos pos) {
+        Compile c = COMPILING.get();
+        if (c == null) return;
+        RenderType type = c.type;
+        c.type = null;
+        if (builder == null || pos == null) return;
+        BlockRenderLayer layer = CompiledChunk.mcc$layer(type);
+        if (layer == null) return;
+        boolean post = POST_RENDER.listed() && POST_RENDER.active(), upload = UPLOAD.listed() && UPLOAD.active();
+        if (!post && !upload) return;
+        int ox = pos.minBlockX(), oy = pos.minBlockY(), oz = pos.minBlockZ();
+        net.minecraft.core.BlockPos origin = c.section.getOrigin();
+        if (origin.getX() != ox || origin.getY() != oy || origin.getZ() != oz) return; // not the section this thread was told about
+        CompiledChunk compiled = c.compiled;
+        if (compiled == null) c.compiled = compiled = new CompiledChunk();
+        compiled.setLayerStarted(layer);
+        compiled.mcc$setLayerUsed(layer);
+        BufferBuilder buffer = LAYER_BUFFER.get();
+        if (buffer.isDrawing) buffer.mcc$abort();
+        Vec3 camera = camera();
+        double cx = camera == null ? ox + 8.0D : camera.x, cy = camera == null ? oy + 8.0D : camera.y, cz = camera == null ? oz + 8.0D : camera.z;
+        try {
+            c.view.preRenderBlocks(buffer, new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(ox, oy, oz));
+            // 1.12's postRenderBlocks, with its hook place: sorts a translucent layer and finishes the buffer
+            c.view.postRenderBlocks(layer, (float) cx, (float) cy, (float) cz, buffer, compiled);
+            if (upload) {
+                double dx = ox + 8.0D - cx, dy = oy + 8.0D - cy, dz = oz + 8.0D - cz;
+                UPLOAD.fire(layer, buffer, c.view, compiled, dx * dx + dy * dy + dz * dz);
+            }
+            append(buffer, builder);
+        } catch (RuntimeException e) {
+            RenderErrors1122.report("running the chunk compile hooks", e);
+        } finally {
+            buffer.mcc$abort();
+        }
+    }
+
+    /** Appends the quads of a legacy chunk buffer (positions relative to the section's corner) to a 1.21 section mesh in the block format. */
+    private static void append(BufferBuilder legacy, com.mojang.blaze3d.vertex.BufferBuilder builder) {
+        VertexFormat format = legacy.getVertexFormat();
+        int n = legacy.getVertexCount();
+        if (format == null || n < 4 || legacy.getDrawMode() != 7) return;
+        int stride = format.getSize();
+        if (stride <= 0) return;
+        ByteBuffer bytes = legacy.getByteBuffer();
+        n = Math.min(n, bytes.capacity() / stride);
+        n -= n % 4;
+        int pos = format.mcc$offsetOf(VertexFormatElement.EnumUsage.POSITION, 0);
+        if (pos < 0) return;
+        VertexFormatElement posE = format.mcc$elementOf(VertexFormatElement.EnumUsage.POSITION, 0);
+        int uv = format.mcc$offsetOf(VertexFormatElement.EnumUsage.UV, 0);
+        VertexFormatElement uvE = format.mcc$elementOf(VertexFormatElement.EnumUsage.UV, 0);
+        int lm = format.mcc$offsetOf(VertexFormatElement.EnumUsage.UV, 1);
+        VertexFormatElement lmE = format.mcc$elementOf(VertexFormatElement.EnumUsage.UV, 1);
+        int color = format.mcc$offsetOf(VertexFormatElement.EnumUsage.COLOR, 0);
+        VertexFormatElement colorE = format.mcc$elementOf(VertexFormatElement.EnumUsage.COLOR, 0);
+        int normal = format.mcc$offsetOf(VertexFormatElement.EnumUsage.NORMAL, 0);
+        VertexFormatElement normalE = format.mcc$elementOf(VertexFormatElement.EnumUsage.NORMAL, 0);
+        boolean noColor = legacy.isColorDisabled();
+        float[] p = new float[12];
+        for (int q = 0; q < n; q += 4) {
+            for (int v = 0; v < 4; v++) {
+                int base = (q + v) * stride + pos;
+                p[v * 3] = (float) read(bytes, base, posE, 0);
+                p[v * 3 + 1] = (float) read(bytes, base, posE, 1);
+                p[v * 3 + 2] = (float) read(bytes, base, posE, 2);
+            }
+            // the face normal of the quad (its diagonals), for a format without normals
+            float ax = p[6] - p[0], ay = p[7] - p[1], az = p[8] - p[2];
+            float bx = p[9] - p[3], by = p[10] - p[4], bz = p[11] - p[5];
+            float fx = ay * bz - az * by, fy = az * bx - ax * bz, fz = ax * by - ay * bx;
+            float len = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
+            if (len > 1.0E-8F) {
+                fx /= len;
+                fy /= len;
+                fz /= len;
+            } else {
+                fx = 0;
+                fy = 1;
+                fz = 0;
+            }
+            for (int v = 0; v < 4; v++) {
+                int base = (q + v) * stride;
+                int argb = 0xFFFFFFFF;
+                if (color >= 0 && !noColor) argb = color(bytes, base + color, colorE);
+                float u = 0, w = 0;
+                if (uv >= 0) {
+                    u = (float) read(bytes, base + uv, uvE, 0);
+                    w = (float) read(bytes, base + uv, uvE, 1);
+                }
+                int light = LightTexture.FULL_BRIGHT;
+                if (lm >= 0) light = light(bytes, base + lm, lmE);
+                float nx = fx, ny = fy, nz = fz;
+                if (normal >= 0) {
+                    float scale = switch (normalE.getType()) {
+                        case BYTE, UBYTE -> 1.0F / 127.0F;
+                        case SHORT, USHORT -> 1.0F / 32767.0F;
+                        default -> 1.0F;
+                    };
+                    nx = (float) read(bytes, base + normal, normalE, 0) * scale;
+                    ny = (float) read(bytes, base + normal, normalE, 1) * scale;
+                    nz = (float) read(bytes, base + normal, normalE, 2) * scale;
+                }
+                builder.vertex(p[v * 3], p[v * 3 + 1], p[v * 3 + 2])
+                        .color((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, (argb >>> 24) & 255)
+                        .uv(u, w).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nx, ny, nz).endVertex();
+            }
+        }
+    }
+
+    private static int color(ByteBuffer b, int at, VertexFormatElement e) {
+        int r, g, bl, a;
+        if (e.getType() == VertexFormatElement.EnumType.UBYTE || e.getType() == VertexFormatElement.EnumType.BYTE) {
+            // 1.12 wrote r, g, b, a in memory order on a little-endian machine (reversed on a big-endian one)
+            int b0 = b.get(at) & 255, b1 = b.get(at + 1) & 255, b2 = b.get(at + 2) & 255, b3 = e.getElementCount() > 3 ? b.get(at + 3) & 255 : 255;
+            boolean little = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN;
+            r = little ? b0 : b3;
+            g = little ? b1 : b2;
+            bl = little ? b2 : b1;
+            a = little ? b3 : b0;
+        } else if (e.getType() == VertexFormatElement.EnumType.FLOAT) {
+            r = clamp((float) read(b, at, e, 0));
+            g = clamp((float) read(b, at, e, 1));
+            bl = clamp((float) read(b, at, e, 2));
+            a = e.getElementCount() > 3 ? clamp((float) read(b, at, e, 3)) : 255;
+        } else {
+            r = (int) read(b, at, e, 0) & 255;
+            g = (int) read(b, at, e, 1) & 255;
+            bl = (int) read(b, at, e, 2) & 255;
+            a = e.getElementCount() > 3 ? (int) read(b, at, e, 3) & 255 : 255;
+        }
+        return a << 24 | r << 16 | g << 8 | bl;
+    }
+
+    private static int clamp(float value) {
+        return Math.max(0, Math.min(255, (int) (value * 255.0F)));
+    }
+
+    /** The packed light (block | sky << 16) of a legacy lightmap element (1.12 wrote block light first). */
+    private static int light(ByteBuffer b, int at, VertexFormatElement e) {
+        int block, sky;
+        if (e.getType() == VertexFormatElement.EnumType.SHORT || e.getType() == VertexFormatElement.EnumType.USHORT) {
+            block = b.getShort(at) & 0xFFFF;
+            sky = b.getShort(at + 2) & 0xFFFF;
+        } else if (e.getType() == VertexFormatElement.EnumType.BYTE || e.getType() == VertexFormatElement.EnumType.UBYTE) {
+            block = b.get(at) & 0xFF;
+            sky = b.get(at + 1) & 0xFF;
+        } else {
+            sky = (int) read(b, at, e, 0);
+            block = (int) read(b, at, e, 1);
+        }
+        return block & 0xFFFF | (sky & 0xFFFF) << 16;
+    }
+
+    private static double read(ByteBuffer b, int at, VertexFormatElement e, int component) {
+        if (component >= e.getElementCount()) return 0;
+        int i = at + component * e.getType().getSize();
+        if (i < 0 || i + e.getType().getSize() > b.capacity()) return 0;
+        return switch (e.getType()) {
+            case FLOAT -> b.getFloat(i);
+            case UBYTE -> b.get(i) & 255;
+            case BYTE -> b.get(i);
+            case USHORT -> b.getShort(i) & 0xFFFF;
+            case SHORT -> b.getShort(i);
+            case UINT -> b.getInt(i) & 0xFFFFFFFFL;
+            case INT -> b.getInt(i);
+        };
+    }
+
+    // ---- resorting (section compile threads): ResortTransparencyTask.doTask
+
+    private static final ThreadLocal<RegionRenderCacheBuilder> RESORT_BUFFERS = ThreadLocal.withInitial(RegionRenderCacheBuilder::mcc$small);
+
+    /** The 1.21 resort task of a section is about to sort its translucent layer (it has translucent geometry and a sort state). */
+    public static void resorted(ChunkRenderDispatcher.RenderChunk section) {
+        if (section == null || !RESORT.active()) return;
+        RegionRenderCacheBuilder buffers = RESORT_BUFFERS.get();
+        BufferBuilder translucent = buffers.getWorldRendererByLayer(BlockRenderLayer.TRANSLUCENT);
+        try {
+            RenderChunk view = RenderChunk.mcc$view(section);
+            Vec3 camera = camera();
+            net.minecraft.core.BlockPos origin = section.getOrigin();
+            double cx = camera == null ? origin.getX() + 8.0D : camera.x, cy = camera == null ? origin.getY() + 8.0D : camera.y,
+                    cz = camera == null ? origin.getZ() + 8.0D : camera.z;
+            double dx = origin.getX() + 8.0D - cx, dy = origin.getY() + 8.0D - cy, dz = origin.getZ() + 8.0D - cz;
+            ChunkCompileTaskGenerator task = new ChunkCompileTaskGenerator(view, ChunkCompileTaskGenerator.Type.RESORT_TRANSPARENCY, dx * dx + dy * dy + dz * dz);
+            task.setCompiledChunk(view.getCompiledChunk());
+            task.setRegionRenderCacheBuilder(buffers);
+            task.setStatus(ChunkCompileTaskGenerator.Status.COMPILING);
+            if (translucent.isDrawing) translucent.mcc$abort();
+            RESORT.fire(view, (float) cx, (float) cy, (float) cz, task);
+        } catch (RuntimeException e) {
+            RenderErrors1122.report("running the chunk resort hooks", e);
+        } finally {
+            if (translucent.isDrawing) translucent.mcc$abort();
+        }
+    }
+}

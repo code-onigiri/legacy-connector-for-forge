@@ -1,0 +1,3 @@
+# Mod-specific name mapping lists (core/NameMappings): one file name per line, <modid>-<kind>.tsv. Each serves one mod; delete the file and its line to drop it.
+candycraftmod-block-item.tsv
+rivalrebels-block-item.tsv

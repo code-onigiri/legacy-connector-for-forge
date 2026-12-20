@@ -1,0 +1,7 @@
+# The Aether's modern ids for the legacy Aether (Aether Legacy 1.7.10/1.12.2 as aether_legacy; Aether II 1.12.2 as aether).
+from	aether_legacy	aether
+item	aether_grass_block	Aether Grass
+item	bronze_dungeon_key	Bronze Key
+item	silver_dungeon_key	Silver Key
+item	gold_dungeon_key	Gold Key
+item	swet_ball	Swet Ball|Swetty Ball

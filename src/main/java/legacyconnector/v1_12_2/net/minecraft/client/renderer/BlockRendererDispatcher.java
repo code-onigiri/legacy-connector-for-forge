@@ -1,0 +1,136 @@
+package legacyconnector.v1_12_2.net.minecraft.client.renderer;
+
+import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.IBakedModel;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
+import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
+import dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import dev.modding.legacyconnector.v1_7_10.client.RenderContext;
+
+/**
+ * 1.12.2's block renderer. Meshing into a legacy buffer goes through {@link BlockModelRenderer}; drawing one block with a brightness
+ * (TESRs drawing a block) draws the modern block into the render context, model and all.
+ */
+public class BlockRendererDispatcher {
+    private static BlockRendererDispatcher instance;
+    private final BlockModelShapes blockModelShapes;
+    private final BlockModelRenderer blockModelRenderer;
+    private final BlockFluidRenderer fluidRenderer;
+
+    public BlockRendererDispatcher(BlockModelShapes shapes, BlockColors colors) {
+        blockModelShapes = shapes;
+        blockModelRenderer = new BlockModelRenderer(colors);
+        fluidRenderer = new BlockFluidRenderer(colors);
+    }
+
+    /** The game's block renderer (Minecraft.getBlockRendererDispatcher()). */
+    public static synchronized BlockRendererDispatcher mcc$instance() {
+        if (instance == null) instance = new BlockRendererDispatcher(ModelManager.mcc$instance().getBlockModelShapes(), BlockColors.mcc$instance());
+        return instance;
+    }
+
+    public BlockModelShapes getBlockModelShapes() {
+        return blockModelShapes;
+    }
+
+    /**
+     * The cracks of a block being broken, meshed into the tessellator's buffer (1.12.2: the block's model with every face retextured to the stage's
+     * sprite). Hooks at the start draw them themselves (CoremodSitesR8A1122.BLOCK_DAMAGE); 1.21's own crack pass calls the same hooks.
+     */
+    public void renderBlockDamage(IBlockState state, BlockPos pos, TextureAtlasSprite texture, IBlockAccess blockAccess) {
+        if (state == null || pos == null || blockAccess == null) return;
+        try {
+            var damageSite = dev.modding.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.BLOCK_DAMAGE; // coremod hook site (no-op unless listed)
+            if (damageSite.listed() && damageSite.active() && damageSite.cancels(state, pos, texture, blockAccess)) return;
+            if (texture == null || state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return;
+            IBlockState actual = state.getActualState(blockAccess, pos);
+            IBakedModel model = blockModelShapes.getModelForState(actual);
+            if (model == null) return;
+            IBlockState extended = actual.getBlock().getExtendedState(actual, blockAccess, pos);
+            IBakedModel damage = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.SimpleBakedModel.Builder(extended, model, texture, pos)
+                    .makeBakedModel();
+            blockModelRenderer.renderModel(blockAccess, damage, extended, pos, Tessellator.getInstance().getBuffer(), true);
+        } catch (RuntimeException e) {
+            dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing block cracks", e);
+        }
+    }
+
+    public boolean renderBlock(IBlockState state, BlockPos pos, IBlockAccess blockAccess, BufferBuilder bufferBuilderIn) {
+        try {
+            var redirectSite = dev.modding.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_REDIRECT; // coremod hook site (no-op unless listed)
+            if (redirectSite.listed() && redirectSite.active()) {
+                Object[] answer = redirectSite.answer(this, state, pos, blockAccess, bufferBuilderIn);
+                if (answer != null && answer[0] instanceof Integer result && (result == 0 || result == 1)) return result == 1;
+            }
+            var specialSite = dev.modding.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_SPECIAL; // coremod hook site (no-op unless listed)
+            if (specialSite.listed() && specialSite.active() && specialSite.cancels(this, state, pos, blockAccess, bufferBuilderIn)) return true;
+            var fluidSite = dev.modding.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.FLUID_MESHED; // coremod hook site (no-op unless listed)
+            if (fluidSite.listed() && state.getRenderType() == legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.LIQUID) {
+                // 1.12.2's fluid branch: the fluid renderer meshes the liquid, then the hooks at its end run
+                boolean fluidDrawn = fluidRenderer.renderFluid(blockAccess, state, pos, bufferBuilderIn);
+                if (fluidSite.active()) fluidSite.fire(fluidRenderer, blockAccess, state, pos, bufferBuilderIn);
+                return fluidDrawn;
+            }
+            IBakedModel model = getModelForState(state);
+            boolean drawn = blockModelRenderer.renderModel(blockAccess, model, state, pos, bufferBuilderIn, true);
+            var meshedSite = dev.modding.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_MODEL; // coremod hook site (no-op unless listed)
+            if (meshedSite.listed() && meshedSite.active()) meshedSite.fire(blockModelRenderer, blockAccess, model, state, pos, bufferBuilderIn);
+            return drawn;
+        } catch (RuntimeException e) {
+            dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block", e);
+            return false;
+        }
+    }
+
+    public BlockModelRenderer getBlockModelRenderer() {
+        return blockModelRenderer;
+    }
+
+    public IBakedModel getModelForState(IBlockState state) {
+        return blockModelShapes.getModelForState(state);
+    }
+
+    /**
+     * Whether the caller's GL state is one the modern block renderer cannot reproduce: a legacy shader program bound, the depth test off,
+     * or blending with a translucent colour. Such a model block takes 1.12.2's own path ({@link BlockModelRenderer#renderModelBrightness}),
+     * which draws through the tessellator with that state; any other block keeps the modern renderer (its lighting and render types).
+     */
+    private static boolean mcc$underLegacyState(IBlockState state) {
+        if (state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return false;
+        return dev.modding.legacyconnector.core.glsl.LegacyPrograms.currentUsable() != null || !RenderContext.depthTest()
+                || (RenderContext.blendEnabled() && RenderContext.colorAlpha() < 1.0F);
+    }
+
+    /** Draws a block at the current matrix (corner at the origin, turned a quarter as vanilla did) with the game's block renderer. */
+    @SuppressWarnings("deprecation")
+    public void renderBlockBrightness(IBlockState state, float brightness) {
+        if (state != null && mcc$underLegacyState(state)) {
+            // 1.12.2 drew a model block through the tessellator, under the caller's GL state: a structure preview drawn see-through
+            // (a bound shader program fading it, depth test off so it shows over the real blocks) stayed see-through and on top
+            try {
+                IBakedModel model = getModelForState(state);
+                if (model != null) blockModelRenderer.renderModelBrightness(model, state, brightness, true);
+            } catch (RuntimeException e) {
+                dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+            }
+            return;
+        }
+        var pose = RenderContext.pose();
+        if (pose == null || state == null) return;
+        pose.pushPose();
+        try {
+            // vanilla turned the model a quarter about y (callers offset for it)
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
+            var modern = StatesBridge1122.toModern(state);
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(modern, pose, RenderContext.buffers(), RenderContext.vertexLight(),
+                    RenderContext.overlay());
+        } catch (RuntimeException e) {
+            dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+        } finally {
+            pose.popPose();
+        }
+    }
+}

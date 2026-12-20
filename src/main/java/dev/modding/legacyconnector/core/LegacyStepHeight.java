@@ -1,0 +1,30 @@
+package dev.modding.legacyconnector.core;
+
+import net.minecraft.world.entity.Entity;
+
+/**
+ * A step height a legacy mod gave an entity that is not living. Legacy entities kept the step height in a field of every entity ({@code stepHeight},
+ * {@code maxUpStep}); 1.21.1 keeps it only as the STEP_HEIGHT attribute of living entities, and {@code Entity.maxUpStep()} answers the constant 0 for
+ * the rest. A mod's write is kept here, and {@code Entity.maxUpStep()} answers it when one was set (mixin {@code EntityStepHeightMixin}); a subclass
+ * that overrides {@code maxUpStep()} (minecarts, living entities) keeps its own answer.
+ */
+public final class LegacyStepHeight {
+    private LegacyStepHeight() {}
+
+    /** Implemented by every {@link Entity} (mixin). */
+    public interface Holder {
+        float legacyconnector$stepHeight();
+
+        void legacyconnector$setStepHeight(float height);
+    }
+
+    /** Sets the step height of an entity that is not living (a living entity's goes to its attribute, which the caller sets). */
+    public static void set(Entity entity, float height) {
+        if (entity instanceof Holder holder) holder.legacyconnector$setStepHeight(height);
+    }
+
+    /** The step height a mod set, or NaN when none was set. */
+    public static float get(Entity entity) {
+        return entity instanceof Holder holder ? holder.legacyconnector$stepHeight() : Float.NaN;
+    }
+}

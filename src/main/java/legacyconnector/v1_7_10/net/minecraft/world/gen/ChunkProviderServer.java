@@ -1,0 +1,166 @@
+package legacyconnector.v1_7_10.net.minecraft.world.gen;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import legacyconnector.v1_7_10.net.minecraft.world.World;
+import legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk;
+import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
+
+/**
+ * The chunk provider of a server world, what {@code world.getChunkProvider()} returns. Mods cast it
+ * ({@code (ChunkProviderServer) world.getChunkProvider()}) to read the loaded chunks; the chunks themselves are managed by
+ * the modern chunk cache, so the lists here are empty and the operations answer through the world.
+ */
+public class ChunkProviderServer implements IChunkProvider {
+    /** 1.7.10: the server's provider passed the lookup to the generator; here the world asks the mod's own provider when it has one. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.world.ChunkPosition findClosestStructure(World world, String name, int x, int y, int z) {
+        return world == null ? null : world.findClosestStructure(name, x, y, z);
+    }
+
+    public final World mcc$world;
+    public Set<Long> chunksToUnload = new HashSet<>();
+    public boolean loadChunkOnProvideRequest = true;
+    /** Phantom: redirected to {@link #mcc$get$currentChunkProvider}/{@link #mcc$set$currentChunkProvider}. */
+    @Deprecated
+    public IChunkProvider currentChunkProvider;
+    private IChunkProvider mcc$generator;
+    /** The loader of the dimension's saved chunks (its folder of region files). */
+    public legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.IChunkLoader currentChunkLoader;
+
+    /** Phantom: redirected to {@link #mcc$get$loadedChunks}. */
+    @Deprecated
+    public List loadedChunks;
+
+    /**
+     * Loaded chunks by {@code ChunkCoordIntPair.chunkXZ2Int} key (IC2's {@code Util.getLoadedChunk} reads it): answers from the
+     * world without loading anything.
+     */
+    public legacyconnector.v1_7_10.net.minecraft.util.LongHashMap loadedChunkHashMap;
+
+    public ChunkProviderServer(World world) {
+        this.mcc$world = world;
+        this.currentChunkLoader = mcc$loader(world);
+        this.loadedChunkHashMap = new legacyconnector.v1_7_10.net.minecraft.util.LongHashMap() {
+            @Override
+            public Object getValueByKey(long key) {
+                int x = (int) (key & 0xFFFFFFFFL);
+                int z = (int) (key >>> 32);
+                return mcc$world.chunkExists(x, z) ? mcc$world.mcc$chunkOrNull(x, z) : null;
+            }
+
+            @Override
+            public boolean containsItem(long key) {
+                return getValueByKey(key) != null;
+            }
+        };
+    }
+
+    /** A chunk provider over the world with its own loader and generator (mods' dummy providers). */
+    public ChunkProviderServer(legacyconnector.v1_7_10.net.minecraft.world.WorldServer world,
+            legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.IChunkLoader loader, IChunkProvider generator) {
+        this(world);
+        this.currentChunkLoader = loader;
+        this.mcc$generator = generator;
+    }
+
+    /**
+     * The world's chunk generator, which mods read to regenerate or inspect a chunk's original terrain (they call its {@code provideChunk},
+     * {@code populate}, and pass it to {@code GameRegistry.generateWorld}). A legacy mod dimension's is the mod's own (set by its
+     * {@code LegacyChunkGenerator}); every other server world gets, on first read, one answering with the level's own modern terrain.
+     */
+    public static IChunkProvider mcc$get$currentChunkProvider(ChunkProviderServer p) {
+        if (p.mcc$generator == null) {
+            var legacy = dev.modding.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyProviderOf(p.mcc$world);
+            // creating the legacy generator may have installed it here already
+            if (p.mcc$generator == null) {
+                p.mcc$generator = legacy != null ? legacy
+                        : dev.modding.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyGenerated(p.mcc$world) ? null
+                        : dev.modding.legacyconnector.v1_7_10.bridge.VanillaChunkProvider1710.providerFor(p.mcc$world);
+            }
+        }
+        return p.mcc$generator;
+    }
+
+    public static void mcc$set$currentChunkProvider(ChunkProviderServer p, IChunkProvider generator) {
+        p.mcc$generator = generator;
+    }
+
+    /** The generator set so far, without creating one (the legacy dimension's generator installs its own while none is set). */
+    public IChunkProvider mcc$generatorIfSet() {
+        return mcc$generator;
+    }
+
+    /** The dimension folder's loader of a server world (null elsewhere). */
+    private static legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.IChunkLoader mcc$loader(World world) {
+        if (world == null || !(world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level)) return null;
+        try {
+            var root = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            return new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.AnvilChunkLoader(
+                    net.minecraft.world.level.dimension.DimensionType.getStorageFolder(level.dimension(), root).toFile());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Forge: loads the chunk now, from its save or by generating it. The layer loads and waits only inside one explicit action on the
+     * server thread ({@link World#mcc$mayLoadChunks}: a teleporter, a command, a player's packet); elsewhere a chunk nobody has
+     * loaded is the empty chunk, so per-tick code and events never stall the server, and a worker never waits on the main thread.
+     */
+    public Chunk originalLoadChunk(int x, int z) {
+        return provideChunk(x, z);
+    }
+
+    public static List mcc$get$loadedChunks(ChunkProviderServer p) {
+        return new ArrayList();
+    }
+
+    public List func_152380_a() {
+        return mcc$get$loadedChunks(this);
+    }
+
+    @Override
+    public boolean chunkExists(int x, int z) {
+        return mcc$world.chunkExists(x, z)
+                || dev.modding.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.generatedInMemory(mcc$world.mcc$levelObject(), x, z);
+    }
+
+    @Override
+    public Chunk provideChunk(int x, int z) {
+        Chunk chunk = mcc$world.mcc$chunkOrNull(x, z);
+        // 1.7.10's provideChunk never answered null: an unavailable chunk was the empty chunk (Mystcraft's generator dereferences it)
+        return chunk != null ? chunk : new legacyconnector.v1_7_10.net.minecraft.world.chunk.EmptyChunk(mcc$world, x, z);
+    }
+
+    @Override
+    public Chunk loadChunk(int x, int z) {
+        return provideChunk(x, z);
+    }
+
+    /** Loads the chunk and runs the callback afterwards (1.7.10 did the loading on its IO thread; here the host's chunk cache answers at once). */
+    public Chunk loadChunk(int x, int z, Runnable callback) {
+        Chunk chunk = provideChunk(x, z);
+        if (callback != null) callback.run();
+        return chunk;
+    }
+
+    @Override
+    public String makeString() {
+        return "ServerChunkCache";
+    }
+
+    @Override
+    public int getLoadedChunkCount() {
+        return mcc$world.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel s ? s.getChunkSource().getLoadedChunksCount() : 0;
+    }
+
+    /** The modern chunk cache unloads chunks itself. */
+    public void unloadChunksIfNotNearSpawn(int x, int z) {
+    }
+
+    public void unloadAllChunks() {
+    }
+}

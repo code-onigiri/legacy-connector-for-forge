@@ -1,0 +1,70 @@
+package dev.modding.legacyconnector.v1_7_10.bridge;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The hook list the loader wrote ({@code coremod-hooks-<mc>.txt}, one line per hook call: key, owner, name, descriptor, combine op, stored field,
+ * earlier key), indexed by place key, and which place takes which hook.
+ *
+ * <p>The seventh column is the key the loader's instruction diff gave before it moved an insertion to the instruction the transformer really put it
+ * after. Places written against that earlier key keep their hook through it, unless a place asks for the hook's real key: then the hook runs there
+ * only, never at both places.
+ */
+final class CoremodHookIndex {
+    /** Key without the {@code @n} of repeats to the hooks there. */
+    final Map<String, List<CoremodSites.Listed>> listed = new HashMap<>();
+    /** The same with the {@code @n} kept (the first occurrence has none): a place key written {@code =site@3} asks for that occurrence only. */
+    private final Map<String, List<CoremodSites.Listed>> exact = new HashMap<>();
+    private final Map<String, List<CoremodSites.Listed>> earlier = new HashMap<>();
+    private final Map<String, List<CoremodSites.Listed>> earlierExact = new HashMap<>();
+    /** Hooks a place took by their own key. */
+    private final Set<CoremodSites.Listed> claimed = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
+    /** Adds one line of a hook list; lines with fewer than four columns are skipped. */
+    void add(String line) {
+        String[] p = line.split("\t");
+        if (p.length < 4) return;
+        String site = p[0].replaceFirst("@\\d+$", "");
+        CoremodSites.Listed l = new CoremodSites.Listed(site, p[1], p[2], p[3], p.length > 4 ? p[4] : "");
+        listed.computeIfAbsent(site, k -> new ArrayList<>()).add(l);
+        exact.computeIfAbsent(p[0], k -> new ArrayList<>()).add(l);
+        if (p.length > 6 && !p[6].isEmpty()) {
+            earlier.computeIfAbsent(p[6].replaceFirst("@\\d+$", ""), k -> new ArrayList<>()).add(l);
+            earlierExact.computeIfAbsent(p[6], k -> new ArrayList<>()).add(l);
+        }
+    }
+
+    /**
+     * The hooks a place with these keys takes, each hook method once: first those listed under the keys (the place claims them), then those whose
+     * earlier key is one of the keys, which go into {@code viaEarlier} as well.
+     */
+    List<CoremodSites.Listed> take(String[] keys, Set<CoremodSites.Listed> viaEarlier) {
+        Map<String, CoremodSites.Listed> once = new LinkedHashMap<>(); // several legacy places can be one modern place: each hook method once
+        for (String key : keys) {
+            List<CoremodSites.Listed> found = key.startsWith("=") ? exact.getOrDefault(key.substring(1), List.of()) : listed.getOrDefault(key, List.of());
+            for (CoremodSites.Listed l : found) {
+                once.putIfAbsent(l.owner() + "." + l.name() + l.desc(), l);
+                claimed.add(l);
+            }
+        }
+        for (String key : keys) {
+            List<CoremodSites.Listed> found = key.startsWith("=") ? earlierExact.getOrDefault(key.substring(1), List.of()) : earlier.getOrDefault(key, List.of());
+            for (CoremodSites.Listed l : found) {
+                if (once.putIfAbsent(l.owner() + "." + l.name() + l.desc(), l) == null) viaEarlier.add(l);
+            }
+        }
+        return new ArrayList<>(once.values());
+    }
+
+    /** Whether a place may call this hook: not when it has it by its earlier key only and another place took it by its real key. */
+    boolean usable(CoremodSites.Listed l, Set<CoremodSites.Listed> viaEarlier) {
+        return !(viaEarlier.contains(l) && claimed.contains(l));
+    }
+}
