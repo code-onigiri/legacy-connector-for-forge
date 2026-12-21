@@ -474,6 +474,7 @@ public final class Platform1710 implements LegacyPlatform {
         dev.modding.legacyconnector.core.RecipeSyncGuard.register();
         dev.modding.legacyconnector.core.ArrivalUnstick.register();
         dev.modding.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
+        dev.modding.legacyconnector.v1_7_10.bridge.ExtraUtilitiesSigil1710.register();
         dev.modding.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();
         LOG.info("1.7.10: {} block(s), {} item(s), {} recipe(s) translated", adapters.size(),
                 dev.modding.legacyconnector.v1_7_10.bridge.ItemBridge.modItems().size(), dev.modding.legacyconnector.v1_7_10.bridge.RecipeBridge.count());

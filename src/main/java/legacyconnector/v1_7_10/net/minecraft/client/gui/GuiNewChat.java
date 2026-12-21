@@ -46,7 +46,7 @@ public class GuiNewChat extends Gui {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Chat").info("[chat] {}", message.getUnformattedText());
             return;
         }
-        gui.getChat().addMessage(Component.literal(message.getFormattedText()));
+        gui.getChat().addMessage(message.mcc$toModern());
     }
 
     /** 1.6.4: prints the translated, formatted message for a language key. */
@@ -55,8 +55,21 @@ public class GuiNewChat extends Gui {
                 legacyconnector.v1_7_10.net.minecraft.util.StatCollector.translateToLocalFormatted(key, args)));
     }
 
+    private static net.minecraft.network.chat.MessageSignature signature(int id) {
+        byte[] bytes = new byte[256];
+        java.nio.ByteBuffer.wrap(bytes).putLong(0x4C45474143591710L).putInt(id);
+        return new net.minecraft.network.chat.MessageSignature(bytes);
+    }
+
     public void printChatMessageWithOptionalDeletion(IChatComponent message, int id) {
-        printChatMessage(message);
+        var gui = net.minecraft.client.Minecraft.getInstance().gui;
+        if (id == 0 || gui == null || message == null) {
+            printChatMessage(message);
+            return;
+        }
+        var sig = signature(id);
+        removeLine(gui.getChat(), sig);
+        gui.getChat().addMessage(message.mcc$toModern(), sig, net.minecraft.client.GuiMessageTag.system());
     }
 
     public void clearChatMessages() {
@@ -74,6 +87,14 @@ public class GuiNewChat extends Gui {
     }
 
     public void deleteChatLine(int id) {
+        var gui = net.minecraft.client.Minecraft.getInstance().gui;
+        if (gui == null || id == 0) return;
+        removeLine(gui.getChat(), signature(id));
+    }
+
+    private static void removeLine(net.minecraft.client.gui.components.ChatComponent chat, net.minecraft.network.chat.MessageSignature sig) {
+        // Modern deleteMessage delays deletion and leaves a tombstone, unlike a legacy status line.
+        if (chat.allMessages.removeIf(line -> sig.equals(line.signature()))) chat.rescaleChat();
     }
 
     /** The lines the player sent (oldest first): the modern chat's recent-message list, live. */

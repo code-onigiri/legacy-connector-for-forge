@@ -29,6 +29,7 @@ import dev.modding.legacyconnector.v1_7_10.bridge.EntityBridge;
  */
 public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
     private final RenderBlocks renderBlocks = new RenderBlocks();
+    private LegacyChestItemRenderer chestRenderer;
 
     /**
      * A block render handler starts from the block's item bounds (IC2's charge pad, a quarter block high, draws its faces without setting
@@ -86,6 +87,11 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             renderer = MinecraftForgeClient.getItemRenderer(view, type);
         }
         if (renderer == null) {
+            if (view.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block().getRenderType() == 22) {
+                if (chestRenderer == null) chestRenderer = new LegacyChestItemRenderer();
+                chestRenderer.renderByItem(stack, context, pose, buffers, light, overlay);
+                return;
+            }
             renderIcon(view, pose, buffers, light, overlay);
             return;
         }

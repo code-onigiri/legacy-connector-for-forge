@@ -74,7 +74,8 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     @Deprecated
     public float experience;
     private final FoodStats mcc$food;
-    private ItemStack mcc$itemInUse;
+    @Deprecated
+    public ItemStack itemInUse;
 
     protected EntityPlayer(Player modern) {
         super(modern);
@@ -117,6 +118,9 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     public static legacyconnector.v1_7_10.net.minecraft.inventory.Container mcc$get$openContainer(EntityPlayer p) {
         // As 1.7.10: with nothing open (or a menu legacy code knows nothing about) it is the player's own container, never null.
         if (p.mcc$player().containerMenu instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacyMenu m) return m.legacy();
+        if (p.mcc$player().containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu) {
+            return dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbench(menu, p, p.mcc$player().level());
+        }
         // A player that cannot host a menu (a fake player) keeps the container the mod assigned, as the 1.7.10 field did.
         if (p.mcc$unhostedContainer != null) return p.mcc$unhostedContainer;
         // A container screen the client built itself from a mod's own packet (IC2's GUIs) is the open container until the server's menu id arrives.
@@ -297,7 +301,6 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public void setItemInUse(ItemStack stack, int duration) {
-        mcc$itemInUse = stack;
         var p = mcc$player();
         // the hand that holds this stack (1.7.10 had only one); the main hand when it is in neither
         var modern = stack == null ? null : stack.mcc$modern();
@@ -306,7 +309,17 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public ItemStack getItemInUse() {
-        return mcc$player().isUsingItem() ? ItemStack.mcc$wrap(mcc$player().getUseItem()) : null;
+        return mcc$get$itemInUse(this);
+    }
+
+    public static ItemStack mcc$get$itemInUse(EntityPlayer p) {
+        var player = p.mcc$player();
+        return player.isUsingItem() ? ItemStack.mcc$wrap(player.getUseItem()) : null;
+    }
+
+    public static void mcc$set$itemInUse(EntityPlayer p, ItemStack stack) {
+        if (stack == null) p.clearItemInUse();
+        else p.setItemInUse(stack, stack.getMaxItemUseDuration());
     }
 
     /** Phantom: the ticks left of the item use. */

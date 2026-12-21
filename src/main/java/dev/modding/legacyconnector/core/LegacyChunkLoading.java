@@ -27,6 +27,9 @@ public final class LegacyChunkLoading {
     private LegacyChunkLoading() {}
 
     public static void init() {
+        // Legacy tickets get fresh owner UUIDs on restore. Do not reinstate the previous session's owners too.
+        ForgeChunkManager.setForcedChunkLoadingCallback(MOD_ID, (level, helper) ->
+                helper.getEntityTickets().keySet().forEach(helper::removeAllTickets));
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent e) -> {
             if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || PENDING.isEmpty()) return;
             for (Iterator<Map.Entry<ServerLevel, Map<String, Pending>>> it = PENDING.entrySet().iterator(); it.hasNext();) {

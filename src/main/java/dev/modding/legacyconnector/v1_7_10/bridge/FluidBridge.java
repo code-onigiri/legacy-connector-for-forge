@@ -63,6 +63,12 @@ public final class FluidBridge {
     /** The legacy name of each modern fluid in {@link #MODERN} (the first one registered under it). */
     private static final Map<Fluid, String> NAMES = new java.util.IdentityHashMap<>();
 
+    // Bucket capability lookups can precede register(). Never create a second legacy water or lava mirror.
+    static {
+        MODERN.put("water", net.minecraft.world.level.material.Fluids.WATER);
+        MODERN.put("lava", net.minecraft.world.level.material.Fluids.LAVA);
+    }
+
     private FluidBridge() {}
 
     /** The modern fluid of every registered legacy fluid, by legacy name (a copy). */
@@ -74,14 +80,6 @@ public final class FluidBridge {
     public static synchronized void register() {
         for (var e : FluidRegistry.getRegisteredFluids().entrySet()) {
             String name = e.getKey();
-            if (name.equals("water")) {
-                MODERN.put(name, net.minecraft.world.level.material.Fluids.WATER);
-                continue;
-            }
-            if (name.equals("lava")) {
-                MODERN.put(name, net.minecraft.world.level.material.Fluids.LAVA);
-                continue;
-            }
             if (MODERN.containsKey(name)) continue;
             try {
                 var legacy = e.getValue();

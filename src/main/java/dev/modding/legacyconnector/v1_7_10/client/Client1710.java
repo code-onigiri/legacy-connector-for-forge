@@ -2,7 +2,6 @@ package dev.modding.legacyconnector.v1_7_10.client;
 
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
-import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -13,6 +12,17 @@ import dev.modding.legacyconnector.v1_7_10.bridge.TileEntityBridge;
 /** Client-only registrations for 1.7.10 content (screens, tile entity renderers, special item renderers). */
 public final class Client1710 {
     private Client1710() {}
+
+    // Forge asks for extensions in Item's constructor, before the render dispatchers exist.
+    public static final IClientItemExtensions ITEM_EXTENSIONS = new IClientItemExtensions() {
+        private LegacyItemRenderer renderer;
+
+        @Override
+        public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+            if (renderer == null) renderer = new LegacyItemRenderer();
+            return renderer;
+        }
+    };
 
     public static void register(IEventBus modBus) {
         modBus.addListener(ClientGui::onClientSetup);

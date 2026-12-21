@@ -3,7 +3,6 @@ package dev.modding.legacyconnector.v1_7_10.adapter;
 import com.google.gson.JsonObject;
 import dev.modding.legacyconnector.v1_7_10.bridge.RecipeBridge;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.IRecipe;
-import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -39,27 +38,12 @@ public final class LegacyShapedCraftingRecipe extends ShapedRecipe {
 
     @Override
     public boolean matches(CraftingContainer input, Level level) {
-        IRecipe r = legacy();
-        if (r == null || input.isEmpty()) return false;
-        try {
-            return r.matches(LegacyCraftingRecipe.view(input), World.mcc$wrap(level));
-        } catch (RuntimeException | LinkageError e) {
-            LegacyCraftingRecipe.failed(e);
-            return false;
-        }
+        return LegacyCraftingRecipe.matches(legacy(), input, level);
     }
 
     @Override
     public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
-        IRecipe r = legacy();
-        if (r == null) return ItemStack.EMPTY;
-        try {
-            var out = r.getCraftingResult(LegacyCraftingRecipe.view(input));
-            return out == null ? ItemStack.EMPTY : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(out);
-        } catch (RuntimeException | LinkageError e) {
-            LegacyCraftingRecipe.failed(e);
-            return ItemStack.EMPTY;
-        }
+        return LegacyCraftingRecipe.assemble(legacy(), input);
     }
 
     @Override

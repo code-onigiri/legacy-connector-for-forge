@@ -378,7 +378,8 @@ public final class ItemStack {
     private NBTTagCompound mcc$looseTag;
 
     public boolean hasTagCompound() {
-        return mcc$stack.hasTag() || (mcc$stack.isEmpty() && mcc$looseTag != null);
+        // Legacy mods attach an empty compound, then populate it through stackTagCompound.
+        return mcc$stack.getTag() != null || (mcc$stack.isEmpty() && mcc$looseTag != null);
     }
 
     public NBTTagCompound getTagCompound() {
@@ -427,8 +428,7 @@ public final class ItemStack {
         if (base[0] != null && !java.util.Objects.equals(current, base[0])) {
             raw = mcc$merge(tag, base[0], raw, current, key);
         }
-        if (raw == null || raw.isEmpty()) mcc$stack.setTag(null);
-        else mcc$stack.setTag(raw.copy());
+        mcc$stack.setTag(raw.copy());
         CompoundTag stored = mcc$stack.getTag();
         base[0] = stored == null ? null : stored.copy();
         mcc$tagSource = base[0];

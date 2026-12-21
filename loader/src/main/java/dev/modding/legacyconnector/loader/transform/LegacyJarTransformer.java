@@ -821,6 +821,7 @@ public final class LegacyJarTransformer {
             if (dev.modding.legacyconnector.loader.transform.compat.UpdateCheckFix.apply(node) > 0) hierarchy.addLocal(ClassInfo.of(node));
         }
         for (ClassNode node : nodes.values()) CofhWorldProxyFix.apply(node);
+        if (version == LegacyVersion.V1_7_10) for (ClassNode node : nodes.values()) ThermalExpansionFix.apply(node);
         for (ClassNode node : nodes.values()) dev.modding.legacyconnector.loader.transform.compat.FatalErrorScreenFix.apply(node);
         for (ClassNode node : nodes.values()) Am2SpellIconFix.apply(node);
         for (ClassNode node : nodes.values()) Am2SpellEffectsFix.apply(node);

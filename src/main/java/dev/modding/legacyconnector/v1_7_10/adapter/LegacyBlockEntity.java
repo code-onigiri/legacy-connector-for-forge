@@ -41,19 +41,27 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
     public TileEntity legacy(World fallback) {
         if (legacy == null && !createFailed) {
             try {
+                CompoundTag saved = null;
                 if (pending != null) {
                     // the object a generator set up before this chunk was written mid-generation (GenerationTiles), else from the saved data
                     net.minecraft.world.level.Level in = level != null ? level
                             : fallback != null && fallback.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion r ? r.getLevel() : null;
                     TileEntity kept = in == null ? null : GenerationTiles.take(in, worldPosition, pending.getString("id"));
-                    legacy = kept != null ? kept : TileEntityBridge.createAndLoad(new NBTTagCompound(pending));
-                    pending = null;
+                    if (kept == null && level instanceof net.minecraft.server.level.ServerLevel server && server.getServer().isSameThread()) {
+                        // A hosted tile may rebuild its network in readFromNBT. Publish it before it looks up its own position.
+                        legacy = TileEntityBridge.create(pending.getString("id"));
+                        if (legacy != null) saved = pending;
+                    } else {
+                        legacy = kept != null ? kept : TileEntityBridge.createAndLoad(new NBTTagCompound(pending));
+                    }
                 }
                 if (legacy == null && (level != null || fallback != null)) {
                     Block block = (Block) ((LegacyBlockAdapter) getBlockState().getBlock()).legacy();
                     if (!block.hasTileEntity(LegacyBlockAdapter.metaOf(getBlockState()))) return null;
                     legacy = block.createTileEntity(level != null ? World.mcc$wrap(level) : fallback, LegacyBlockAdapter.metaOf(getBlockState()));
                 }
+                if (legacy != null) attach(legacy, saved);
+                pending = null;
             } catch (RuntimeException | LinkageError | AssertionError e) {
                 // A tile entity that cannot be created must not take the server down (this runs while chunks are sent
                 // and saved): the block stays, without its tile entity.
@@ -65,7 +73,6 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
                             block.getClass().getName(), e);
                 }
             }
-            if (legacy != null) attach(legacy);
         }
         return legacy;
     }
@@ -131,12 +138,12 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
     public void replaceLegacy(TileEntity te) {
         if (legacy != null) invalidateLegacy(legacy);
         legacy = te;
-        if (te != null) attach(te);
+        if (te != null) attach(te, null);
         setChanged();
         tickerMayChange();
     }
 
-    private void attach(TileEntity te) {
+    private void attach(TileEntity te, CompoundTag saved) {
         te.mcc$host = this;
         te.xCoord = worldPosition.getX();
         te.yCoord = worldPosition.getY();
@@ -150,6 +157,7 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
                 LoggerFactory.getLogger("LegacyConnector/TileEntity").error("Legacy tile entity {} failed in setWorldObj()", te.getClass().getName(), e);
             }
         }
+        if (saved != null) te.readFromNBT(new NBTTagCompound(saved));
         try {
             te.validate();
         } catch (RuntimeException | LinkageError e) {
@@ -528,7 +536,14 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
-        if (!tag.isEmpty()) deliver(tag);
+        if (tag.isEmpty()) return;
+        // The client chunk isn't published yet. A description handler can cache air as its tile's block type.
+        Object[] previous = World.mcc$enterOwnState(worldPosition, getBlockState());
+        try {
+            deliver(tag);
+        } finally {
+            World.mcc$leaveOwnState(previous);
+        }
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger DELIVERY_FAILURES = new java.util.concurrent.atomic.AtomicInteger();

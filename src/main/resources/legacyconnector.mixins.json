@@ -69,6 +69,7 @@
     "ActiveProfilerGame1122Mixin",
     "AnvilMenuGame1122Mixin",
     "BedBlockGame1122Mixin",
+    "ExtraUtilitiesSigilInventoryMixin",
     "ChestStackLimitGame1122Mixin",
     "EnchantmentGame1122Mixin",
     "EnchantmentHelperGame1122Mixin",
