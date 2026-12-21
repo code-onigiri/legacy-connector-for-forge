@@ -1079,7 +1079,7 @@ public final class LegacyJarTransformer {
             // the client ships JOrbis/JOgg (sound); mods that bundle them for their own sound code (MTS) would split the package
             "com/jcraft/jorbis/", "com/jcraft/jogg/");
 
-    static boolean isPlatformLibrary(String className) {
+    public static boolean isPlatformLibrary(String className) {
         for (String prefix : PLATFORM_LIBRARIES) {
             if (className.startsWith(prefix)) return true;
         }

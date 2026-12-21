@@ -153,7 +153,7 @@ final class BundledLibraries {
             Map<LegacyJar, String> keys = new java.util.HashMap<>();
             for (LegacyJar jar : legacy) {
                 Path p = jar.existing();
-                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own2");
+                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own3");
             }
             Map<LegacyJar, Set<String>> scanned = new java.util.concurrent.ConcurrentHashMap<>();
             legacy.parallelStream().filter(jar -> cache.getProperty(keys.get(jar)) == null).forEach(jar -> scanned.put(jar, scanUsage(jar.existing())));
@@ -500,7 +500,11 @@ final class BundledLibraries {
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                // the translation drops a jar's copy of a platform library (UniMixins' MixinExtras): that copy provides nothing, and
+                // counting it would leave the game without the library on Forge 1.20.1, which does not ship MixinExtras
+                boolean dropped = dev.modding.legacyconnector.loader.transform.LegacyJarTransformer.isPlatformLibrary(n);
                 for (Group g : own) {
+                    if (dropped) break;
                     int slash = n.lastIndexOf('/');
                     if (slash > 0 && g.usage.stream().anyMatch(n::startsWith)) out.add(OWN + g.id + ":" + n.substring(0, slash));
                 }

@@ -105,6 +105,9 @@ minecraft {
             property 'mixin.env.refMapRemappingFile', "${project.projectDir}/build/createSrgToMcp/output.srg"
             property 'legacyconnector.shimIndex', shimIndexFile.get().asFile.absolutePath
             property 'legacyconnector.runtimeClasses', widenedClasses.get().asFile.absolutePath
+            // The legacy libraries (Scala, Trove, MixinExtras, ...) are on the dev class path only as `implementation`,
+            // which the mod layer cannot see; hand them over through BundledLibraries as the release jar does.
+            property 'legacyconnector.libsDir', layout.buildDirectory.dir('legacy-libs').get().asFile.absolutePath
 
             mods {
                 "${mod_id}" {
@@ -364,6 +367,10 @@ def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {
         }
         new File(destinationDir, 'index.txt').setText(names.join('\n') + '\n', 'UTF-8')
     }
+}
+
+tasks.matching { it instanceof JavaExec && it.name.startsWith('run') }.configureEach {
+    dependsOn syncLegacyLibs
 }
 
 tasks.named('jar', Jar).configure {
