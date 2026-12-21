@@ -427,7 +427,9 @@ public final class ItemStack {
         if (base[0] != null && !java.util.Objects.equals(current, base[0])) {
             raw = mcc$merge(tag, base[0], raw, current, key);
         }
-        if (raw == null || raw.isEmpty()) mcc$stack.setTag(null);
+        // an empty compound stays: 1.7.10 kept a stack's empty tag, and mods attach one and read it back at once
+        // (Botania's ItemNBTHelper.getNBT, Draconic Evolution, Random Things, OpenBlocks failed with a null tag)
+        if (raw == null) mcc$stack.setTag(null);
         else mcc$stack.setTag(raw.copy());
         CompoundTag stored = mcc$stack.getTag();
         base[0] = stored == null ? null : stored.copy();

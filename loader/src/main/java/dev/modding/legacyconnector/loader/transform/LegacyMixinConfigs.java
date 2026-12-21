@@ -325,6 +325,7 @@ final class LegacyMixinConfigs {
     }
 
     static void redirectRegistration(ClassNode node) {
+        redirectReflectiveRegistration(node);
         for (var method : node.methods) {
             for (var insn : method.instructions) {
                 if (insn instanceof MethodInsnNode boot && boot.getOpcode() == Opcodes.INVOKESTATIC
@@ -342,6 +343,30 @@ final class LegacyMixinConfigs {
                 if (call.desc.equals("(" + argument + ")V")
                         || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V")) {
                     call.owner = "dev/modding/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                }
+            }
+        }
+    }
+
+    /**
+     * JourneyMap's coremod registers its config through reflection ({@code Class.forName("org.spongepowered.asm.mixin.Mixins")
+     * .getDeclaredMethod("addConfiguration", String.class)}), which the call redirect above does not see: its vanilla-targeted
+     * mixins then failed to apply on the first load of the shim class, and JourneyMap's error handler looped on the MixinApplyError.
+     * The class name is pointed at the registration bridge, which declares the same methods.
+     */
+    static void redirectReflectiveRegistration(ClassNode node) {
+        boolean names = false;
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc
+                        && ("addConfiguration".equals(ldc.cst) || "addConfigurations".equals(ldc.cst))) names = true;
+            }
+        }
+        if (!names) return;
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc && "org.spongepowered.asm.mixin.Mixins".equals(ldc.cst)) {
+                    ldc.cst = "dev.modding.legacyconnector.mixinplugin.LegacyMixinRegistration";
                 }
             }
         }

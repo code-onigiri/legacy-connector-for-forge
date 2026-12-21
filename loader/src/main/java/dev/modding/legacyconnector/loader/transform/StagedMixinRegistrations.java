@@ -24,7 +24,8 @@ public final class StagedMixinRegistrations {
 
     public static void addConfiguration(String configuration) {
         Scope scope = SCOPE.get();
-        if (scope == null) throw new IllegalStateException("Mixin configuration requested outside coremod staging");
+        // not capturing (a 1.7.10 plugin staged only for its transformers): the runtime registration handles the config
+        if (scope == null) return;
         if (configuration == null || configuration.isBlank()) throw new IllegalArgumentException("Empty mixin configuration");
         scope.requests().add(new Request(scope.owner(), configuration));
     }
@@ -37,10 +38,21 @@ public final class StagedMixinRegistrations {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(0);
         boolean[] changed = {false};
+        // a plugin that registers through reflection (JourneyMap: Class.forName("org.spongepowered.asm.mixin.Mixins")
+        // .getDeclaredMethod("addConfiguration", String.class)) names the class as a string: it is pointed at this bridge too
+        boolean reflective = contains(bytes, "addConfiguration");
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
                 MethodVisitor next = super.visitMethod(access, name, descriptor, signature, exceptions);
                 return new MethodVisitor(Opcodes.ASM9, next) {
+                    @Override public void visitLdcInsn(Object value) {
+                        if (reflective && "org.spongepowered.asm.mixin.Mixins".equals(value)) {
+                            changed[0] = true;
+                            value = BRIDGE.replace('/', '.');
+                        }
+                        super.visitLdcInsn(value);
+                    }
+
                     @Override public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
                         boolean capture = opcode == Opcodes.INVOKESTATIC && owner.equals(MIXINS)
                                 && ((method.equals("addConfiguration") && desc.equals("(Ljava/lang/String;)V"))
@@ -52,5 +64,15 @@ public final class StagedMixinRegistrations {
             }
         }, 0);
         return changed[0] ? writer.toByteArray() : bytes;
+    }
+
+    private static boolean contains(byte[] hay, String needle) {
+        byte[] n = needle.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        outer:
+        for (int i = 0; i <= hay.length - n.length; i++) {
+            for (int j = 0; j < n.length; j++) if (hay[i + j] != n[j]) continue outer;
+            return true;
+        }
+        return false;
     }
 }

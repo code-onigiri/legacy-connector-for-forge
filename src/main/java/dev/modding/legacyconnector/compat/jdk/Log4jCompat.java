@@ -50,6 +50,26 @@ public final class Log4jCompat {
         return b.build();
     }
 
+    /** beta9 rolled over at every start; later versions roll only a file of at least the given size, and an empty file needs no rollover. */
+    public static org.apache.logging.log4j.core.appender.rolling.OnStartupTriggeringPolicy onStartupPolicy() {
+        return org.apache.logging.log4j.core.appender.rolling.OnStartupTriggeringPolicy.createPolicy(1);
+    }
+
+    public static org.apache.logging.log4j.core.appender.rolling.DefaultRolloverStrategy rolloverStrategy(String max, String min, String fileIndex,
+            String compressionLevel, Configuration config) {
+        return org.apache.logging.log4j.core.appender.rolling.DefaultRolloverStrategy.createStrategy(max, min, fileIndex, compressionLevel, null, true, config);
+    }
+
+    /** beta9's factory had no buffer size; null keeps the default. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static org.apache.logging.log4j.core.appender.RollingRandomAccessFileAppender rollingAppender(String fileName, String filePattern,
+            String append, String name, String immediateFlush, org.apache.logging.log4j.core.appender.rolling.TriggeringPolicy policy,
+            org.apache.logging.log4j.core.appender.rolling.RolloverStrategy strategy, Layout layout, Filter filter, String ignore, String advertise,
+            String advertiseURI, Configuration config) {
+        return org.apache.logging.log4j.core.appender.RollingRandomAccessFileAppender.createAppender(fileName, filePattern, append, name, immediateFlush,
+                null, policy, strategy, (Layout<? extends Serializable>) layout, filter, ignore, advertise, advertiseURI, config);
+    }
+
     /** log4j 2.0-beta9's {@code Logger.log(Marker, fqcn, Level, Message, Throwable)}; later versions call it {@code logMessage} with the arguments reordered. */
     public static void log(org.apache.logging.log4j.core.Logger logger, org.apache.logging.log4j.Marker marker, String fqcn,
             org.apache.logging.log4j.Level level, org.apache.logging.log4j.message.Message message, Throwable t) {

@@ -141,6 +141,17 @@ public final class JavaCompatRedirects {
                 "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/Layout;"
                         + "Lorg/apache/logging/log4j/core/Filter;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;)"
                         + "Lorg/apache/logging/log4j/core/appender/RandomAccessFileAppender;", COMPAT + "Log4jCompat", "createAppender");
+        // the rolling log files GregTech 5 (GTLog) opens with beta9 factories that later versions gave one more argument
+        String rolling = "org/apache/logging/log4j/core/appender/rolling/";
+        staticToStatic(rolling + "OnStartupTriggeringPolicy", "createPolicy", "()L" + rolling + "OnStartupTriggeringPolicy;",
+                COMPAT + "Log4jCompat", "onStartupPolicy");
+        staticToStatic(rolling + "DefaultRolloverStrategy", "createStrategy", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+                + "Lorg/apache/logging/log4j/core/config/Configuration;)L" + rolling + "DefaultRolloverStrategy;", COMPAT + "Log4jCompat", "rolloverStrategy");
+        staticToStatic("org/apache/logging/log4j/core/appender/RollingRandomAccessFileAppender", "createAppender",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;L" + rolling + "TriggeringPolicy;L" + rolling
+                        + "RolloverStrategy;Lorg/apache/logging/log4j/core/Layout;Lorg/apache/logging/log4j/core/Filter;Ljava/lang/String;Ljava/lang/String;"
+                        + "Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;)"
+                        + "Lorg/apache/logging/log4j/core/appender/RollingRandomAccessFileAppender;", COMPAT + "Log4jCompat", "rollingAppender");
         // authlib 6: MinecraftTexturesPayload became a record (getTimestamp/getProfileId/getProfileName/isPublic/getTextures -> component names)
         for (String[] m : new String[][] {{"getTimestamp", "timestamp", "()J"}, {"getProfileId", "profileId", "()Ljava/util/UUID;"},
                 {"getProfileName", "profileName", "()Ljava/lang/String;"}, {"getTextures", "textures", "()Ljava/util/Map;"}}) {

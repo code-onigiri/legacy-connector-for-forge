@@ -23,6 +23,10 @@ import dev.modding.legacyconnector.v1_7_10.client.LegacyResourcePacks;
 public class ResourcePackRepository {
     public static final ResourcePackRepository INSTANCE = new ResourcePackRepository();
 
+    /** The game's .mcmeta reader, the one {@code Minecraft.metadataSerializer_} holds too (GregTech registers its section types through this field). */
+    public final legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer rprMetadataSerializer =
+            new legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer();
+
     private List repositoryEntriesAll = new ArrayList();
     private List repositoryEntries = new ArrayList();
     /** True once a mod set the active entries. */
