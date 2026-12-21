@@ -16,6 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(MultiNoiseBiomeSource.class)
 public abstract class MultiNoiseBiomeSourceLegacyBiomeMixin {
+    // Structure and biome searches must see the same candidates as the noise sampler.
+    @Inject(method = "collectPossibleBiomes", at = @At("HEAD"), cancellable = true)
+    private void legacyconnector$legacyBiomeCandidates(CallbackInfoReturnable<java.util.stream.Stream<Holder<Biome>>> cir) {
+        var parameters = BiomePlacement.nativeParametersFor((MultiNoiseBiomeSource) (Object) this);
+        if (parameters != null) cir.setReturnValue(parameters.values().stream().map(pair -> pair.getSecond()));
+    }
+
     @Inject(
             method = "getNoiseBiome(IIILnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/core/Holder;",
             at = @At("HEAD"),

@@ -3,6 +3,8 @@ package legacyconnector.v1_7_10.net.minecraft.tileentity;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList;
 
 /**
  * Legacy view of a vanilla chest. {@link #chestContents} must stay the first declared field: mods read it by index
@@ -50,6 +52,10 @@ public class TileEntityChest extends TileEntity implements IInventory {
 
     public void mcc$refresh() {
         if (mcc$inv == null) return;
+        if (mcc$inv instanceof net.minecraft.world.Nameable named) {
+            var name = named.getCustomName();
+            mcc$customName = name == null ? null : name.getString();
+        }
         // Reading a chest with a pending loot table fills it and calls setChanged, which fetches the chunk and blocks the
         // server thread when the chunk is still being generated or loaded: keep the old snapshot until the chunk is ready.
         if (mcc$inv instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) {
@@ -77,6 +83,36 @@ public class TileEntityChest extends TileEntity implements IInventory {
             net.minecraft.world.item.ItemStack want = ItemStack.mcc$toModern(chestContents[i]);
             if (mcc$inv.getItem(i) != want) mcc$inv.setItem(i, want);
         }
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        var items = tag.getTagList("Items", 10);
+        java.util.Arrays.fill(chestContents, null);
+        for (int i = 0; i < items.tagCount(); i++) {
+            var item = items.getCompoundTagAt(i);
+            int slot = item.getByte("Slot") & 255;
+            if (slot < chestContents.length) chestContents[slot] = ItemStack.loadItemStackFromNBT(item);
+        }
+        setCustomName(tag.getString("CustomName"));
+        mcc$flush();
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        NBTTagList items = new NBTTagList();
+        for (int i = 0; i < chestContents.length; i++) {
+            ItemStack stack = chestContents[i];
+            if (stack == null) continue;
+            NBTTagCompound item = new NBTTagCompound();
+            item.setByte("Slot", (byte) i);
+            stack.writeToNBT(item);
+            items.appendTag(item);
+        }
+        tag.setTag("Items", items);
+        if (mcc$customName != null) tag.setString("CustomName", mcc$customName);
     }
 
     public void checkForAdjacentChests() {
@@ -126,6 +162,7 @@ public class TileEntityChest extends TileEntity implements IInventory {
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
         if (mcc$inv != null) mcc$inv.setItem(slot, ItemStack.mcc$toModern(stack));
+        else chestContents[slot] = stack;
         mcc$refresh();
     }
 
@@ -144,6 +181,9 @@ public class TileEntityChest extends TileEntity implements IInventory {
     /** 1.6.4 {@code setChestGuiName}/{@code setCustomName}: the title shown by the chest's GUI. */
     public void setCustomName(String name) {
         this.mcc$customName = name == null || name.isEmpty() ? null : name;
+        if (mcc$inv instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+            chest.setCustomName(mcc$customName == null ? null : net.minecraft.network.chat.Component.literal(mcc$customName));
+        }
     }
 
     public void func_145976_a(String name) {

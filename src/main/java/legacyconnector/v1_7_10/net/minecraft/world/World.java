@@ -2476,7 +2476,7 @@ public class World implements IBlockAccess {
         return level != null && level.isDay();
     }
 
-    /** Registers a listener for world changes; the modern world reports changes to its own renderer, so the listener is only kept. */
+    /** Registers a listener for world changes. */
     public void addWorldAccess(IWorldAccess access) {
         worldAccesses.add(access);
     }
@@ -2486,6 +2486,22 @@ public class World implements IBlockAccess {
     }
 
     private final java.util.List<IWorldAccess> worldAccesses = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Both block changes and explicit markBlockForUpdate calls reach Level.sendBlockUpdated.
+     * Notify synchronously: a builder may check the block it just placed before returning from the same tick. */
+    public static void mcc$blockUpdated(Level level, BlockPos pos) {
+        World view = dev.modding.legacyconnector.core.perf.Perf.WORLD_VIEW_CACHE
+                ? (World) ((dev.modding.legacyconnector.core.perf.LegacySlot) level).legacyconnector$slot1710()
+                : VIEWS.get(level);
+        if (view == null || view.worldAccesses.isEmpty()) return;
+        for (IWorldAccess access : view.worldAccesses) {
+            try {
+                access.markBlockForUpdate(pos.getX(), pos.getY(), pos.getZ());
+            } catch (RuntimeException | LinkageError e) {
+                dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 block update listener", access, e);
+            }
+        }
+    }
 
     public boolean isRaining() {
         Level level = mcc$levelObject();

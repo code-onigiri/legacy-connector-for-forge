@@ -197,9 +197,17 @@ public final class TileEntityBridge {
     }
 
     public static TileEntity legacyAt(World world, BlockPos pos) {
-        var be = blockEntityAt(world.mcc$level(), pos);
-        if (be == null && world.mcc$level() instanceof net.minecraft.server.level.ServerLevel stopping && !stopping.getServer().isRunning()) return null;
-        if (be == null && world.mcc$level() instanceof net.minecraft.world.level.Level live) {
+        var level = world.mcc$level();
+        // Level.getBlockEntity returns null off the server thread, even for a live tile. Never let a
+        // renderer inspecting the integrated server (e.g. BuildCraft) replace it with an empty one.
+        if (level instanceof net.minecraft.server.level.ServerLevel server && !server.getServer().isSameThread()) {
+            var chunk = dev.modding.legacyconnector.core.ReadyChunks.now(server, pos.getX() >> 4, pos.getZ() >> 4);
+            return chunk != null && chunk.getBlockEntities().get(pos) instanceof LegacyBlockEntity host
+                    ? host.existingLegacy() : null;
+        }
+        var be = blockEntityAt(level, pos);
+        if (be == null && level instanceof net.minecraft.server.level.ServerLevel stopping && !stopping.getServer().isRunning()) return null;
+        if (be == null && level instanceof net.minecraft.world.level.Level live) {
             // 1.7.10's Chunk.func_150806_e creates the tile entity of a block that has one on the first request: a block's onBlockAdded asks for it
             // (ReactorCraft's steam line, many pipes) before the modern chunk has made the block entity
             var state = live.getBlockState(pos);
@@ -207,7 +215,7 @@ public final class TileEntityBridge {
                 be = a.newBlockEntity(pos, state);
                 if (be != null) live.setBlockEntity(be);
             }
-        } else if (be == null && world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region && dev.modding.legacyconnector.core.worldgen.RegionChunks.readable(region, pos.getX() >> 4, pos.getZ() >> 4)) {
+        } else if (be == null && level instanceof net.minecraft.server.level.WorldGenRegion region && dev.modding.legacyconnector.core.worldgen.RegionChunks.readable(region, pos.getX() >> 4, pos.getZ() >> 4)) {
             // the same during generation: a populator that places a block and asks for its tile entity right away (ChromatiCraft's pylons
             // colour theirs); the generation chunk would only warn "accessed before it was created" and answer null
             var state = region.getBlockState(pos);
@@ -408,6 +416,17 @@ public final class TileEntityBridge {
             }
             var modern = piston.mcc$toModern(pos, level.getBlockState(pos));
             if (modern != null && modern != be && level instanceof net.minecraft.world.level.Level live) live.setBlockEntity(modern);
+        } else if ((be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
+                && te instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest)
+                || (be instanceof net.minecraft.world.level.block.entity.SignBlockEntity
+                && te instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntitySign)) {
+            // Vanilla owns the block entity. Restore through its cached legacy view, not a detached replacement.
+            TileEntity target = legacyAt(world, pos);
+            if (target == te) return;
+            NBTTagCompound tag = new NBTTagCompound();
+            te.writeToNBT(tag);
+            target.readFromNBT(tag);
+            target.markDirty();
         } else if (te != null) {
             LOG.debug("Legacy setTileEntity at {} ignored: block there does not host legacy tile entities", pos);
         }

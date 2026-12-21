@@ -32,6 +32,11 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         super(TileEntityBridge.type(), pos, state);
     }
 
+    /** Read-only lookup: do not create a tile or consume pending NBT on another thread. */
+    public TileEntity existingLegacy() {
+        return legacy;
+    }
+
     /** The legacy tile entity, created on first use (legacy createTileEntity may need the world). */
     public TileEntity legacy() {
         return legacy(null);

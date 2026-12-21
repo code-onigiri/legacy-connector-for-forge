@@ -319,6 +319,7 @@ public class Block {
      * (stone bricks, end stone, quartz ...), so a legacy tool that asks the block gets an answer. Never for mods' own blocks (their tool is what they set).
      */
     private String mcc$vanillaTool() {
+        if (mcc$initOreLevel() >= 0) return "pickaxe";
         try {
             var modern = dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this);
             if (modern == null) return null;
@@ -332,7 +333,21 @@ public class Block {
         return null;
     }
 
+    // Mods cache ore tiers during init, before the server binds mineable/needs-tool tags.
+    private int mcc$initOreLevel() {
+        if (dev.modding.legacyconnector.v1_7_10.bridge.OreDictBridge.tagGeneration() != 0) return -1;
+        return switch (mcc$vanilla.legacyName()) {
+            case "minecraft:coal_ore", "minecraft:quartz_ore" -> 0;
+            case "minecraft:iron_ore", "minecraft:lapis_ore" -> 1;
+            case "minecraft:gold_ore", "minecraft:diamond_ore", "minecraft:emerald_ore",
+                    "minecraft:redstone_ore", "minecraft:lit_redstone_ore" -> 2;
+            default -> -1;
+        };
+    }
+
     private int mcc$vanillaLevel() {
+        int oreLevel = mcc$initOreLevel();
+        if (oreLevel >= 0) return oreLevel;
         try {
             var modern = dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this);
             if (modern == null) return -1;
@@ -1291,7 +1306,8 @@ public class Block {
     }
 
     public boolean canHarvestBlock(EntityPlayer player, int meta) {
-        return getMaterial().isToolNotRequired();
+        if (player == null) return getMaterial().isToolNotRequired();
+        return legacyconnector.v1_7_10.net.minecraftforge.common.ForgeHooks.canHarvestBlock(this, player, meta);
     }
 
     public void onEntityCollidedWithBlock(World world, int x, int y, int z, Entity entity) {
@@ -1543,9 +1559,10 @@ public class Block {
 
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
         ArrayList<ItemStack> ret = new ArrayList<>();
-        // the live level only: while a chunk generates (a legacy generator's flowing liquid breaking a block) the real level must not be
-        // touched from the generation thread (it deadlocked: The Lion King's liquid generator), and the shell's own answer serves there
-        if (mcc$vanilla != null && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+        // Only the server thread can query live loot. Generation and pathfinding workers may hold locks
+        // the server needs to answer a chunk request; use the shell's 1.7.10 drops on those threads.
+        if (mcc$vanilla != null && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && serverLevel.getServer().isSameThread()) {
             // The shim's vanilla blocks are shells without 1.7.10's drop logic (stone gave cobblestone for every variant, an ore its own block
             // like silk touch): what a mod asks of a vanilla block (a quarry's mined blocks) is the modern block's loot table.
             try {
