@@ -256,11 +256,20 @@ public final class ForeignEnergy1710 {
         Method draw;
         Method emits;
         Method sourceTier;
+        Method stored;
+        Method capacity;
 
         static Eu of(Class<?> type) {
             Eu e = new Eu();
             e.sink = named(type, "ic2.api.energy.tile.IEnergySink");
             e.source = named(type, "ic2.api.energy.tile.IEnergySource");
+            if (e.sink != null || e.source != null) {
+                Class<?> storage = named(type, "ic2.api.tile.IEnergyStorage");
+                if (storage != null) {
+                    e.stored = method(storage, "getStored");
+                    e.capacity = method(storage, "getCapacity");
+                }
+            }
             if (e.sink != null) {
                 e.demanded = method(e.sink, "getDemandedEnergy");
                 e.inject = method(e.sink, "injectEnergy", ForgeDirection.class, double.class, double.class);
@@ -308,7 +317,7 @@ public final class ForeignEnergy1710 {
             }
         }
 
-        int tier(Method m, TileEntity tile, int fallback) {
+        int readInt(Method m, TileEntity tile, int fallback) {
             if (m == null) return fallback;
             try {
                 return ((Number) m.invoke(tile)).intValue();
@@ -323,11 +332,12 @@ public final class ForeignEnergy1710 {
         public int receiveEnergy(int amount, boolean simulate) {
             int rate = LegacyConfig.fePerEuIn();
             if (rate <= 0 || !eu.accepts(tile, from)) return 0;
-            double offer = EnergyRates.euToInject(amount, rate, eu.demand(tile), eu.tier(eu.sinkTier, tile, 1));
+            int tier = eu.readInt(eu.sinkTier, tile, 1);
+            double offer = EnergyRates.euToInject(amount, rate, eu.demand(tile), tier);
             if (offer <= 0) return 0;
             if (simulate) return EnergyRates.feFromUnits(offer, rate);
             try {
-                double leftover = ((Number) eu.inject.invoke(tile, from, offer, EnergyRates.packetLimit(eu.tier(eu.sinkTier, tile, 1)))).doubleValue();
+                double leftover = ((Number) eu.inject.invoke(tile, from, offer, EnergyRates.packetLimit(tier))).doubleValue();
                 return EnergyRates.feFromUnits(Math.max(0, offer - leftover), rate);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 return 0;
@@ -340,7 +350,7 @@ public final class ForeignEnergy1710 {
             if (rate <= 0 || !eu.emits(tile, from)) return 0;
             try {
                 double offered = ((Number) eu.offered.invoke(tile)).doubleValue();
-                double take = Math.min(Math.min((double) EnergyRates.unitsFromFe(amount, rate), Math.floor(offered)), EnergyRates.packetLimit(eu.tier(eu.sourceTier, tile, 1)));
+                double take = Math.min(Math.min((double) EnergyRates.unitsFromFe(amount, rate), Math.floor(offered)), EnergyRates.packetLimit(eu.readInt(eu.sourceTier, tile, 1)));
                 if (take < 1) return 0;
                 if (!simulate) eu.draw.invoke(tile, take);
                 return EnergyRates.feFromUnits(take, rate);
@@ -351,11 +361,13 @@ public final class ForeignEnergy1710 {
 
         @Override
         public int getEnergyStored() {
-            return 0;
+            return EnergyRates.feFromUnits(eu.readInt(eu.stored, tile, 0), LegacyConfig.fePerEu());
         }
 
         @Override
         public int getMaxEnergyStored() {
+            int capacity = eu.readInt(eu.capacity, tile, -1);
+            if (capacity >= 0) return EnergyRates.feFromUnits(capacity, LegacyConfig.fePerEu());
             return eu.sink == null ? 0 : EnergyRates.feFromUnits(eu.demand(tile), LegacyConfig.fePerEu());
         }
 
