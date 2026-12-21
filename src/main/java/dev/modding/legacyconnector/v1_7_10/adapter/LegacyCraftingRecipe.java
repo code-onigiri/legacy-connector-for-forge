@@ -3,6 +3,7 @@ package dev.modding.legacyconnector.v1_7_10.adapter;
 import com.google.gson.JsonObject;
 import dev.modding.legacyconnector.v1_7_10.bridge.RecipeBridge;
 import java.util.concurrent.atomic.AtomicInteger;
+import legacyconnector.v1_7_10.net.minecraft.inventory.ContainerWorkbench;
 import legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.IRecipe;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
@@ -13,6 +14,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -54,12 +57,21 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
         }
     }
 
+    private static boolean workbench(CraftingContainer input) {
+        return input instanceof TransientCraftingContainer grid && grid.menu instanceof CraftingMenu;
+    }
+
     @Override
     public boolean matches(CraftingContainer input, Level level) {
-        IRecipe r = legacy();
+        return matches(legacy(), input, level);
+    }
+
+    static boolean matches(IRecipe r, CraftingContainer input, Level level) {
         if (r == null || input.isEmpty()) return false;
         try {
-            return r.matches(view(input), World.mcc$wrap(level));
+            InventoryCrafting grid = view(input);
+            World world = World.mcc$wrap(level);
+            return workbench(input) ? ContainerWorkbench.mcc$matches(r, grid, world) : r.matches(grid, world);
         } catch (RuntimeException | LinkageError e) {
             failed(e);
             return false;
@@ -68,11 +80,15 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
 
     @Override
     public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
-        IRecipe r = legacy();
+        return assemble(legacy(), input);
+    }
+
+    static ItemStack assemble(IRecipe r, CraftingContainer input) {
         if (r == null) return ItemStack.EMPTY;
         try {
-            var out = r.getCraftingResult(view(input));
-            return out == null ? ItemStack.EMPTY : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(out);
+            InventoryCrafting grid = view(input);
+            var out = workbench(input) ? ContainerWorkbench.mcc$assemble(r, grid) : r.getCraftingResult(grid);
+            return out == null ? ItemStack.EMPTY : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(out).copy();
         } catch (RuntimeException | LinkageError e) {
             failed(e);
             return ItemStack.EMPTY;
@@ -107,7 +123,7 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
         IRecipe r = legacy();
         try {
             var out = r == null ? null : r.getRecipeOutput();
-            return out == null ? ItemStack.EMPTY : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(out);
+            return out == null ? ItemStack.EMPTY : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(out).copy();
         } catch (RuntimeException | LinkageError e) {
             failed(e);
             return ItemStack.EMPTY;

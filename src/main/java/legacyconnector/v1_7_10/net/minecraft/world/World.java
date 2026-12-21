@@ -704,15 +704,49 @@ public class World implements IBlockAccess {
     }
 
     public static List mcc$get$loadedTileEntityList(World w) {
-        return new ModTickList();
+        return new ModTickList(w);
     }
 
     /**
      * What a mod does to the world's tile entity ticking list: a tile entity it adds is ticked by the layer's host, one it removes is
      * not (IndustrialCraft 2 adds its tiles to the list from a world tick callback on the server only and never on the client, which
-     * does not simulate them; {@code canUpdate()} is false for all of them). Nothing is kept, so it holds no tile entity alive.
+     * does not simulate them; {@code canUpdate()} is false for all of them).
      */
-    private static final class ModTickList extends ArrayList<Object> {
+    private static final class ModTickList extends java.util.AbstractList<Object> {
+        private final World world;
+        private List<TileEntity> snapshot;
+
+        ModTickList(World world) {
+            this.world = world;
+        }
+
+        // Only readers need a snapshot. Registering a tick must not scan chunks or re-register existing tiles.
+        private List<TileEntity> tiles() {
+            if (snapshot != null) return snapshot;
+            snapshot = new ArrayList<>();
+            if (world.mcc$levelObject() instanceof ServerLevel level && level.getServer().isSameThread()) {
+                for (var holder : level.getChunkSource().chunkMap.getChunks()) {
+                    var chunk = holder.getTickingChunk();
+                    if (chunk == null) continue;
+                    for (var be : chunk.getBlockEntities().values()) {
+                        if (be.isRemoved()) continue;
+                        TileEntity tile = TileEntityBridge.legacyAt(world, be.getBlockPos());
+                        if (tile != null) snapshot.add(tile);
+                    }
+                }
+            }
+            return snapshot;
+        }
+
+        @Override
+        public int size() {
+            return tiles().size();
+        }
+
+        @Override
+        public Object get(int index) {
+            return tiles().get(index);
+        }
         @Override
         public boolean add(Object o) {
             if (o instanceof TileEntity te) {
@@ -1706,7 +1740,7 @@ public class World implements IBlockAccess {
     /** Every loaded tile entity inside the box (inclusive corners). */
     public List func_147486_a(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         List out = new java.util.ArrayList();
-        for (Object o : new java.util.ArrayList((List) mcc$get$loadedTileEntityList(this))) {
+        for (Object o : mcc$get$loadedTileEntityList(this)) {
             TileEntity te = (TileEntity) o;
             if (te.xCoord >= minX && te.xCoord <= maxX && te.yCoord >= minY && te.yCoord <= maxY && te.zCoord >= minZ && te.zCoord <= maxZ) out.add(te);
         }
@@ -1717,8 +1751,7 @@ public class World implements IBlockAccess {
     public TileEntity getTileEntity(int x, int y, int z) {
         if (outsideRegion(pos(x, y, z))) return inDeepPass() ? mcc$deepStandIn(pos(x, y, z)) : deferredTile(pos(x, y, z));
         TileEntity te = TileEntityBridge.legacyAt(this, pos(x, y, z));
-        te = te == null && DEEP_REFUSED.get() != null ? mcc$deepStandIn(pos(x, y, z)) : te;
-        return te;
+        return te == null && DEEP_REFUSED.get() != null ? mcc$deepStandIn(pos(x, y, z)) : te;
     }
 
     /**
@@ -1728,7 +1761,8 @@ public class World implements IBlockAccess {
      */
     private TileEntity deferredTile(BlockPos p) {
         if (!(lvl() instanceof net.minecraft.server.level.WorldGenRegion r) || shiftedPass()) return null; // see deferOutsideRegion
-        Object tile = dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites.tile(r.getLevel(), p, modernState -> {
+        ServerLevel level = r.getLevel();
+        Object tile = dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites.tile(level, p, modernState -> {
             try {
                 Block block = BlockBridge.legacyBlock(modernState);
                 int meta = BlockBridge.legacyMeta(modernState);
@@ -1754,9 +1788,11 @@ public class World implements IBlockAccess {
             }
         }, be -> {
             // the populator may have replaced the stand-in by setTileEntity: look it up again
-            Object stand = dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites.standIn(r.getLevel(), p);
+            Object stand = dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites.standIn(level, p);
             if (stand instanceof TileEntity te && be instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockEntity host) {
-                te.worldObj = null; // the generation region is gone: the host gives it the real world
+                // A protochunk host has no level yet. The originating generator can still be using
+                // this tile, so switch to the region-aware level view without detaching it.
+                te.worldObj = mcc$wrap(level);
                 host.replaceLegacy(te);
             } else if (stand instanceof TileEntity te && be != null) {
                 // a vanilla block entity (spawner, chest, ...) got what the populator put into the stand-in: copy it over, else
@@ -1781,7 +1817,10 @@ public class World implements IBlockAccess {
                 }
             }
         });
-        return tile instanceof TileEntity te ? te : null;
+        if (!(tile instanceof TileEntity te)) return null;
+        // The cached stand-in may already have been saved by the receiving protochunk.
+        if (te.worldObj == null) te.worldObj = mcc$wrap(level);
+        return te;
     }
 
     public void setTileEntity(int x, int y, int z, TileEntity te) {
@@ -3390,7 +3429,29 @@ public class World implements IBlockAccess {
     }
 
     public int getSkyBlockTypeBrightness(EnumSkyBlock type, int x, int y, int z) {
-        return lvl().getBrightness(type == EnumSkyBlock.Sky ? net.minecraft.world.level.LightLayer.SKY : net.minecraft.world.level.LightLayer.BLOCK, pos(x, y, z));
+        if (type == EnumSkyBlock.Sky) return getSavedLightValue(type, x, y, z);
+        LevelAccessor level = lvl();
+        BlockPos p = pos(x, y, z);
+        int light = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
+        // Enchanting tables gained level 7 emission in 1.17. Keep the modern light engine
+        // intact, but exclude that source from legacy light queries, including its spill.
+        return light > 0 && light <= 7 && mcc$tableLightOnly(level, p, light) ? 0 : light;
+    }
+
+    private static boolean mcc$tableLightOnly(LevelAccessor level, BlockPos p, int light) {
+        if (!level.hasChunkAt(p)) return false;
+        BlockState state = level.getBlockState(p);
+        if (light == 7) return state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE);
+        if (state.getLightEmission(level, p) >= light) return false;
+        boolean found = false;
+        for (int side = 0; side < 6; side++) {
+            BlockPos next = p.relative(Direction.from3DDataValue(side));
+            int brighter = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, next);
+            if (brighter <= light) continue;
+            if (brighter > 7 || !mcc$tableLightOnly(level, next, brighter)) return false;
+            found = true;
+        }
+        return found;
     }
 
     public void destroyBlockInWorldPartially(int breakerId, int x, int y, int z, int progress) {

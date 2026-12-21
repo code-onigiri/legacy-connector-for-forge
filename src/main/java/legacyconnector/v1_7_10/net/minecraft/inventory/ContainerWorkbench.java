@@ -5,6 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.CraftingManager;
+import legacyconnector.v1_7_10.net.minecraft.item.crafting.IRecipe;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /**
@@ -39,6 +40,16 @@ public class ContainerWorkbench extends Container {
         onCraftMatrixChanged(craftMatrix);
         // coremod place WORKBENCH_INIT: the constructor's tail (before a subclass's own constructor body, as in 1.7.10)
         dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbenchCreated(this, inventory, world, x, y, z);
+    }
+
+    // Some recipes inspect the caller to distinguish a real workbench from automation.
+    // Keep ContainerWorkbench on both lookup paths, with CraftingManager dispatching the result.
+    public static boolean mcc$matches(IRecipe recipe, InventoryCrafting grid, World world) {
+        return recipe.matches(grid, world);
+    }
+
+    public static ItemStack mcc$assemble(IRecipe recipe, InventoryCrafting grid) {
+        return CraftingManager.mcc$result(recipe, grid);
     }
 
     private ContainerWorkbench(World world, int x, int y, int z) {

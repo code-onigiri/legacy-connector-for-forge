@@ -192,6 +192,9 @@ dependencies {
         legacyLibs(lib)
         if (project.hasProperty('embeddedLibs')) {
             compileOnly lib
+        } else if (lib.startsWith('net.sf.trove4j:')) {
+            // Translated mods run in the game layer, not on Gradle's application classpath.
+            minecraftLibrary lib
         } else {
             implementation lib
         }

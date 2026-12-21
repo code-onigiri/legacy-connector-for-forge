@@ -32,6 +32,11 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
     }
 
     @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_7_10.client.Client1710.ITEM_EXTENSIONS);
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         return ItemCallbacks.useOn(binding.legacy(), context, false);
     }

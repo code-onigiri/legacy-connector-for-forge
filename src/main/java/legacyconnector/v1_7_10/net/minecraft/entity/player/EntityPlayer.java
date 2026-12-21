@@ -117,6 +117,9 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     public static legacyconnector.v1_7_10.net.minecraft.inventory.Container mcc$get$openContainer(EntityPlayer p) {
         // As 1.7.10: with nothing open (or a menu legacy code knows nothing about) it is the player's own container, never null.
         if (p.mcc$player().containerMenu instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacyMenu m) return m.legacy();
+        if (p.mcc$player().containerMenu instanceof net.minecraft.world.inventory.CraftingMenu menu) {
+            return dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbench(menu, p, p.mcc$player().level());
+        }
         // A player that cannot host a menu (a fake player) keeps the container the mod assigned, as the 1.7.10 field did.
         if (p.mcc$unhostedContainer != null) return p.mcc$unhostedContainer;
         // A container screen the client built itself from a mod's own packet (IC2's GUIs) is the open container until the server's menu id arrives.

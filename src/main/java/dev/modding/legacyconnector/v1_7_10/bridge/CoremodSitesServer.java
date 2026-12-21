@@ -181,18 +181,24 @@ public final class CoremodSitesServer {
             net.minecraft.world.level.Level level) {
         ContainerWorkbench previous = CRAFTING.get();
         if (!WORKBENCH_INIT.active() || menu == null || player == null || level == null) return previous;
+        if (EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p) {
+            CRAFTING.set(workbench(menu, p, level));
+        }
+        return previous;
+    }
+
+    public static ContainerWorkbench workbench(net.minecraft.world.inventory.AbstractContainerMenu menu,
+            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, net.minecraft.world.level.Level level) {
         ContainerWorkbench view = VIEWS.get(menu);
         if (view == null) {
-            Object legacyPlayer = EntityBridge.wrap(player);
-            if (!(legacyPlayer instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p)) return previous;
             World world = World.mcc$wrap(level);
-            var pos = player.blockPosition();
-            view = ContainerWorkbench.mcc$view(p.inventory, world, pos.getX(), pos.getY(), pos.getZ());
+            var pos = player.mcc$player().blockPosition();
+            view = ContainerWorkbench.mcc$view(player.inventory, world, pos.getX(), pos.getY(), pos.getZ());
+            view.windowId = menu.containerId;
             VIEWS.put(menu, view);
-            workbenchCreated(view, p.inventory, world, pos.getX(), pos.getY(), pos.getZ());
+            workbenchCreated(view, player.inventory, world, pos.getX(), pos.getY(), pos.getZ());
         }
-        CRAFTING.set(view);
-        return previous;
+        return view;
     }
 
     public static void endCrafting(ContainerWorkbench previous) {

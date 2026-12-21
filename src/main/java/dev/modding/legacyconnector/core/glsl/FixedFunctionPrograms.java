@@ -114,7 +114,16 @@ public final class FixedFunctionPrograms {
             return Optional.of(new Resource(pack, () -> new ByteArrayInputStream(b)));
         };
         try {
-            ShaderInstance made = new ShaderInstance(provider, new ResourceLocation("legacyconnector", name), format);
+            ShaderInstance made = new ShaderInstance(provider, new ResourceLocation("legacyconnector", name), format) {
+                @Override
+                public void apply() {
+                    // 1.20.1 applies an opaque blend mode for shaders without a JSON blend node.
+                    // The render type already selected the legacy draw's blend factors.
+                    boolean blend = com.mojang.blaze3d.platform.GlStateManager.BLEND.mode.enabled;
+                    super.apply();
+                    if (blend) RenderSystem.enableBlend();
+                }
+            };
             synchronized (PROGRAMS) {
                 PROGRAMS.put(format, made);
             }

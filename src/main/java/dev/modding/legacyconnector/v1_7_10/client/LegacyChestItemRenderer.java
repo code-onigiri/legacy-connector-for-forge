@@ -3,7 +3,6 @@ package dev.modding.legacyconnector.v1_7_10.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.TileEntityRendererChestHelper;
-import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import net.minecraft.client.Minecraft;
@@ -25,14 +24,6 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
         ItemStack view = ItemStack.mcc$wrap(stack);
         if (view == null || !(view.getItem() instanceof ItemBlock ib)) return;
         Block block = ib.mcc$block();
-        Item item = view.getItem();
-        // 1.7.10 asked the stack's IItemRenderer before RenderBlocks.renderBlockAsItem reached the chest helper: a render type 22 block
-        // with an item renderer of its own (GeoChests' chests, drawn by their tile entity renderer with the geode textures) is drawn by it
-        if (hasItemRenderer(view, context)) {
-            if (itemRenderer == null) itemRenderer = new LegacyItemRenderer();
-            itemRenderer.renderByItem(stack, context, pose, buffers, light, overlay);
-            return;
-        }
         if (TileEntityRendererChestHelper.instance.getClass() == TileEntityRendererChestHelper.class) {
             // no mod installed its own chest helper: 1.7.10's default helper drew a vanilla chest here (blocks that extend BlockChest or
             // BlockEnderChest and bring no renderer of their own, such as Witchery's refilling chest)
@@ -47,21 +38,6 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
         } finally {
             RenderContext.end();
         }
-    }
-
-    private LegacyItemRenderer itemRenderer;
-
-    /** Whether the stack has a Forge IItemRenderer for this display context (or, out of slots, for the dropped form, as LegacyItemRenderer falls back). */
-    private static boolean hasItemRenderer(ItemStack view, ItemDisplayContext context) {
-        var type = switch (context) {
-            case GUI -> legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.INVENTORY;
-            case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.EQUIPPED_FIRST_PERSON;
-            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND, HEAD -> legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.EQUIPPED;
-            default -> legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.ENTITY;
-        };
-        if (legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.getItemRenderer(view, type) != null) return true;
-        return context != ItemDisplayContext.GUI && legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.getItemRenderer(view,
-                legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.ENTITY) != null;
     }
 
     /** A chest drawn by legacy code through {@code RenderBlocks.renderBlockAsItem}, in the unit cube of the current legacy matrix. */
