@@ -74,7 +74,8 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     @Deprecated
     public float experience;
     private final FoodStats mcc$food;
-    private ItemStack mcc$itemInUse;
+    @Deprecated
+    public ItemStack itemInUse;
 
     protected EntityPlayer(Player modern) {
         super(modern);
@@ -300,7 +301,6 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public void setItemInUse(ItemStack stack, int duration) {
-        mcc$itemInUse = stack;
         var p = mcc$player();
         // the hand that holds this stack (1.7.10 had only one); the main hand when it is in neither
         var modern = stack == null ? null : stack.mcc$modern();
@@ -309,7 +309,17 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public ItemStack getItemInUse() {
-        return mcc$player().isUsingItem() ? ItemStack.mcc$wrap(mcc$player().getUseItem()) : null;
+        return mcc$get$itemInUse(this);
+    }
+
+    public static ItemStack mcc$get$itemInUse(EntityPlayer p) {
+        var player = p.mcc$player();
+        return player.isUsingItem() ? ItemStack.mcc$wrap(player.getUseItem()) : null;
+    }
+
+    public static void mcc$set$itemInUse(EntityPlayer p, ItemStack stack) {
+        if (stack == null) p.clearItemInUse();
+        else p.setItemInUse(stack, stack.getMaxItemUseDuration());
     }
 
     /** Phantom: the ticks left of the item use. */

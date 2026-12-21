@@ -49,7 +49,11 @@ public abstract class FluidContainerRegistry {
     }
 
     public static synchronized boolean registerFluidContainer(FluidContainerData data) {
-        if (data == null || data.fluid == null || data.filledContainer == null || isFilledContainer(data.filledContainer)) return false;
+        if (data == null || data.fluid == null || data.filledContainer == null) return false;
+        // Modern capabilities answer lookups, but only explicit registrations reach legacy recipe builders.
+        for (FluidContainerData d : DATA) {
+            if (d.filledContainer.isItemEqual(data.filledContainer)) return false;
+        }
         DATA.add(data.copy());
         MinecraftForge.EVENT_BUS.post(new FluidContainerRegisterEvent(data));
         return true;

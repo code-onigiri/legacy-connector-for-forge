@@ -96,6 +96,9 @@ public abstract class Entity implements ICommandSender {
     @Deprecated
     public boolean isDead;
     private boolean mcc$local_isDead;
+    @Deprecated
+    public boolean invulnerable;
+    private boolean mcc$local_invulnerable;
     /** Phantom field: accesses are redirected to {@code mcc$get$addedToChunk}. */
     @Deprecated
     public boolean addedToChunk;
@@ -1545,8 +1548,17 @@ public abstract class Entity implements ICommandSender {
         }
     }
 
+    public static boolean mcc$get$invulnerable(Entity e) {
+        return e.mcc$entity != null ? e.mcc$entity.isInvulnerable() : e.mcc$local_invulnerable;
+    }
+
+    public static void mcc$set$invulnerable(Entity e, boolean value) {
+        if (e.mcc$entity != null) e.mcc$entity.setInvulnerable(value);
+        else e.mcc$local_invulnerable = value;
+    }
+
     public boolean isEntityInvulnerable() {
-        return mcc$entity != null && mcc$entity.isInvulnerable();
+        return mcc$get$invulnerable(this);
     }
 
     public boolean attackEntityFrom(DamageSource source, float amount) {
