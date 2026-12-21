@@ -424,6 +424,14 @@ public final class CoremodSitesGame1122 {
         return r instanceof Number n ? value + (n.intValue() - base) : value;
     }
 
+    public static int protection(Iterable<net.minecraft.world.item.ItemStack> stacks, net.minecraft.world.damagesource.DamageSource source, int value) {
+        if (!PROTECTION.listed() || !PROTECTION.active()) return value;
+        List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> armour = new ArrayList<>();
+        for (var s : stacks) armour.add(Stacks1122.view(s));
+        Object r = PROTECTION.modify(0, value, armour, legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(source));
+        return r instanceof Number n ? n.intValue() : value;
+    }
+
     /** {@link #ENCHANTMENT_NAME} for Enchantment.getFullname: the hook's name as text, or null for the game's. */
     public static net.minecraft.network.chat.Component enchantmentName(Holder<net.minecraft.world.item.enchantment.Enchantment> holder, int level) {
         if (!ENCHANTMENT_NAME.listed() || !ENCHANTMENT_NAME.active()) return null;

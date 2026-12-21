@@ -1,5 +1,6 @@
 package dev.modding.legacyconnector.mixin;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
@@ -21,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MobSpawnedHookMixin {
     @Inject(method = "finalizeSpawn", at = @At("RETURN"), require = 0)
     private void legacyconnector$coremodSpawnedLiving(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType type, SpawnGroupData data,
-            CallbackInfoReturnable<SpawnGroupData> cir) {
+            CompoundTag spawnTag, CallbackInfoReturnable<SpawnGroupData> cir) {
         if (CoremodSitesMobs.SPAWNED_LIVING.site().listed()) CoremodSitesMobs.spawned(CoremodSitesMobs.SPAWNED_LIVING, (Mob) (Object) this, level);
     }
 }

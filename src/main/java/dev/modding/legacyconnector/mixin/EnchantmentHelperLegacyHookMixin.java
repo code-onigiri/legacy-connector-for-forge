@@ -34,8 +34,8 @@ public abstract class EnchantmentHelperLegacyHookMixin {
     }
 
     @ModifyReturnValue(method = "getDamageProtection", at = @At("RETURN"), require = 0)
-    private static float legacyconnector$coremodProtection(float total, ServerLevel level, LivingEntity entity, DamageSource source) {
+    private static int legacyconnector$coremodProtection(int total, Iterable<ItemStack> stacks, DamageSource source) {
         if (!CoremodSitesWorld.ARMOR_PROTECTION.listed()) return total;
-        return CoremodSitesWorld.armorProtection(entity, source, total);
+        return CoremodSitesWorld.armorProtection(stacks, source, total);
     }
 }

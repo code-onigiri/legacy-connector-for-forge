@@ -1,5 +1,33 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.4-alpha
+
+### English
+- Audited all 477 registered Mixin classes against the Minecraft 1.20.1 / Forge `47.4.10` bytecode and fixed all 18 fatal 1.21-to-1.20.1 handler descriptor mismatches across 14 Mixin classes (including the startup crash in `ArmorKillLavaHookMixin` on `LivingEntity.dropAllDeathLoot(DamageSource)`):
+  - `ArmorKillLavaHookMixin` (`LivingEntity.dropAllDeathLoot(DamageSource)` without `ServerLevel`)
+  - `CreativeModeTabsBooksHookModern1122bMixin` (`generateEnchantmentBookTypesOnlyMaxLevel` / `generateEnchantmentBookTypesAllLevels` with `Set<EnchantmentCategory>`)
+  - `EnchantmentGame1122Mixin` (instance `Enchantment.getFullname(int)` instead of 1.21 static `Holder<Enchantment>`)
+  - `EnchantmentHelperGame1122Mixin` & `EnchantmentHelperLegacyHookMixin` (`getDamageProtection(Iterable<ItemStack>, DamageSource)` returning `int`, and `getAvailableEnchantmentResults(int, ItemStack, boolean)` in 1.20.1, with matching overloads in `CoremodSitesGame1122` / `CoremodSitesWorld`)
+  - `MobSpawnedHookMixin`, `SkeletonSpawnedHookMixin`, `SpiderSpawnedHookMixin`, `ZombieSpawnedHookMixin` (`finalizeSpawn` with 5th `CompoundTag` parameter)
+  - `BeaconEffectsHookMixin` (`BeaconBlockEntity.applyEffects` with `MobEffect` parameters wrapped to `Holder<MobEffect>`)
+  - `ClientLevelHookRender1122bMixin` (`ClientLevel.addEntity(int, Entity)`)
+  - `MouseTurnHookMixin` (`MouseHandler.turnPlayer()` with no arguments)
+  - `LivingRenderPoseHookMixin1710` (`LivingEntityRenderer.setupRotations` with 3 float parameters)
+  - `EntityFlameHookMixin` (`EntityRenderDispatcher.renderFlame` without `Quaternionf`)
+
+### 日本語
+- 登録済みの全477個のMixinクラスを Minecraft 1.20.1 / Forge `47.4.10` のバイトコードと照合し、起動時クラッシュの原因となった `ArmorKillLavaHookMixin`（`LivingEntity.dropAllDeathLoot`）を含む14クラス・18箇所の 1.21→1.20.1 ハンドラ引数・戻り値シグネチャ不一致を一括修正：
+  - `ArmorKillLavaHookMixin`（`LivingEntity.dropAllDeathLoot(DamageSource)` から 1.21 の `ServerLevel` 引数を削除）
+  - `CreativeModeTabsBooksHookModern1122bMixin`（`generateEnchantmentBookTypesOnlyMaxLevel` / `generateEnchantmentBookTypesAllLevels` に `Set<EnchantmentCategory>` 引数を追加）
+  - `EnchantmentGame1122Mixin`（1.20.1 のインスタンスメソッド `Enchantment.getFullname(int)` へ修正）
+  - `EnchantmentHelperGame1122Mixin`・`EnchantmentHelperLegacyHookMixin`（`int getDamageProtection(Iterable<ItemStack>, DamageSource)` および `getAvailableEnchantmentResults(int, ItemStack, boolean)` に適合させ、`CoremodSitesGame1122` / `CoremodSitesWorld` に対応するオーバーロードを追加）
+  - `MobSpawnedHookMixin`・`SkeletonSpawnedHookMixin`・`SpiderSpawnedHookMixin`・`ZombieSpawnedHookMixin`（`finalizeSpawn` の第5引数 `CompoundTag` を追加）
+  - `BeaconEffectsHookMixin`（`BeaconBlockEntity.applyEffects` の `MobEffect` 引数を受け取り `Holder<MobEffect>` へラップ）
+  - `ClientLevelHookRender1122bMixin`（`ClientLevel.addEntity(int, Entity)` に修正）
+  - `MouseTurnHookMixin`（`MouseHandler.turnPlayer()` の引数なしシグネチャに修正）
+  - `LivingRenderPoseHookMixin1710`（`LivingEntityRenderer.setupRotations` の float 3引数シグネチャに修正）
+  - `EntityFlameHookMixin`（`EntityRenderDispatcher.renderFlame` から 1.21 の `Quaternionf` 引数を削除）
+
 ## 0.6.0-forge1.20.1-0.2.3-alpha
 
 ### English

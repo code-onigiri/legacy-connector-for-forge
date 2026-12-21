@@ -232,6 +232,15 @@ public final class CoremodSitesWorld {
         return r instanceof Number n ? total + (n.intValue() - points) : total;
     }
 
+    public static int armorProtection(Iterable<net.minecraft.world.item.ItemStack> stacks, net.minecraft.world.damagesource.DamageSource source, int total) {
+        if (!ARMOR_PROTECTION.active()) return total;
+        java.util.List<legacyconnector.v1_7_10.net.minecraft.item.ItemStack> items = new java.util.ArrayList<>();
+        for (var s : stacks) items.add(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(s));
+        Object r = ARMOR_PROTECTION.modify(0, total, items.toArray(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack[0]),
+                legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source));
+        return r instanceof Number n ? n.intValue() : total;
+    }
+
     /**
      * NetHandlerPlayServer's packet handlers, first thing: the player did something (activity trackers such as an AFK tracker). Values: the
      * player's connection handler, the packet (a legacy packet of the kind the handler takes; movement packets carry their position).

@@ -24,12 +24,12 @@ public abstract class ArmorKillLavaHookMixin {
     }
 
     @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), require = 0)
-    private void legacyconnector$coremodKillStart(ServerLevel level, DamageSource source, CallbackInfo ci) {
+    private void legacyconnector$coremodKillStart(DamageSource source, CallbackInfo ci) {
         if (CoremodSitesWorld.PLAYER_KILL.listed() && !CoremodSitesWorld.playerKill((LivingEntity) (Object) this, source)) CoremodSitesWorld.NO_LOOTING.set(Boolean.TRUE);
     }
 
     @Inject(method = "dropAllDeathLoot", at = @At("RETURN"), require = 0)
-    private void legacyconnector$coremodKillEnd(ServerLevel level, DamageSource source, CallbackInfo ci) {
+    private void legacyconnector$coremodKillEnd(DamageSource source, CallbackInfo ci) {
         CoremodSitesWorld.NO_LOOTING.set(Boolean.FALSE);
     }
 }

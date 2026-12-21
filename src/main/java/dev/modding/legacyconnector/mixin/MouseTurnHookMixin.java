@@ -16,7 +16,7 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 @Mixin(MouseHandler.class)
 public abstract class MouseTurnHookMixin {
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$coremodMouseOverride(double movementTime, CallbackInfo ci) {
+    private void legacyconnector$coremodMouseOverride(CallbackInfo ci) {
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null && player.isSpectator()) return;
         if (CoremodSites.Client.MOUSE_OVERRIDE.listed() && CoremodSites.Client.mouseOverride()) ci.cancel();

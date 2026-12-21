@@ -21,7 +21,7 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityFlameHookMixin {
     @Inject(method = "renderFlame", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$coremodFlame(PoseStack pose, MultiBufferSource buffers, Entity entity, Quaternionf rotation, CallbackInfo ci) {
+    private void legacyconnector$coremodFlame(PoseStack pose, MultiBufferSource buffers, Entity entity, CallbackInfo ci) {
         if (CoremodSites1122.ENTITY_FIRE.listed() && EntityFireHook1122.draw(entity, pose, buffers)) ci.cancel();
     }
 }

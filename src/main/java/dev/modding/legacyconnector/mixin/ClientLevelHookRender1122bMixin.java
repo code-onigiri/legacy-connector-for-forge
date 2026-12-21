@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelHookRender1122bMixin {
     @Inject(method = "addEntity", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$coremodAddEntity(Entity entity, CallbackInfo ci) {
+    private void legacyconnector$coremodAddEntity(int entityId, Entity entity, CallbackInfo ci) {
         if (CoremodSitesRender1122b.ADD_ENTITY.listed() && CoremodSitesRender1122b.addEntityCancelled((ClientLevel) (Object) this, entity)) ci.cancel();
     }
 }
