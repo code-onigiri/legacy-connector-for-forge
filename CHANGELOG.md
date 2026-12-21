@@ -1,5 +1,13 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.5-alpha
+
+### English
+- Fixed `WindowTestHiddenMixin` failing to apply on SpongePowered Mixin `0.8.5` (Forge 1.20.1), which disallows `@Inject(method = "<init>", at = @At("INVOKE", ...))` inside constructors, by converting it to a MixinExtras `@WrapOperation` around `ImmediateWindowHandler.setupMinecraftWindow`. Verified zero other non-`RETURN`/`TAIL` constructor `@Inject` usages across all 477 registered Mixin classes.
+
+### 日本語
+- Forge 1.20.1 同梱の SpongePowered Mixin `0.8.5` ではコンストラクタ（`<init>`）内への `@At("INVOKE")` 指定の `@Inject` が禁止されており、`WindowTestHiddenMixin` の適用時に `InvalidInjectionException` でクラッシュしていた問題を、MixinExtras の `@WrapOperation` による `ImmediateWindowHandler.setupMinecraftWindow` ラップへ変更して修正（全477個のMixinクラスに同様の `<init>` 向け非`RETURN`/`TAIL` `@Inject` が残っていないことも確認済み）。
+
 ## 0.6.0-forge1.20.1-0.2.4-alpha
 
 ### English

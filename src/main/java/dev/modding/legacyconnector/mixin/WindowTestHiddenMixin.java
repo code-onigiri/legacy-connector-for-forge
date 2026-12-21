@@ -1,12 +1,15 @@
 package dev.modding.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import dev.modding.legacyconnector.v1_7_10.client.TestWindow;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * An unattended test client's window is created hidden ({@link TestWindow}): the GLFW_VISIBLE hint is cleared right before the
@@ -15,10 +18,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Window.class)
 public abstract class WindowTestHiddenMixin {
-    @Inject(method = "<init>", at = @At(value = "INVOKE",
+    @WrapOperation(method = "<init>", at = @At(value = "INVOKE",
             target = "Lnet/minecraftforge/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J",
             remap = false), require = 0)
-    private void legacyconnector$hiddenInTests(CallbackInfo ci) {
+    private static long legacyconnector$hiddenInTests(IntSupplier width, IntSupplier height, Supplier<String> title, LongSupplier monitor,
+            Operation<Long> original) {
         if (TestWindow.hidden()) GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+        return original.call(width, height, title, monitor);
     }
 }
