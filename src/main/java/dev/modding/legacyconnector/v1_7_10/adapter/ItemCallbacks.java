@@ -238,8 +238,10 @@ public final class ItemCallbacks {
         String name = new String(out.isEmpty() ? stack.getHoverName().getString() : out.get(0).getString());
         lines.add(name);
         try {
+            var player = ClientPlayer.get();
+            if (player == null) return;
             dev.modding.legacyconnector.v1_7_10.client.ItemDrawHooks.before(view);
-            legacy.addInformation(view, ClientPlayer.get(), lines, flag.isAdvanced());
+            legacy.addInformation(view, player, lines, flag.isAdvanced());
         } catch (RuntimeException | LinkageError e) {
             // The creative search builds every tooltip before a world (and a player) exists, and mods dereference
             // both; a broken tooltip must never take the game down.
