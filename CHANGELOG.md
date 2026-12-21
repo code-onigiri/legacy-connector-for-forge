@@ -1,5 +1,13 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.7-alpha
+
+### English
+- Fixed `CameraZoomHookMixin` (`@ModifyVariable(method = "getMaxZoom", argsOnly = true)`) using 1.21's `float` parameter type instead of Minecraft 1.20.1's `double` (`Camera.getMaxZoom(double)`), which caused `InvalidImplicitDiscriminatorException` during mod construction. Audited all `@ModifyVariable(argsOnly = true)` injectors across all 477 Mixins and verified zero remaining mismatches.
+
+### 日本語
+- `CameraZoomHookMixin` の `@ModifyVariable(method = "getMaxZoom", argsOnly = true)` が Minecraft 1.21 仕様の `float` 型になっており、1.20.1 の `Camera.getMaxZoom(double)` に一致せず `InvalidImplicitDiscriminatorException` でクラッシュしていた問題を `double` 型へ修正（全477個のMixinに対する `@ModifyVariable(argsOnly = true)` の型監査でも他に不一致がないことを確認済み）。
+
 ## 0.6.0-forge1.20.1-0.2.6-alpha
 
 ### English

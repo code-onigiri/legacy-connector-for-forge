@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(Camera.class)
 public abstract class CameraZoomHookMixin {
     @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true, require = 0)
-    private float legacyconnector$coremodCameraZoom(float distance) {
-        return CoremodSites1122.CAMERA_ZOOM.listed() ? CoremodSites1122.cameraZoom(distance) : distance;
+    private double legacyconnector$coremodCameraZoom(double distance) {
+        return CoremodSites1122.CAMERA_ZOOM.listed() ? CoremodSites1122.cameraZoom((float) distance) : distance;
     }
 }
