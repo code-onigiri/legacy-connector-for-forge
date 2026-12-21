@@ -128,6 +128,20 @@ public final class ModMetadataGenerator {
     }
 
     /**
+     * Generates a Forge 1.20.1 {@code pack.mcmeta} ({@code pack_format = 15}, {@code forge:server_data_pack_format = 12})
+     * so Forge loads the translated mod jar's assets and data packs without logging {@code Missing metadata in pack mod:*}.
+     */
+    public static byte[] packMcmeta(LegacyJar jar) {
+        JsonObject pack = new JsonObject();
+        pack.addProperty("description", "Legacy Connector resources for " + jar.fileName());
+        pack.addProperty("pack_format", 15);
+        pack.addProperty("forge:server_data_pack_format", 12);
+        JsonObject root = new JsonObject();
+        root.add("pack", pack);
+        return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
      * Generates {@code @net.minecraftforge.fml.common.Mod("<fmlId>") public final class LegacyModEntrypoint}
      * with a public no-arg constructor that queries {@code FMLJavaModLoadingContext.get().getModEventBus()}
      * and {@code ModLoadingContext.get().getActiveContainer()} and passes them to {@code LegacyBootstrap.construct}.

@@ -20,23 +20,12 @@ public final class LegacyCreativeTabs {
 
     private LegacyCreativeTabs() {}
 
-    /** Registers the sheet the first time anything binds it (render thread). */
+    /**
+     * In Minecraft 1.20.1, vanilla still ships {@code minecraft:textures/gui/container/creative_inventory/tabs.png}
+     * natively (split into GUI sprites in 1.20.2). Do not overwrite it with an empty dynamic texture.
+     */
     public static void ensure() {
-        if (done || !RenderSystem.isOnRenderThread()) return;
         done = true;
-        try {
-            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
-            String[] rows = {"tab_top_unselected_", "tab_top_selected_", "tab_bottom_unselected_", "tab_bottom_selected_"};
-            for (int row = 0; row < rows.length; row++) {
-                for (int column = 0; column < 7; column++) put(sheet, "container/creative_inventory/" + rows[row] + (column + 1), column * 28, row * 32);
-            }
-            // the scroll bar handle, enabled and disabled (12x15): mods' own scroll bars draw from here too (a storage terminal's grid)
-            put(sheet, "container/creative_inventory/scroller", 232, 0);
-            put(sheet, "container/creative_inventory/scroller_disabled", 244, 0);
-            Minecraft.getInstance().getTextureManager().register(LOCATION, new DynamicTexture(sheet));
-        } catch (RuntimeException e) {
-            LoggerFactory.getLogger("LegacyConnector/Gui").warn("Could not compose the legacy creative tabs sheet: {}", e.toString());
-        }
     }
 
     private static void put(NativeImage sheet, String sprite, int x, int y) {

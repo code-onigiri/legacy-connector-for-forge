@@ -983,6 +983,7 @@ public final class LegacyJarTransformer {
         }
         if (jar.hasMods()) {
             outResources.put("META-INF/mods.toml", ModMetadataGenerator.modsToml(jar));
+            outResources.put("pack.mcmeta", ModMetadataGenerator.packMcmeta(jar));
             outResources.put(ModMetadataGenerator.LEGACY_JSON, ModMetadataGenerator.legacyJson(jar));
             for (LegacyModDecl mod : jar.mods) {
                 outClasses.put(ModMetadataGenerator.entrypointName(mod) + ".class", ModMetadataGenerator.entrypointClass(jar, mod));

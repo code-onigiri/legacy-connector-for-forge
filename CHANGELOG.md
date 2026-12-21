@@ -1,5 +1,21 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.9-alpha
+
+### English
+- Fixed all UI buttons turning invisible/transparent: in Minecraft 1.20.1, vanilla still ships `textures/gui/widgets.png`, `icons.png`, `toasts.png`, and `container/creative_inventory/tabs.png` natively (they were only split into GUI sprites in 1.20.2). `LegacyWidgets.ensure()`, `LegacyIcons.ensure()`, `LegacyToastSheet.ensure()`, and `LegacyCreativeTabs.ensure()` were overwriting the vanilla sheets with empty transparent `DynamicTexture`s composed from non-existent 1.20.2+ sprites. Made them no-ops on 1.20.1.
+- Removed 47 conflicting 1.21-only vanilla shader/effect files under `assets/minecraft/` (which already exist natively in 1.20.1 and whose 1.21 `blur.json` broke `minecraft:shaders/post/entity_outline.json` with `FileNotFoundException: minecraft:shaders/program/blur.vsh`).
+- Fixed GLSL vertex shader compilation errors (`'fog_distance' : no matching overloaded function found`) in `FixedFunctionSource` and `assets/legacyconnector/shaders/core/tinted_glint.vsh` by using Minecraft 1.20.1's 3-argument `fog_distance(ModelViewMat, Position, FogShape)`.
+- Updated `ModelBakeryProgressMixin.legacyconnector$itemStep` to wrap Minecraft 1.20.1's `ModelBakery.loadTopLevel(ModelResourceLocation)` (`ordinal = 1`) instead of 1.21's `loadItemModelAndDependencies`, eliminating the unapplied-mixin warning.
+- Generated a Forge 1.20.1 `pack.mcmeta` (`pack_format = 15`, `forge:server_data_pack_format = 12`) in translated legacy mod JARs via `ModMetadataGenerator.packMcmeta()`, eliminating `Missing metadata in pack mod:*` warnings and enabling Forge to load each legacy mod's resource pack properly.
+
+### 日本語
+- UIのボタンがすべて透明になるバグを修正：Minecraft 1.20.1 では `textures/gui/widgets.png`・`icons.png`・`toasts.png`・`container/creative_inventory/tabs.png` がバニラにそのまま存在する（1.20.2でスプライト分割）にもかかわらず、`LegacyWidgets`・`LegacyIcons`・`LegacyToastSheet`・`LegacyCreativeTabs` が 1.20.2+ 専用スプライトから空の透明 `DynamicTexture` を合成してバニラテクスチャを上書きしていたため、1.20.1 では何もしない（no-op）ように修正。
+- `assets/minecraft/` 配下の 1.21 向けシェーダー／エフェクト資産（全47ファイル）が 1.20.1 バニラ資産と全面衝突し、`blur.json` による `minecraft:shaders/post/entity_outline.json` の読み込み失敗（`FileNotFoundException: blur.vsh`）を引き起こしていたため削除。
+- `FixedFunctionSource` および `assets/legacyconnector/shaders/core/tinted_glint.vsh` の GLSL 頂点シェーダー呼び出しを、Minecraft 1.20.1 の `fog.glsl` 仕様（3引数 `fog_distance(ModelViewMat, Position, FogShape)`）に合わせて修正し、固定機能シェーダーのコンパイルエラーを解消。
+- `ModelBakeryProgressMixin.legacyconnector$itemStep` のフック先を 1.21 の `loadItemModelAndDependencies` から 1.20.1 の `ModelBakery.loadTopLevel(ModelResourceLocation)`（`ordinal = 1`）へ修正し、未適用 Mixin 警告を解消。
+- 変換済みレガシーMOD JAR に Forge 1.20.1 用の `pack.mcmeta`（`pack_format = 15`, `forge:server_data_pack_format = 12`）を `ModMetadataGenerator.packMcmeta()` で出力するよう修正し、`Missing metadata in pack mod:*` 警告およびレガシーMODのリソースパック未読込を解消。
+
 ## 0.6.0-forge1.20.1-0.2.8-alpha
 
 ### English

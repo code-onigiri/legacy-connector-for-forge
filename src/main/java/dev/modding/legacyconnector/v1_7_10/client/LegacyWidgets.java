@@ -19,21 +19,13 @@ public final class LegacyWidgets {
 
     private LegacyWidgets() {}
 
-    /** Registers the sheet the first time anything binds it (render thread). */
+    /**
+     * In Minecraft 1.20.1, vanilla still ships {@code minecraft:textures/gui/widgets.png} natively
+     * (the sheet was only split into GUI sprites in 1.20.2). Composing from 1.20.2+ sprites here
+     * would overwrite the vanilla sheet with a blank transparent texture and make all UI buttons invisible.
+     */
     public static void ensure() {
-        if (done || !RenderSystem.isOnRenderThread()) return;
         done = true;
-        try {
-            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
-            put(sheet, "hud/hotbar", 0, 0);
-            put(sheet, "hud/hotbar_selection", 0, 22);
-            put(sheet, "widget/button_disabled", 0, 46);
-            put(sheet, "widget/button", 0, 66);
-            put(sheet, "widget/button_highlighted", 0, 86);
-            Minecraft.getInstance().getTextureManager().register(LOCATION, new DynamicTexture(sheet));
-        } catch (RuntimeException e) {
-            LoggerFactory.getLogger("LegacyConnector/Gui").warn("Could not compose the legacy widgets sheet: {}", e.toString());
-        }
     }
 
     private static void put(NativeImage sheet, String sprite, int x, int y) {

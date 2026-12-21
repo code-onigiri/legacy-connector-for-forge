@@ -19,22 +19,12 @@ public final class LegacyToastSheet {
 
     private LegacyToastSheet() {}
 
-    /** Registers the sheet the first time anything binds it (render thread). */
+    /**
+     * In Minecraft 1.20.1, vanilla still ships {@code minecraft:textures/gui/toasts.png} natively
+     * (split into GUI sprites in 1.20.2). Do not overwrite it with an empty dynamic texture.
+     */
     public static void ensure() {
-        if (done || !RenderSystem.isOnRenderThread()) return;
         done = true;
-        try {
-            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
-            // the system row is the advancement frame too: every legacy toast shows as the modern advancement toast
-            String[] rows = {"advancement", "recipe", "advancement", "tutorial"};
-            for (int row = 0; row < rows.length; row++) put(sheet, "toast/" + rows[row], 0, row * 32);
-            // the tutorial toasts' icons, 20x20 from (176, 0)
-            String[] icons = {"movement_keys", "mouse", "tree", "recipe_book", "wooden_planks"};
-            for (int i = 0; i < icons.length; i++) put(sheet, "toast/" + icons[i], 176 + i % 3 * 20, i / 3 * 20);
-            Minecraft.getInstance().getTextureManager().register(LOCATION, new DynamicTexture(sheet));
-        } catch (RuntimeException e) {
-            LoggerFactory.getLogger("LegacyConnector/Gui").warn("Could not compose the legacy toasts sheet: {}", e.toString());
-        }
     }
 
     private static void put(NativeImage sheet, String sprite, int x, int y) {

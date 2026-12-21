@@ -17,8 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ModelBakery.class)
 public abstract class ModelBakeryProgressMixin {
     @WrapOperation(method = "<init>", require = 0, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/resources/model/ModelBakery;loadItemModelAndDependencies(Lnet/minecraft/resources/ResourceLocation;)V"))
-    private void legacyconnector$itemStep(ModelBakery self, ResourceLocation id, Operation<Void> original) {
+            target = "Lnet/minecraft/client/resources/model/ModelBakery;loadTopLevel(Lnet/minecraft/client/resources/model/ModelResourceLocation;)V",
+            ordinal = 1))
+    private void legacyconnector$itemStep(ModelBakery self, net.minecraft.client.resources.model.ModelResourceLocation id, Operation<Void> original) {
         // the first item starts the bar (the block states' bar has ended by then)
         if (legacyconnector$items++ == 0) ModelLoaderProgress.begin("items", BuiltInRegistries.ITEM.size());
         ModelLoaderProgress.step(id);

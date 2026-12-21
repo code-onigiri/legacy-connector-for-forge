@@ -96,7 +96,7 @@ public final class FixedFunctionSource {
         s.append("    gl_Position = ProjMat * eye;\n");
         s.append("    clipA = eye * LegacyClipA;\n");
         s.append("    clipB = (eye * LegacyClipB).xy;\n");
-        s.append("    vertexDistance = fog_distance(Position, FogShape);\n");
+        s.append("    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);\n");
         s.append("    eyeDepth = abs(eye.z);\n");
         String color = a.color ? "Color" : "vec4(1.0)";
         if (a.normal) s.append("    vertexColor = LegacyShading.x > 0.5 ? legacy_light(Normal, ").append(color)
