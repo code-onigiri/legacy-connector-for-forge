@@ -52,7 +52,7 @@ final class MissingLegacyApi {
                     String mc = jar.version.id(), example = missing.iterator().next();
                     String name = mod.name != null && !mod.name.isBlank() ? mod.name : mod.legacyId;
                     out.add(new LegacyDependencies.Problem(mod, new LegacyDependencies.Dep(dep.kind(), "the " + mc + " version of " + dep.id(), dep.range()),
-                            name + " requires the Minecraft " + mc + " version of " + dep.id() + ": the installed 1.21.1 one does not have its classes ("
+                            name + " requires the Minecraft " + mc + " version of " + dep.id() + ": the installed 1.20.1 one does not have its classes ("
                                     + missing.size() + " missing, such as " + example.replace('/', '.') + "). Put the " + mc + " jar into mods/" + mc + "/", true));
                 }
             }
