@@ -44,7 +44,7 @@ public abstract class VanillaSwapState1122Mixin {
         }
     }
 
-    @WrapOperation(method = "handleNeighborChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;Z)V"))
+    @WrapOperation(method = "neighborChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;Z)V"))
     private void legacyconnector$swapNeighborChanged(Block block, BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving,
             Operation<Void> original) {
         var s = VanillaSwap1122.swapOf(block);

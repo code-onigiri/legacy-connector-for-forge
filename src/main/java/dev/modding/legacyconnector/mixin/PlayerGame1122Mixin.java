@@ -25,14 +25,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @CoremodHook
 @Mixin(Player.class)
 public abstract class PlayerGame1122Mixin {
-    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/food/FoodProperties;)V"), require = 0)
-    private void legacyconnector$coremodFoodEaten(FoodData data, FoodProperties food, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
+    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V", remap = false), require = 0)
+    private void legacyconnector$coremodFoodEaten(FoodData data, net.minecraft.world.item.Item item, ItemStack stack, net.minecraft.world.entity.LivingEntity entity, Operation<Void> original) {
         if (!CoremodSitesGame1122.foodListed()) {
-            original.call(data, food);
+            original.call(data, item, stack, entity);
             return;
         }
-        CoremodSitesGame1122.playerAte((Player) (Object) this, stack, data, food, () -> original.call(data, food));
+        FoodProperties food = stack.getFoodProperties(entity);
+        if (food == null) {
+            original.call(data, item, stack, entity);
+            return;
+        }
+        CoremodSitesGame1122.playerAte((Player) (Object) this, stack, data, food, () -> original.call(data, item, stack, entity));
     }
 
     @Inject(method = "isModelPartShown", at = @At("HEAD"), cancellable = true, require = 0)
@@ -43,7 +48,7 @@ public abstract class PlayerGame1122Mixin {
     }
 
     @WrapOperation(method = "attack", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;canPerformAction(Lnet/neoforged/neoforge/common/ItemAbility;)Z"), require = 0)
+            target = "Lnet/minecraft/world/item/ItemStack;canPerformAction(Lnet/minecraftforge/common/ToolAction;)Z", remap = false), require = 0)
     private boolean legacyconnector$coremodSweeps(ItemStack stack, ToolAction ability, Operation<Boolean> original) {
         boolean value = original.call(stack, ability);
         if (value || !CoremodSitesGame1122.SWEEPS.listed()) return value;

@@ -19,11 +19,12 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(TextureAtlasHolder.class)
 public abstract class TextureAtlasHolderLegacySpritesMixin {
     @WrapOperation(method = "reload", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/texture/SpriteLoader;loadAndStitch(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/resources/ResourceLocation;ILjava/util/concurrent/Executor;Ljava/util/Collection;)Ljava/util/concurrent/CompletableFuture;"))
+            target = "Lnet/minecraft/client/renderer/texture/SpriteLoader;loadAndStitch(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/resources/ResourceLocation;ILjava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"),
+            require = 0)
     private CompletableFuture<SpriteLoader.Preparations> legacyconnector$legacySprites(SpriteLoader loader, ResourceManager rm, ResourceLocation info, int mip,
-            Executor executor, Collection<MetadataSectionSerializer<?>> sections, Operation<CompletableFuture<SpriteLoader.Preparations>> original) {
+            Executor executor, Operation<CompletableFuture<SpriteLoader.Preparations>> original) {
         List<ResourceLocation> listed = LegacyAtlasSprites.legacyIds(this, TextureAtlasHolder.class);
-        if (listed.isEmpty()) return original.call(loader, rm, info, mip, executor, sections);
-        return LegacyAtlasSprites.loadAndStitch(loader, rm, info, mip, executor, sections, listed);
+        if (listed.isEmpty()) return original.call(loader, rm, info, mip, executor);
+        return LegacyAtlasSprites.loadAndStitch(loader, rm, info, mip, executor, List.of(), listed);
     }
 }

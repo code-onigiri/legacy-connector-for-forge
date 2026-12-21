@@ -21,10 +21,10 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 @Mixin(LightTexture.class)
 public abstract class LightTextureNightVisionHookMixin {
     @WrapOperation(method = "updateLightTexture", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/player/LocalPlayer;hasEffect(Lnet/minecraft/core/Holder;)Z"), require = 0)
-    private boolean legacyconnector$coremodNightVision(LocalPlayer player, Holder<MobEffect> effect, Operation<Boolean> original) {
+            target = "Lnet/minecraft/client/player/LocalPlayer;hasEffect(Lnet/minecraft/world/effect/MobEffect;)Z"), require = 0)
+    private boolean legacyconnector$coremodNightVision(LocalPlayer player, MobEffect effect, Operation<Boolean> original) {
         boolean has = original.call(player, effect);
-        if (effect.equals(MobEffects.NIGHT_VISION) && CoremodSites.Client.NIGHT_VISION_ACTIVE.listed()) return CoremodSites.Client.nightVisionActive(has);
+        if (effect == MobEffects.NIGHT_VISION && CoremodSites.Client.NIGHT_VISION_ACTIVE.listed()) return CoremodSites.Client.nightVisionActive(has);
         return has;
     }
 

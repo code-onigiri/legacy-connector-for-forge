@@ -1,5 +1,15 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.3-alpha
+
+### English
+- Added `annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'` to `build.gradle` so MixinExtras annotations (`@WrapOperation`, `@ModifyExpressionValue`, `@WrapWithCondition`, `@ModifyReturnValue`) generate SRG refmap entries in `legacyconnector.refmap.json` (fixing `MinecraftEarlyPackProgressMixin` and all other MixinExtras injections in production Forge 1.20.1).
+- Fixed 18 MixinExtras Mixin target signatures uncovered by the MixinExtras annotation processor for Minecraft 1.20.1 / Forge `47.4.10` (`VanillaSwapEffectTick1122Mixin`, `VanillaSwapState1122Mixin`, `PlayerFoodHook1710Mixin`, `PlayerGame1122Mixin`, `ClientContainerSlotHookMixin`, `PlayerRendererRender1122Mixin`, `WallConnectHookMixin`, `FenceConnectHookMixin`, `LightTextureNightVisionHookMixin`, `LivingEntityUseDurationHookMixin`, `LivingUseLengthHookMixin`, `TextureAtlasHolderLegacySpritesMixin`, `BaseSpawnerHookMixin`, `ClientLivingRenderHookMixin`, `LevelRendererHook1122r8AMixin`, `ItemEntityHook1122r8CMixin`, `ClientLanguageHookRender1122bMixin`, `FortuneLootHookMixin`, `CameraHook1122r8AMixin`).
+
+### 日本語
+- `build.gradle` に `annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'` を追加し、`@WrapOperation`・`@ModifyExpressionValue`・`@WrapWithCondition`・`@ModifyReturnValue` 等の MixinExtras アノテーションのSRGターゲットが `legacyconnector.refmap.json` へ正しく出力されるよう修正（`MinecraftEarlyPackProgressMixin` をはじめ本番Forge 1.20.1環境での MixinExtras 注入失敗を解消）。
+- MixinExtras アノテーションプロセッサにより検出された 1.20.1 / Forge `47.4.10` 向けのターゲット不整合18件（`VanillaSwapEffectTick1122Mixin`, `VanillaSwapState1122Mixin`, `PlayerFoodHook1710Mixin`, `PlayerGame1122Mixin`, `ClientContainerSlotHookMixin`, `PlayerRendererRender1122Mixin`, `WallConnectHookMixin`, `FenceConnectHookMixin`, `LightTextureNightVisionHookMixin`, `LivingEntityUseDurationHookMixin`, `LivingUseLengthHookMixin`, `TextureAtlasHolderLegacySpritesMixin`, `BaseSpawnerHookMixin`, `ClientLivingRenderHookMixin`, `LevelRendererHook1122r8AMixin`, `ItemEntityHook1122r8CMixin`, `ClientLanguageHookRender1122bMixin`, `FortuneLootHookMixin`, `CameraHook1122r8AMixin`）を修正。
+
 ## 0.6.0-forge1.20.1-0.2.2-alpha
 
 ### English

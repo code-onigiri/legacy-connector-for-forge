@@ -20,13 +20,13 @@ import org.spongepowered.asm.mixin.injection.At;
 @CoremodHook
 @Mixin(Player.class)
 public abstract class PlayerFoodHook1710Mixin {
-    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/food/FoodProperties;)V"), require = 0)
-    private void legacyconnector$coremodFoodEaten(FoodData data, FoodProperties food, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
+    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V", remap = false), require = 0)
+    private void legacyconnector$coremodFoodEaten(FoodData data, net.minecraft.world.item.Item item, ItemStack stack, net.minecraft.world.entity.LivingEntity entity, Operation<Void> original) {
         if (CoremodSitesFood.FOOD_VALUES.listed() || CoremodSitesFood.FOOD_EATEN.listed()) {
-            if (CoremodSitesFood.eatenModern((Player) (Object) this, stack, () -> original.call(data, food))) return;
+            if (CoremodSitesFood.eatenModern((Player) (Object) this, stack, () -> original.call(data, item, stack, entity))) return;
         }
-        original.call(data, food);
+        original.call(data, item, stack, entity);
     }
 
     @WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;heal(F)V", ordinal = 0), require = 0)

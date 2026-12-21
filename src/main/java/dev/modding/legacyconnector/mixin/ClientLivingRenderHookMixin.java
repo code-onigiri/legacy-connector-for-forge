@@ -24,11 +24,14 @@ public abstract class ClientLivingRenderHookMixin {
     private static final int SEEN_INVISIBLE = 0x26FFFFFF;
 
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"),
             require = 0)
-    private void legacyconnector$coremodInvisibleOpacity(EntityModel<?> model, PoseStack pose, VertexConsumer buffer, int light, int overlay, int color,
+    private void legacyconnector$coremodInvisibleOpacity(EntityModel<?> model, PoseStack pose, VertexConsumer buffer, int light, int overlay, float r, float g, float b, float a,
             Operation<Void> original, @Local(argsOnly = true) LivingEntity entity) {
-        if (color == SEEN_INVISIBLE && CoremodSitesClient.INVISIBLE_OPACITY.listed()) color = CoremodSitesClient.invisibleColor(entity, color);
-        original.call(model, pose, buffer, light, overlay, color);
+        if (a < 0.2F && a > 0.1F && CoremodSitesClient.INVISIBLE_OPACITY.listed()) {
+            int argb = CoremodSitesClient.invisibleColor(entity, SEEN_INVISIBLE);
+            a = ((argb >>> 24) & 0xFF) / 255.0F;
+        }
+        original.call(model, pose, buffer, light, overlay, r, g, b, a);
     }
 }

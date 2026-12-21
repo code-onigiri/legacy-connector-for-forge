@@ -32,7 +32,7 @@ public abstract class BaseSpawnerHookMixin {
         if (answer != null) cir.setReturnValue(answer);
     }
 
-    @WrapOperation(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/event/EventHooks;checkSpawnPositionSpawner(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/entity/MobSpawnType;Lnet/minecraft/world/level/SpawnData;Lnet/minecraft/world/level/BaseSpawner;)Z"),
+    @WrapOperation(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/minecraftforge/event/ForgeEventFactory;checkSpawnPositionSpawner(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/entity/MobSpawnType;Lnet/minecraft/world/level/SpawnData;Lnet/minecraft/world/level/BaseSpawner;)Z", remap = false),
             require = 0)
     private boolean legacyconnector$coremodSpawnerMob(Mob mob, net.minecraft.world.level.ServerLevelAccessor accessor, MobSpawnType type, SpawnData data, BaseSpawner spawner,
             Operation<Boolean> original, @Local(argsOnly = true) ServerLevel level, @Local(argsOnly = true) BlockPos pos) {

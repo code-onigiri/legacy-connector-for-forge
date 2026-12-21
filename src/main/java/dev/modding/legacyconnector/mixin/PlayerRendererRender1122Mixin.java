@@ -27,7 +27,7 @@ public abstract class PlayerRendererRender1122Mixin {
             + "Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;"
             + "Lnet/minecraft/client/model/geom/ModelPart;)V";
 
-    @WrapOperation(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V",
+    @WrapOperation(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V",
             at = @At(value = "INVOKE", target = "Ljava/lang/Math;acos(D)D"), require = 0)
     private double legacyconnector$coremodRender1122RollAcos(double cosine, Operation<Double> original) {
         if (!CoremodSitesRender1122.PLAYER_ROLL_ACOS.listed()) return original.call(cosine);

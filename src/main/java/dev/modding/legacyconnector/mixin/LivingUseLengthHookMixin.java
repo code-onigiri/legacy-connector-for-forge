@@ -37,10 +37,10 @@ public abstract class LivingUseLengthHookMixin {
         if (CoremodSitesFood.USE_LENGTH.listed()) legacyconnector$useStarted = isUsingItem() ? getUseItemRemainingTicks() : 0;
     }
 
-    @WrapOperation(method = "getTicksUsingItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getUseDuration(Lnet/minecraft/world/entity/LivingEntity;)I"),
+    @WrapOperation(method = "getTicksUsingItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getUseDuration()I"),
             require = 0)
-    private int legacyconnector$coremodUseLength(ItemStack stack, LivingEntity entity, Operation<Integer> original) {
-        int length = original.call(stack, entity);
+    private int legacyconnector$coremodUseLength(ItemStack stack, Operation<Integer> original) {
+        int length = original.call(stack);
         if (!CoremodSitesFood.USE_LENGTH.listed() || !((Object) this instanceof Player player)) return length;
         return CoremodSitesFood.useLength(player, legacyconnector$useStarted, length);
     }

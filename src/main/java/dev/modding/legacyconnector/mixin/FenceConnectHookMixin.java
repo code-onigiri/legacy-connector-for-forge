@@ -27,7 +27,7 @@ public abstract class FenceConnectHookMixin {
     }
 
     @WrapOperation(method = {"getStateForPlacement", "updateShape"}, at = @At(value = "INVOKE",
-            target = "connectsTo(Lnet/minecraft/world/level/block/state/BlockState;ZLnet/minecraft/core/Direction;)Z"), require = 0)
+            target = "Lnet/minecraft/world/level/block/FenceBlock;connectsTo(Lnet/minecraft/world/level/block/state/BlockState;ZLnet/minecraft/core/Direction;)Z"), require = 0)
     private boolean legacyconnector$coremodConnects(FenceBlock self, BlockState neighbour, boolean sturdy, Direction direction, Operation<Boolean> original) {
         boolean connects = original.call(self, neighbour, sturdy, direction);
         if (!CoremodSitesWorld.FENCE_CONNECTS.listed() && !CoremodSitesWorld.WALL_CONNECTS.listed()) return connects;

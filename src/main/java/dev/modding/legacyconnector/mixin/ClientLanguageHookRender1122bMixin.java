@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @CoremodHook
 @Mixin(ClientLanguage.class)
 public abstract class ClientLanguageHookRender1122bMixin {
-    @WrapOperation(method = "loadFrom", at = @At(value = "INVOKE", target = "Lnet/neoforged/fml/i18n/I18nManager;loadTranslations(Ljava/lang/String;)Ljava/util/Map;"),
+    @WrapOperation(method = "loadFrom", at = @At(value = "INVOKE", target = "Lnet/minecraftforge/fml/i18n/I18nManager;loadTranslations(Ljava/lang/String;)Ljava/util/Map;", remap = false),
             require = 0)
     private static Map<String, String> legacyconnector$coremodLanguageEntries(String language, Operation<Map<String, String>> original) {
         Map<String, String> loaded = original.call(language);
@@ -28,7 +28,7 @@ public abstract class ClientLanguageHookRender1122bMixin {
     }
 
     @WrapOperation(method = "loadFrom", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/ImmutableMap;copyOf(Ljava/util/Map;)Lcom/google/common/collect/ImmutableMap;",
-            ordinal = 0), require = 0)
+            ordinal = 0, remap = false), require = 0)
     private static ImmutableMap<String, String> legacyconnector$coremodTranslationsLoaded(Map<String, String> table, Operation<ImmutableMap<String, String>> original,
             @Local(argsOnly = true) List<String> languages) {
         if (CoremodSitesRender1122b.TRANSLATIONS_LOADED.listed()) CoremodSitesRender1122b.fire(CoremodSitesRender1122b.TRANSLATIONS_LOADED, languages, table);

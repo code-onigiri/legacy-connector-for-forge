@@ -17,9 +17,9 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityUseDurationHookMixin {
     @WrapOperation(method = "getTicksUsingItem", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;getUseDuration(Lnet/minecraft/world/entity/LivingEntity;)I"), require = 0)
-    private int legacyconnector$coremodUseDuration(ItemStack stack, LivingEntity user, Operation<Integer> original) {
-        int duration = original.call(stack, user);
+            target = "Lnet/minecraft/world/item/ItemStack;getUseDuration()I"), require = 0)
+    private int legacyconnector$coremodUseDuration(ItemStack stack, Operation<Integer> original) {
+        int duration = original.call(stack);
         return CoremodSites1122.ITEM_USE_DURATION.listed() ? CoremodSites1122.itemUseDuration((LivingEntity) (Object) this, duration) : duration;
     }
 }

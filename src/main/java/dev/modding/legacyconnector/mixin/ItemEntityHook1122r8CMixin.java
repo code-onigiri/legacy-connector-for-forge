@@ -42,7 +42,7 @@ public abstract class ItemEntityHook1122r8CMixin {
     }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/neoforged/neoforge/fluids/FluidType;setItemMovement(Lnet/minecraft/world/entity/item/ItemEntity;)V"), require = 0)
+            target = "Lnet/minecraftforge/fluids/FluidType;setItemMovement(Lnet/minecraft/world/entity/item/ItemEntity;)V", remap = false), require = 0)
     private void legacyconnector$coremodR8cItemFluidMotion(FluidType fluid, ItemEntity self, Operation<Void> original) {
         if (CoremodSitesR8C1122.ITEM_PHYSICS_PRE.listed() && CoremodSitesR8C1122.itemPhysicsTakesMotion(self)) return;
         original.call(fluid, self);

@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @CoremodHook
 @Mixin(AbstractContainerScreen.class)
 public abstract class ClientContainerSlotHookMixin {
-    private static final String CONTENTS = "renderSlotContents(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Ljava/lang/String;)V";
+    private static final String CONTENTS = "renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V";
 
     @Shadow
     protected Slot hoveredSlot;
@@ -54,12 +54,12 @@ public abstract class ClientContainerSlotHookMixin {
         if (!stack.isEmpty()) original.call(graphics, stack, x, y, seed);
     }
 
-    @WrapOperation(method = CONTENTS, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;renderFakeItem(Lnet/minecraft/world/item/ItemStack;III)V"),
+    @WrapOperation(method = CONTENTS, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;renderFakeItem(Lnet/minecraft/world/item/ItemStack;II)V"),
             require = 0)
-    private void legacyconnector$coremodSlotStackFakeItem(GuiGraphics graphics, ItemStack stack, int x, int y, int seed, Operation<Void> original,
+    private void legacyconnector$coremodSlotStackFakeItem(GuiGraphics graphics, ItemStack stack, int x, int y, Operation<Void> original,
             @Local(argsOnly = true) Slot slot) {
         if (CoremodSitesClient.SLOT_STACK_ITEM.listed()) stack = CoremodSitesClient.slotStack(CoremodSitesClient.SLOT_STACK_ITEM, legacyconnector$screen(), stack, slot);
-        if (!stack.isEmpty()) original.call(graphics, stack, x, y, seed);
+        if (!stack.isEmpty()) original.call(graphics, stack, x, y);
     }
 
     @WrapOperation(method = CONTENTS, at = @At(value = "INVOKE",
@@ -72,7 +72,7 @@ public abstract class ClientContainerSlotHookMixin {
     }
 
     @WrapOperation(method = "checkHotbarKeyPressed(II)Z",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isActiveAndMatches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z"), require = 0)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isActiveAndMatches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z", remap = false), require = 0)
     private boolean legacyconnector$coremodHotbarKey(KeyMapping key, InputConstants.Key input, Operation<Boolean> original) {
         boolean matches = original.call(key, input);
         if (!matches || !CoremodSitesClient.HOTBAR_KEY.listed()) return matches;

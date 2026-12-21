@@ -18,13 +18,13 @@ import org.spongepowered.asm.mixin.injection.At;
 @CoremodHook
 @Mixin(Camera.class)
 public abstract class CameraHook1122r8AMixin {
-    @WrapOperation(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;move(FFF)V", ordinal = 0), require = 0)
-    private void legacyconnector$coremodCameraOffset(Camera camera, float zoom, float dy, float dx, Operation<Void> original,
+    @WrapOperation(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;move(DDD)V", ordinal = 0), require = 0)
+    private void legacyconnector$coremodCameraOffset(Camera camera, double zoom, double dy, double dx, Operation<Void> original,
             @Local(argsOnly = true) Entity entity, @Local(argsOnly = true, ordinal = 1) boolean mirrored, @Local(argsOnly = true) float partialTick) {
         if (CoremodSitesR8A1122.CAMERA_TRANSLATE.listed()) {
-            float[] move = CoremodSitesR8A1122.cameraMove(entity, partialTick, mirrored, zoom, dy, dx);
+            float[] move = CoremodSitesR8A1122.cameraMove(entity, partialTick, mirrored, (float) zoom, (float) dy, (float) dx);
             if (move != null) {
-                original.call(camera, move[0], move[1], move[2]);
+                original.call(camera, (double) move[0], (double) move[1], (double) move[2]);
                 return;
             }
         }
