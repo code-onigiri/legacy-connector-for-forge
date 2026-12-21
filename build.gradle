@@ -345,11 +345,13 @@ tasks.register('apiJar', Jar) {
     }
 }
 
-tasks.register('installTestMods', Copy) {
-    dependsOn ':testmods:assemble'
-    from project(':testmods').layout.buildDirectory.dir('libs')
-    include 'LegacyTest-*.jar'
-    into layout.projectDirectory.dir('run/mods')
+if (findProject(':testmods') != null) {
+    tasks.register('installTestMods', Copy) {
+        dependsOn ':testmods:assemble'
+        from project(':testmods').layout.buildDirectory.dir('libs')
+        include 'LegacyTest-*.jar'
+        into layout.projectDirectory.dir('run/mods')
+    }
 }
 
 def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {

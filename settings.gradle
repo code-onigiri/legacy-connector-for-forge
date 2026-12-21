@@ -12,5 +12,7 @@ rootProject.name = 'legacyconnector'
 // Service-layer half of the compatibility layer: discovers legacy mod jars (1.7.10 / 1.12.2 families)
 // and rewrites them into Forge 1.20.1 mods before FML loads them.
 include 'loader'
-// Pure-Java fixtures that imitate legacy (1.7.10 / 1.12.2) Forge mods for integration testing.
-include 'testmods'
+// Pure-Java fixtures that imitate legacy (1.7.10 / 1.12.2) Forge mods for integration testing (local-only, not published).
+if (file('testmods/build.gradle').exists()) {
+    include 'testmods'
+}
