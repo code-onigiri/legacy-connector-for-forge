@@ -1,5 +1,15 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.8-alpha
+
+### English
+- Fixed `IllegalStateException: Can not register to a locked registry. Modder should use Forge Register methods.` during legacy mod loading (`LegacyLifecycle.onRegister` -> `LegacyRegistrar.register`): in Forge 1.20.1, `GameData.postRegisterEvents()` freezes each `ForgeRegistry` (locking its `NamespacedWrapper`) immediately after its own `RegisterEvent`, so all earlier registries (`BLOCK`, `ITEM`, `BLOCK_ENTITY_TYPE`, `ENTITY_TYPE`, etc.) were already locked when legacy mods ran inside the final `RegisterEvent`. `LegacyLifecycle.onRegister` now temporarily unfreezes all currently locked `ForgeRegistry` instances during `runLoading()` and restores their frozen state in `finally`, with matching guards in `LegacyRegistrar`.
+- Fixed a `NullPointerException` in `Stacks1122.fromModern` when unboxing `CompatComponents.getLegacyMeta(stack)` for stacks without legacy metadata by using `CompatComponents.getLegacyMetaOrDefault(stack, 0)`.
+
+### 日本語
+- レガシーMODロード中（`LegacyLifecycle.onRegister` → `LegacyRegistrar.register`）に `IllegalStateException: Can not register to a locked registry. Modder should use Forge Register methods.` でクラッシュ・各MODの登録が失敗していた問題を修正：Forge 1.20.1 の `GameData.postRegisterEvents()` は各 `ForgeRegistry` ごとに `RegisterEvent` 終了直後に `freeze()`（`NamespacedWrapper.locked = true`）を行うため、最後の `RegisterEvent` 内でレガシーMODをロードする時点で先行レジストリ（`BLOCK` / `ITEM` / `BLOCK_ENTITY_TYPE` / `ENTITY_TYPE` 等）がすべてロックされていた。`LegacyLifecycle.onRegister` で `runLoading()` 実行中のみロック済みの全 `ForgeRegistry` を一時的に `unfreeze()` し、`finally` で元の `freeze()` 状態へ復元するよう修正（併せて `LegacyRegistrar` にも安全チェックを追加）。
+- `Stacks1122.fromModern` で `CompatComponents.getLegacyMeta(stack)` の `null` 戻り値を `int` へアンボックスして `NullPointerException` が発生していた箇所（`ActuallyAdditions` のレシピ登録等で顕在化）を `CompatComponents.getLegacyMetaOrDefault(stack, 0)` へ修正。
+
 ## 0.6.0-forge1.20.1-0.2.7-alpha
 
 ### English

@@ -106,15 +106,58 @@ public final class LegacyLifecycle {
         if (ran || !event.getRegistryKey().location().equals(LAST_REGISTRY)) return;
         ran = true;
         registrationOpen = true;
+        List<net.minecraftforge.registries.ForgeRegistry<?>> unfrozen = unfreezeLockedForgeRegistries();
         dev.modding.legacyconnector.core.SafeLog.repairAfter("the registry events before legacy mod loading");
         try {
             runLoading();
         } finally {
+            for (net.minecraftforge.registries.ForgeRegistry<?> registry : unfrozen) {
+                try {
+                    registry.freeze();
+                } catch (RuntimeException e) {
+                    LOG.warn("Failed to re-freeze Forge registry {}", registry.getRegistryName(), e);
+                }
+            }
             registrationOpen = false;
             dev.modding.legacyconnector.core.SafeLog.repairAfter("legacy mod loading");
             int orphans = dev.modding.legacyconnector.core.registry.LegacyRegistrar.discardOrphans();
             if (orphans > 0) LOG.warn("Discarded {} legacy registry object(s) that were created but never registered (failed or duplicate registrations)", orphans);
         }
+    }
+
+    /**
+     * In Forge 1.20.1, {@code GameData.postRegisterEvents()} freezes each {@link net.minecraftforge.registries.ForgeRegistry}
+     * (locking its {@code NamespacedWrapper}) right after its own {@code RegisterEvent} finishes. Since legacy mods register
+     * blocks, items, entities, tile entities, etc. imperatively across preInit/init/postInit inside the final RegisterEvent,
+     * temporarily unfreeze all currently locked Forge registries and restore their frozen state in {@code finally}.
+     */
+    private static List<net.minecraftforge.registries.ForgeRegistry<?>> unfreezeLockedForgeRegistries() {
+        List<net.minecraftforge.registries.ForgeRegistry<?>> unfrozen = new ArrayList<>();
+        java.util.Set<net.minecraftforge.registries.ForgeRegistry<?>> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        try {
+            java.lang.reflect.Field f = net.minecraftforge.registries.RegistryManager.class.getDeclaredField("registries");
+            f.setAccessible(true);
+            Object raw = f.get(net.minecraftforge.registries.RegistryManager.ACTIVE);
+            if (raw instanceof Map<?, ?> map) {
+                for (Object value : map.values()) {
+                    if (value instanceof net.minecraftforge.registries.ForgeRegistry<?> fr && fr.isLocked() && seen.add(fr)) {
+                        fr.unfreeze();
+                        unfrozen.add(fr);
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOG.warn("Could not enumerate RegistryManager.ACTIVE.registries directly; falling back to BuiltInRegistries scan", e);
+        }
+        for (net.minecraft.core.Registry<?> registry : net.minecraft.core.registries.BuiltInRegistries.REGISTRY) {
+            net.minecraftforge.registries.ForgeRegistry<?> fr = net.minecraftforge.registries.RegistryManager.ACTIVE.getRegistry(registry.key().location());
+            if (fr != null && fr.isLocked() && seen.add(fr)) {
+                fr.unfreeze();
+                unfrozen.add(fr);
+            }
+        }
+        LOG.debug("Temporarily unfroze {} Forge registry/registries for legacy mod loading", unfrozen.size());
+        return unfrozen;
     }
 
     private static void runLoading() {

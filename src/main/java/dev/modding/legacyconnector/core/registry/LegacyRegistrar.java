@@ -14,13 +14,13 @@ public final class LegacyRegistrar {
     private LegacyRegistrar() {}
 
     public static <T> T register(Registry<T> registry, ResourceLocation id, T value) {
-        if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped) && LegacyLifecycle.isDeferredPhase()) {
+        if (!LegacyLifecycle.isRegistrationOpen() && isFrozen(registry) && LegacyLifecycle.isDeferredPhase()) {
             // a postInit that waited for the native mods' common setup: the registries are frozen by now, so the entry is left out (and counted)
             dev.modding.legacyconnector.core.problems.LegacyProblems.record(dev.modding.legacyconnector.core.problems.LegacyProblems.Kind.LATE_REGISTRATION,
                     id.getNamespace(), id + " in " + registry.key().location(), "registered in a postInit that ran after native mods' common setup");
             return value;
         }
-        if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped)) {
+        if (!LegacyLifecycle.isRegistrationOpen() && isFrozen(registry)) {
             throw new IllegalStateException("Legacy mod registered " + id + " into " + registry.key().location()
                     + " after registries were frozen. Legacy registrations are only possible during preInit/init/postInit.");
         }
@@ -30,13 +30,33 @@ public final class LegacyRegistrar {
                     value instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyItemHolder h && h.legacyItem() != null ? h.legacyItem().getClass().getName() : value.getClass().getName());
             return registry.get(id);
         }
+        net.minecraftforge.registries.ForgeRegistry<?> forgeRegistry =
+                net.minecraftforge.registries.RegistryManager.ACTIVE.getRegistry(registry.key().location());
+        if (forgeRegistry != null && forgeRegistry.isLocked() && LegacyLifecycle.isRegistrationOpen()) {
+            forgeRegistry.unfreeze();
+            try {
+                return Registry.register(registry, id, value);
+            } finally {
+                forgeRegistry.freeze();
+            }
+        }
         return Registry.register(registry, id, value);
     }
 
     public static <T> T register(java.util.function.Supplier<net.minecraftforge.registries.IForgeRegistry<T>> registrySupplier, ResourceLocation id, T value) {
         var registry = registrySupplier.get();
         if (registry != null && !registry.containsKey(id)) {
-            registry.register(id, value);
+            if (registry instanceof net.minecraftforge.registries.ForgeRegistry<T> forgeRegistry
+                    && forgeRegistry.isLocked() && LegacyLifecycle.isRegistrationOpen()) {
+                forgeRegistry.unfreeze();
+                try {
+                    forgeRegistry.register(id, value);
+                } finally {
+                    forgeRegistry.freeze();
+                }
+            } else {
+                registry.register(id, value);
+            }
         }
         return value;
     }
@@ -117,7 +137,12 @@ public final class LegacyRegistrar {
         return value;
     }
 
-    private static boolean isFrozen(MappedRegistry<?> registry) {
-        return registry.frozen; // made public by META-INF/accesstransformer.cfg
+    private static boolean isFrozen(Registry<?> registry) {
+        net.minecraftforge.registries.ForgeRegistry<?> forgeRegistry =
+                net.minecraftforge.registries.RegistryManager.ACTIVE.getRegistry(registry.key().location());
+        if (forgeRegistry != null && forgeRegistry.isLocked()) {
+            return true;
+        }
+        return registry instanceof MappedRegistry<?> mapped && mapped.frozen; // made public by META-INF/accesstransformer.cfg
     }
 }

@@ -336,7 +336,7 @@ public final class Stacks1122 {
             meta = rawTag.getInt("map");
         }
         if (!standIn) {
-            int legacyMeta = CompatComponents.getLegacyMeta(stack);
+            int legacyMeta = CompatComponents.getLegacyMetaOrDefault(stack, 0);
             if (legacyMeta > 0) meta = legacyMeta;
         }
         CompoundTag dataTag = rawTag == null ? null : rawTag.copy();
