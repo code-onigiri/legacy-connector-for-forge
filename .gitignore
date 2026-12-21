@@ -79,4 +79,6 @@ test-mods-audit/
 /test-mods-tic/
 /test-mods-1171/
 /test-mods-atm6/
-/testmods/
+/Legacy-Connector/
+/testmods/*
+!/testmods/build.gradle

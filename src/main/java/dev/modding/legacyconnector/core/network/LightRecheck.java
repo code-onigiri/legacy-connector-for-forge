@@ -12,7 +12,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.network.PacketDistributor;
 
 /**
  * Re-checks the light of a block whose emission changed while its block state did not (a lamp following the redstone beside it).
@@ -33,10 +32,7 @@ public final class LightRecheck {
         installed = true;
         LegacyNetwork.registerReceiver(FAMILY, (payload, context) -> {
             if (!context.isClientSide()) return;
-            context.enqueueWork(() -> {
-                Level level = net.minecraft.client.Minecraft.getInstance().level;
-                if (level != null) apply(level, payload.data());
-            });
+            context.enqueueWork(() -> ClientSide.apply(payload.data()));
         });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.LevelTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) flush(level);
@@ -76,8 +72,13 @@ public final class LightRecheck {
         return buffer.array();
     }
 
-    private static void apply(Level level, byte[] data) {
-        ByteBuffer buffer = ByteBuffer.wrap(data);
-        while (buffer.remaining() >= Long.BYTES) level.getChunkSource().getLightEngine().checkBlock(BlockPos.of(buffer.getLong()));
+    // Keep ClientLevel out of the dedicated server's bytecode verification.
+    private static final class ClientSide {
+        static void apply(byte[] data) {
+            Level level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level == null) return;
+            ByteBuffer buffer = ByteBuffer.wrap(data);
+            while (buffer.remaining() >= Long.BYTES) level.getChunkSource().getLightEngine().checkBlock(BlockPos.of(buffer.getLong()));
+        }
     }
 }
