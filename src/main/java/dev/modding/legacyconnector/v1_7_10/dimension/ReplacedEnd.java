@@ -63,8 +63,8 @@ public final class ReplacedEnd {
         stem.addProperty("type", TYPE);
         stem.add("generator", generator);
         put(out, "data/minecraft/dimension/the_end.json", stem.toString());
-        put(out, "data/legacyconnector/forge/biome_modifiers/replaced_end_spikes.json",
-                "{\"type\":\"neoforge:remove_features\",\"biomes\":\"minecraft:the_end\",\"features\":\"minecraft:end_spike\"}");
+        put(out, "data/legacyconnector/forge/biome_modifier/replaced_end_spikes.json",
+                "{\"type\":\"forge:remove_features\",\"biomes\":\"minecraft:the_end\",\"features\":\"minecraft:end_spike\"}");
         if (!listening) {
             listening = true;
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ReplacedEnd::onLeave);

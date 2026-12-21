@@ -48,12 +48,7 @@ public class BlockFire extends Block {
         try {
             java.lang.reflect.Method m = mcc$setFlammableMethod;
             if (m == null) {
-                try {
-                    m = net.minecraft.world.level.block.FireBlock.class.getDeclaredMethod("setFlammable", net.minecraft.world.level.block.Block.class, int.class, int.class);
-                } catch (NoSuchMethodException ignored) {
-                    m = net.minecraft.world.level.block.FireBlock.class.getDeclaredMethod("m_53444_", net.minecraft.world.level.block.Block.class, int.class, int.class);
-                }
-                m.setAccessible(true);
+                m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.world.level.block.FireBlock.class, "setFlammable", net.minecraft.world.level.block.Block.class, int.class, int.class);
                 mcc$setFlammableMethod = m;
             }
             m.invoke(net.minecraft.world.level.block.Blocks.FIRE, block, encouragement, flammability);

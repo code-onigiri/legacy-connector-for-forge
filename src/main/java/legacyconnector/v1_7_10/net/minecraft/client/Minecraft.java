@@ -137,7 +137,7 @@ public class Minecraft {
     /** 1.7.10 {@code sendClickBlockToController} (obf {@code a}, srg {@code func_147115_a}): holding left click keeps breaking the block. */
     public void sendClickBlockToController(boolean leftClick) {
         try {
-            var m = net.minecraft.client.Minecraft.class.getDeclaredMethod("continueAttack", boolean.class);
+            var m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.client.Minecraft.class, "continueAttack", boolean.class);
             m.setAccessible(true);
             m.invoke(mc(), leftClick);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -147,7 +147,7 @@ public class Minecraft {
 
     private static void mcc$invokeInput(String modernName) {
         try {
-            var m = net.minecraft.client.Minecraft.class.getDeclaredMethod(modernName);
+            var m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.client.Minecraft.class, modernName);
             m.setAccessible(true);
             m.invoke(mc());
         } catch (ReflectiveOperationException | RuntimeException e) {

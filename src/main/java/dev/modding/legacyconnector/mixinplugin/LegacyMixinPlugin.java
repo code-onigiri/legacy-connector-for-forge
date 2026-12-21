@@ -35,7 +35,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     private static final String ADDITIONS_SUFFIX = ".coremod-additions.json";
     private static final String PROVENANCE = "META-INF/legacyconnector/provenance.json";
     private static final String MIXIN_DROPPED = "META-INF/legacyconnector/mixin-dropped.txt";
-    private static final String NEOFORGE_MODS = "META-INF/neoforge.mods.toml";
+    private static final String FORGE_MODS = "META-INF/mods.toml";
     private static final Pattern PROVENANCE_MODS = Pattern.compile("\"mods\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL);
     private static final Pattern PROVENANCE_MOD_ID = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern DEPENDENCY_TABLE = Pattern.compile(
@@ -120,9 +120,6 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     /** {mixin class (relative to the mixin package), target class}. */
     static final String[][] GUARDED = {
         {"ConfigValueUnloadedMixin", "net.minecraftforge.common.ForgeConfigSpec$ConfigValue"},
-        {"ItemSupportsEnchantmentHookMixin", "net.minecraftforge.common.extensions.IForgeItem"},
-        {"BlockExplosionResistanceHook1122Mixin", "net.minecraftforge.common.extensions.IForgeBlock"},
-        {"ClientExtensionsDuplicateMixin", "net.minecraftforge.client.extensions.common.ClientExtensionsManager"},
         {"AddReloadListenerEventGuardMixin", "net.minecraftforge.event.AddReloadListenerEvent"},
     };
 
@@ -253,7 +250,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     /** Set when a legacy mod's mixin applied to the texture atlas: 1.19.2's atlas points run (TextureAtlasLegacy1192Mixin, SpriteLoaderLegacy1201Mixin). */
     public static final String LEGACY_TEXTURE_ATLAS = "legacyconnector.legacyTextureAtlas";
     private static final Map<String, String> LEGACY_COPIES = Map.of(
-            "net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderSection$RebuildTask", LEGACY_REBUILD_TASK,
+            "net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk$RebuildTask", LEGACY_REBUILD_TASK,
             "net/minecraft/client/renderer/texture/SpriteLoader", LEGACY_SPRITE_LOADER,
             "net/minecraft/client/renderer/texture/TextureAtlas", LEGACY_TEXTURE_ATLAS);
 
@@ -494,12 +491,12 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
 
             noteDroppedInjections(cl);
 
-            Enumeration<URL> metadata = cl.getResources(NEOFORGE_MODS);
+            Enumeration<URL> metadata = cl.getResources(FORGE_MODS);
             while (metadata.hasMoreElements()) {
                 URL url = metadata.nextElement();
                 String value = url.toString();
-                if (!value.endsWith(NEOFORGE_MODS)) continue;
-                String jarRoot = root(value, NEOFORGE_MODS);
+                if (!value.endsWith(FORGE_MODS)) continue;
+                String jarRoot = root(value, FORGE_MODS);
                 Set<String> ids = modIdsByRoot.get(jarRoot);
                 if (ids == null || ids.isEmpty()) continue;
                 try {

@@ -149,7 +149,7 @@ public final class Achievements1710 {
         }
         String icon = stack == null || stack.isEmpty() ? "minecraft:barrier" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         JsonObject iconJson = new JsonObject();
-        iconJson.addProperty("id", icon);
+        iconJson.addProperty("item", icon);
         JsonObject d = new JsonObject();
         d.add("icon", iconJson);
         d.addProperty("frame", a.special() ? "goal" : "task");

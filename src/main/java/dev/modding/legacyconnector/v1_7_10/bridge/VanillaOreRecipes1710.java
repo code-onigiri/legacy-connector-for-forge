@@ -165,7 +165,7 @@ public final class VanillaOreRecipes1710 {
     /** Widens the crafting recipe's ingredients in place; false when it is not a shaped/shapeless recipe, is excluded, or takes none. */
     static boolean rewrite(JsonObject recipe, Map<String, List<JsonElement>> extra) {
         if (!recipe.has("type") || !recipe.get("type").getAsString().startsWith("minecraft:crafting_sha")) return false;
-        if (recipe.has("neoforge:conditions")) return false; // disabled (a removal) or conditional: leave it
+        if ((recipe.has("conditions") || recipe.has("neoforge:conditions"))) return false; // disabled (a removal) or conditional: leave it
         if (recipe.has("result") && recipe.get("result").isJsonObject() && recipe.getAsJsonObject("result").has("id")
                 && EXCLUDED_OUTPUTS.contains(recipe.getAsJsonObject("result").get("id").getAsString())) return false;
         boolean changed = false;

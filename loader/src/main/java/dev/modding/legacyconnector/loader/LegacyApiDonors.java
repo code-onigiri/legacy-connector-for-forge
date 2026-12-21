@@ -50,7 +50,7 @@ public final class LegacyApiDonors {
             if (lines == null) continue;
             String id = LegacyApiProviders.providedFor(provider);
             if (id == null) {
-                LOG.warn("Legacy Connector: {} lists legacy classes but names no legacy mod ({} = \"<legacy mod id>\" in its neoforge.mods.toml); the list is ignored",
+                LOG.warn("Legacy Connector: {} lists legacy classes but names no legacy mod ({} = \"<legacy mod id>\" in its mods.toml); the list is ignored",
                         provider.getFileName(), LegacyApiProviders.KEY);
                 continue;
             }

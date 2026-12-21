@@ -61,7 +61,7 @@ public final class LegacyCraftingManagers {
         for (var file : ModList.get().getModFiles()) {
             for (var data : file.getFile().getScanResult().getClasses()) {
                 String name = data.clazz().getClassName();
-                if (name.startsWith("net.minecraft.") || name.startsWith("legacyconnector.") || name.startsWith("org.kylepitcock.")
+                if (name.startsWith("net.minecraft.") || name.startsWith("legacyconnector.") || name.startsWith("dev.modding.legacyconnector.")
                         || name.startsWith("java")) continue;
                 String simple = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                 if (!simple.contains("craft") && !simple.contains("recipe") && !simple.contains("manager")) continue;
@@ -115,7 +115,7 @@ public final class LegacyCraftingManagers {
             java.util.Set<Object> modsWithHandlers = new java.util.HashSet<>();
             for (TemplateRecipeHandler h : NeiBridge.templateHandlers()) {
                 String n = h.getClass().getName();
-                if (!n.startsWith("org.kylepitcock.") && !n.startsWith("legacyconnector.")) modsWithHandlers.add(LegacyMachineRecipes.modOf(h.getClass()));
+                if (!n.startsWith("dev.modding.legacyconnector.") && !n.startsWith("legacyconnector.")) modsWithHandlers.add(LegacyMachineRecipes.modOf(h.getClass()));
             }
             LegacyMachineRecipes.register(machines, modsWithHandlers, found);
         }
@@ -246,7 +246,7 @@ public final class LegacyCraftingManagers {
         List<byte[]> out = new ArrayList<>();
         for (TemplateRecipeHandler h : NeiBridge.templateHandlers()) {
             Class<?> type = h.getClass();
-            if (type.getName().startsWith("org.kylepitcock.") || type.getName().startsWith("legacyconnector.")) continue;
+            if (type.getName().startsWith("dev.modding.legacyconnector.") || type.getName().startsWith("legacyconnector.")) continue;
             List<Class<?>> classes = new ArrayList<>(List.of(type));
             try {
                 classes.addAll(List.of(type.getDeclaredClasses()));

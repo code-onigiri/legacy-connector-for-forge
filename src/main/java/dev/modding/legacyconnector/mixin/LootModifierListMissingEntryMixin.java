@@ -23,10 +23,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LootModifierListMissingEntryMixin {
     private static final Logger LEGACYCONNECTOR$LOG = LoggerFactory.getLogger("LegacyConnector/LootModifiers");
 
-    @Inject(method = "prepare(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)Ljava/util/Map;",
-            at = @At("RETURN"), require = 0)
-    private void legacyconnector$dropMissing(ResourceManager manager, ProfilerFiller profiler, CallbackInfoReturnable<Map<ResourceLocation, JsonElement>> cir) {
-        Map<ResourceLocation, JsonElement> map = cir.getReturnValue();
+    @Inject(method = "apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V",
+            at = @At("HEAD"), remap = false, require = 0)
+    private void legacyconnector$dropMissing(Map<ResourceLocation, JsonElement> map, ResourceManager manager, ProfilerFiller profiler,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         if (map == null) return;
         try {
             map.entrySet().removeIf(e -> {

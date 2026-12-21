@@ -34,7 +34,7 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
 
     private static java.lang.reflect.Field mcc$aboveGroundField() throws ReflectiveOperationException {
         if (mcc$aboveGround == null) {
-            java.lang.reflect.Field f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("aboveGroundTickCount");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.server.network.ServerGamePacketListenerImpl.class, "aboveGroundTickCount");
             f.setAccessible(true);
             mcc$aboveGround = f;
         }

@@ -24,14 +24,14 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 @Mixin(Camera.class)
 public abstract class CameraHookModern1122Mixin {
     @Shadow private Entity entity;
-    @Shadow private float partialTickTime;
 
-    @ModifyConstant(method = "setup", constant = @Constant(floatValue = 4.0F), require = 0)
-    private float legacyconnector$coremodModernViewDistance(float value) {
-        return CoremodSitesModern1122.Client.VIEW_DISTANCE.listed() ? CoremodSitesModern1122.Client.viewDistance(entity, partialTickTime, value) : value;
+    @ModifyConstant(method = "setup", constant = @Constant(doubleValue = 4.0D), require = 0)
+    private double legacyconnector$coremodModernViewDistance(double value, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) float partialTick) {
+        return CoremodSitesModern1122.Client.VIEW_DISTANCE.listed()
+                ? CoremodSitesModern1122.Client.viewDistance(entity, partialTick, (float) value) : value;
     }
 
-    @WrapOperation(method = "getMaxZoom", at = @At(value = "INVOKE",
+    @WrapOperation(method = "getMaxZoom(D)D", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/BlockGetter;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"), require = 0)
     private BlockHitResult legacyconnector$coremodModernCameraClip(BlockGetter level, ClipContext context, Operation<BlockHitResult> original) {
         if (CoremodSitesModern1122.Client.CAMERA_CLIP.listed()) {

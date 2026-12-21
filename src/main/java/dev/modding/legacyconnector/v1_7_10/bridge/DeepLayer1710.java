@@ -146,8 +146,8 @@ public final class DeepLayer1710 {
                 if (k > 0) ids.append(',');
                 ids.append('"').append(pid).append('"');
             }
-            put(out, "data/" + ns + "/forge/biome_modifiers/" + path + ".json",
-                    "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":[" + ids + "],\"step\":\"underground_ores\"}");
+            put(out, "data/" + ns + "/forge/biome_modifier/" + path + ".json",
+                    "{\"type\":\"forge:add_features\",\"biomes\":{\"type\":\"forge:any\"},\"features\":[" + ids + "],\"step\":\"underground_ores\"}");
             FEATURED.add(g.id);
         }
     }

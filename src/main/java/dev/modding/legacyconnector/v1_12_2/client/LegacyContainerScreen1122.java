@@ -128,27 +128,10 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         }
     }
 
-    private static volatile java.lang.reflect.Method RENDER_SLOT_METHOD;
-
-    private void invokeSuperRenderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
-        try {
-            var m = RENDER_SLOT_METHOD;
-            if (m == null) {
-                try {
-                    m = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredMethod("renderSlot", GuiGraphics.class, net.minecraft.world.inventory.Slot.class);
-                } catch (NoSuchMethodException ignored) {
-                    m = net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.class.getDeclaredMethod("m_280092_", GuiGraphics.class, net.minecraft.world.inventory.Slot.class);
-                }
-                m.setAccessible(true);
-                RENDER_SLOT_METHOD = m;
-            }
-            m.invoke(this, graphics, slot);
-        } catch (Throwable ignored) {}
-    }
-
-    protected void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+    @Override
+    public void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
         if (!customSlotDraw || slotDrawFailed || failed || drawingSlot != null || !(slot instanceof LegacySlot1122 ls)) {
-            invokeSuperRenderSlot(graphics, slot);
+            super.renderSlot(graphics, slot);
             return;
         }
         drawingSlot = slot;
@@ -181,7 +164,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         // a GUI may move the slot for this one draw (drawn scaled about its own corner, at 0,0): draw it where the slot is now
         if (target instanceof LegacySlot1122 ls) ls.syncPosition();
         try {
-            invokeSuperRenderSlot(slotGraphics, target);
+            super.renderSlot(slotGraphics, target);
         } finally {
             drawingSlot = saved;
         }

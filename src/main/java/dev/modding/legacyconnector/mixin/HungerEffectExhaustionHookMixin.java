@@ -10,7 +10,7 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 
 /** Coremod hook site (generic, {@code CoremodSites1122.EXHAUSTION_HUNGER_EFFECT}): the exhaustion of the hunger effect goes through the hunger hooks. */
 @CoremodHook
-@Mixin(targets = "net.minecraft.world.effect.HungerMobEffect")
+@Mixin(net.minecraft.world.effect.MobEffect.class)
 public abstract class HungerEffectExhaustionHookMixin {
     @WrapOperation(method = "applyEffectTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;causeFoodExhaustion(F)V"), require = 0)
     private void legacyconnector$coremodHungerEffect(Player player, float amount, Operation<Void> original) {

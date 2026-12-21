@@ -194,7 +194,7 @@ public class EntityItem extends Entity {
         if (mcc$owner != null) return mcc$owner;
         java.util.UUID target = null;
         try {
-            var f = net.minecraft.world.entity.item.ItemEntity.class.getDeclaredField("target");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.entity.item.ItemEntity.class, "target");
             f.setAccessible(true);
             target = (java.util.UUID) f.get(mcc$item());
         } catch (ReflectiveOperationException ignored) {

@@ -358,19 +358,7 @@ public final class LegacyBlockCore {
     }
 
     private static BlockBehaviour.Properties blockProperties(BlockBehaviour b) {
-        try {
-            var f = BlockBehaviour.class.getDeclaredField("properties");
-            f.setAccessible(true);
-            return (BlockBehaviour.Properties) f.get(b);
-        } catch (ReflectiveOperationException e) {
-            try {
-                var f = BlockBehaviour.class.getDeclaredField("f_60439_");
-                f.setAccessible(true);
-                return (BlockBehaviour.Properties) f.get(b);
-            } catch (ReflectiveOperationException ignored) {
-                return BlockBehaviour.Properties.of();
-            }
-        }
+        return dev.modding.legacyconnector.core.util.ModernBlockAccess.properties(b);
     }
 
     private boolean refreshProperties() {
@@ -1174,7 +1162,7 @@ public final class LegacyBlockCore {
     private static boolean isJumping(net.minecraft.world.entity.LivingEntity living) {
         try {
             if (jumping == null) {
-                java.lang.reflect.Field f = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("jumping");
+                java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.entity.LivingEntity.class, "jumping");
                 f.setAccessible(true);
                 jumping = f;
             }

@@ -1356,7 +1356,7 @@ public final class RenderContext {
         if (shaderLightsMissing) return null;
         try {
             if (shaderLights == null) {
-                java.lang.reflect.Field f = RenderSystem.class.getDeclaredField("shaderLightDirections");
+                java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(RenderSystem.class, "shaderLightDirections");
                 f.setAccessible(true);
                 shaderLights = f;
             }

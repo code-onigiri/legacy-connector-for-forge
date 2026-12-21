@@ -223,8 +223,8 @@ public final class FluidBridge1122 {
             if (pair != null) for (Fluid f : pair) values.add(BuiltInRegistries.FLUID.getKey(f).toString());
             else values.add(BuiltInRegistries.FLUID.getKey(e.getValue()).toString());
         }
-        tag(out, "data/minecraft/tags/fluid/water.json", water);
-        tag(out, "data/minecraft/tags/fluid/lava.json", lava);
+        tag(out, "data/minecraft/tags/fluids/water.json", water);
+        tag(out, "data/minecraft/tags/fluids/lava.json", lava);
     }
 
     private static void tag(Map<String, java.util.function.Supplier<byte[]>> out, String path, com.google.gson.JsonArray values) {

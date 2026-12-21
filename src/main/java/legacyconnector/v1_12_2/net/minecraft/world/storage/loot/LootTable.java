@@ -226,7 +226,7 @@ public class LootTable {
     @SuppressWarnings("unchecked")
     private static net.minecraft.world.level.storage.loot.LootPool firstPool(net.minecraft.world.level.storage.loot.LootTable table) {
         try {
-            var f = net.minecraft.world.level.storage.loot.LootTable.class.getDeclaredField("pools");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootTable.class, "pools");
             f.setAccessible(true);
             var list = (List<net.minecraft.world.level.storage.loot.LootPool>) f.get(table);
             return list.isEmpty() ? null : list.get(0);

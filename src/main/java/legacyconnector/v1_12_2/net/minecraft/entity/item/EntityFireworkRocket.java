@@ -110,7 +110,7 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         var m = mcc$self();
         if (m == null) return false;
         try {
-            var method = net.minecraft.world.entity.projectile.FireworkRocketEntity.class.getDeclaredMethod("isAttachedToEntity");
+            var method = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.world.entity.projectile.FireworkRocketEntity.class, "isAttachedToEntity");
             method.setAccessible(true);
             return (Boolean) method.invoke(m);
         } catch (ReflectiveOperationException | RuntimeException e) {

@@ -293,7 +293,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
     private static Map<String, Integer> mcc$categoryOrder() {
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
             try {
-                var f = net.minecraft.client.KeyMapping.class.getDeclaredField("CATEGORY_SORT_ORDER");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.KeyMapping.class, "CATEGORY_SORT_ORDER");
                 f.setAccessible(true);
                 return (Map<String, Integer>) f.get(null);
             } catch (ReflectiveOperationException | RuntimeException e) {
@@ -311,7 +311,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
 
     private static synchronized java.lang.reflect.Field mcc$clickCount() throws ReflectiveOperationException {
         if (clickCount == null) {
-            clickCount = net.minecraft.client.KeyMapping.class.getDeclaredField("clickCount");
+            clickCount = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.KeyMapping.class, "clickCount");
             clickCount.setAccessible(true);
         }
         return clickCount;

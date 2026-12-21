@@ -46,7 +46,7 @@ public final class ProviderSpawns1710 {
         // A mod's own provider answers for the dimension: its list replaces the biome's (null or empty = no mob of that type), as 1.7.10's
         // spawner asked only the provider. The biome's own list (modern monsters of the plains template...) would otherwise stay.
         String providerClass = provider.getClass().getName();
-        boolean replace = !providerClass.startsWith("legacyconnector.") && !providerClass.startsWith("org.kylepitcock.");
+        boolean replace = !providerClass.startsWith("legacyconnector.") && !providerClass.startsWith("dev.modding.legacyconnector.");
         boolean cleared = false;
         for (EnumCreatureType type : EnumCreatureType.values()) {
             if (type.mcc$modern() != category) continue;

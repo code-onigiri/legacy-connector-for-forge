@@ -262,17 +262,6 @@ public final class SameThings {
     }
 
     private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
-        JsonObject json = new JsonObject();
-        json.addProperty("replace", false);
-        JsonArray values = new JsonArray();
-        for (String id : ids) {
-            JsonObject v = new JsonObject();
-            v.addProperty("id", id);
-            v.addProperty("required", false);
-            values.add(v);
-        }
-        json.add("values", values);
-        byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-        out.put("data/" + tag.getNamespace() + "/tags/" + kind + "/" + tag.getPath() + ".json", () -> bytes);
+        dev.modding.legacyconnector.core.tags.TagFiles.add(out, kind, tag.toString(), ids);
     }
 }

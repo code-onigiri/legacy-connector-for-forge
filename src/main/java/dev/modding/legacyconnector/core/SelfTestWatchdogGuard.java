@@ -30,8 +30,7 @@ public final class SelfTestWatchdogGuard {
     private static void start(MinecraftServer server) {
         final Field field;
         try {
-            field = MinecraftServer.class.getDeclaredField("nextTickTimeNanos");
-            field.setAccessible(true);
+            field = dev.modding.legacyconnector.core.util.SrgReflect.field(MinecraftServer.class, "nextTickTime");
         } catch (ReflectiveOperationException | RuntimeException ex) {
             LOG.warn("Self-test watchdog guard unavailable ({}); a slow self test can trip the 60 s server watchdog (use max-tick-time=-1)", ex.toString());
             return;
@@ -40,7 +39,7 @@ public final class SelfTestWatchdogGuard {
         Thread t = new Thread(() -> {
             while (server.getTickCount() == startTick && server.isRunning()) {
                 try {
-                    field.setLong(server, Util.getNanos());
+                    field.setLong(server, Util.getMillis());
                     Thread.sleep(500);
                 } catch (InterruptedException | ReflectiveOperationException | RuntimeException ex) {
                     return;

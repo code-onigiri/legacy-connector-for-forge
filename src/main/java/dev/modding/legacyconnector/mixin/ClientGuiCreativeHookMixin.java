@@ -26,10 +26,10 @@ public abstract class ClientGuiCreativeHookMixin {
     private static CreativeModeTab selectedTab;
     @Shadow
     private EditBox searchBox;
-    @Shadow
+    @Shadow(remap = false)
     @Final
     private List<net.minecraftforge.client.gui.CreativeTabsScreenPage> pages;
-    @Shadow
+    @Shadow(remap = false)
     private net.minecraftforge.client.gui.CreativeTabsScreenPage currentPage;
 
     @WrapOperation(method = "renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V",

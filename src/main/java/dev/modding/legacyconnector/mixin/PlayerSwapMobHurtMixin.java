@@ -16,12 +16,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * remainder a second time. Nested calls of the same entity inside the dispatch run natively ({@code SwapGuard}).
  */
 @CoremodHook
-@Mixin(targets = {
-        "net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.animal.horse.AbstractHorse", "net.minecraft.world.entity.ambient.Bat",
-        "net.minecraft.world.entity.monster.Zombie", "net.minecraft.world.entity.monster.EnderMan", "net.minecraft.world.entity.monster.Ghast",
-        "net.minecraft.world.entity.animal.Squid", "net.minecraft.world.entity.animal.IronGolem", "net.minecraft.world.entity.monster.Silverfish",
-        "net.minecraft.world.entity.boss.wither.WitherBoss", "net.minecraft.world.entity.animal.Wolf", "net.minecraft.world.entity.animal.Parrot",
-        "net.minecraft.world.entity.monster.Guardian", "net.minecraft.world.entity.monster.Shulker"
+@Mixin({
+        net.minecraft.world.entity.LivingEntity.class,
+        net.minecraft.world.entity.animal.horse.AbstractHorse.class,
+        net.minecraft.world.entity.ambient.Bat.class,
+        net.minecraft.world.entity.monster.Zombie.class,
+        net.minecraft.world.entity.monster.EnderMan.class,
+        net.minecraft.world.entity.monster.Ghast.class,
+        net.minecraft.world.entity.animal.Squid.class,
+        net.minecraft.world.entity.animal.IronGolem.class,
+        net.minecraft.world.entity.monster.Silverfish.class,
+        net.minecraft.world.entity.boss.wither.WitherBoss.class,
+        net.minecraft.world.entity.animal.Wolf.class,
+        net.minecraft.world.entity.animal.Parrot.class,
+        net.minecraft.world.entity.monster.Guardian.class,
+        net.minecraft.world.entity.monster.Shulker.class
     })
 public abstract class PlayerSwapMobHurtMixin {
     @Inject(method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At("HEAD"), cancellable = true, require = 0)

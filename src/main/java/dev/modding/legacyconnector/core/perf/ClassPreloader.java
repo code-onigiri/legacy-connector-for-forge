@@ -128,7 +128,7 @@ public final class ClassPreloader {
     private static void awaitBootstrap(ClassLoader loader) {
         java.util.concurrent.atomic.AtomicLong duration;
         try {
-            java.lang.reflect.Field f = Class.forName("net.minecraft.server.Bootstrap", false, loader).getDeclaredField("bootstrapDuration");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(Class.forName("net.minecraft.server.Bootstrap", false, loader), "bootstrapDuration");
             f.setAccessible(true);
             duration = (java.util.concurrent.atomic.AtomicLong) f.get(null);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

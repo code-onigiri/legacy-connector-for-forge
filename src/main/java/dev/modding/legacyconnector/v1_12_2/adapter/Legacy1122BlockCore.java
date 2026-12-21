@@ -303,19 +303,7 @@ public final class Legacy1122BlockCore {
     }
 
     private static BlockBehaviour.Properties blockProperties(BlockBehaviour b) {
-        try {
-            var f = BlockBehaviour.class.getDeclaredField("properties");
-            f.setAccessible(true);
-            return (BlockBehaviour.Properties) f.get(b);
-        } catch (ReflectiveOperationException e) {
-            try {
-                var f = BlockBehaviour.class.getDeclaredField("f_60439_");
-                f.setAccessible(true);
-                return (BlockBehaviour.Properties) f.get(b);
-            } catch (ReflectiveOperationException ignored) {
-                return BlockBehaviour.Properties.of();
-            }
-        }
+        return dev.modding.legacyconnector.core.util.ModernBlockAccess.properties(b);
     }
 
     /** The properties the registration read from the legacy block (BlockBridge1122.register), read again from the one now behind the host. */
@@ -1469,25 +1457,8 @@ public final class Legacy1122BlockCore {
         }
     }
 
-    private static volatile java.lang.reflect.Field EXPLOSION_RADIUS;
-
     private static float explosionRadius(net.minecraft.world.level.Explosion explosion) {
-        if (explosion == null) return 4.0F;
-        try {
-            var f = EXPLOSION_RADIUS;
-            if (f == null) {
-                try {
-                    f = net.minecraft.world.level.Explosion.class.getDeclaredField("radius");
-                } catch (NoSuchFieldException ignored) {
-                    f = net.minecraft.world.level.Explosion.class.getDeclaredField("f_46017_");
-                }
-                f.setAccessible(true);
-                EXPLOSION_RADIUS = f;
-            }
-            return f.getFloat(explosion);
-        } catch (Throwable ignored) {
-            return 4.0F;
-        }
+        return dev.modding.legacyconnector.core.util.ModernBlockAccess.explosionRadius(explosion);
     }
 
     /** Forge's {@code canDropFromExplosion}: whether the exploded block drops its items. */

@@ -137,7 +137,7 @@ final class ProblemsClient {
     /** Whether one of the model's override models (an item property choosing the geometry) has quads. */
     private static boolean hasOverrideGeometry(BakedModel model, RandomSource random) {
         try {
-            java.lang.reflect.Field f = net.minecraft.client.renderer.block.model.ItemOverrides.class.getDeclaredField("overrides");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.renderer.block.model.ItemOverrides.class, "overrides");
             f.setAccessible(true);
             Object[] entries = (Object[]) f.get(model.getOverrides());
             for (Object entry : entries) {

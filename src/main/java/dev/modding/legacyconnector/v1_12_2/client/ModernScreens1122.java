@@ -161,7 +161,7 @@ public final class ModernScreens1122 {
     /** The world list a create-world screen was opened from (a new one when there is none: the first world). */
     static Screen worldListOf(Screen createWorld) {
         try {
-            var field = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.class.getDeclaredField("lastScreen");
+            var field = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.class, "lastScreen");
             field.setAccessible(true);
             if (field.get(createWorld) instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen list) return list;
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -505,7 +505,7 @@ public final class ModernScreens1122 {
             try {
                 var f = searchBoxField;
                 if (f == null) {
-                    f = CreativeModeInventoryScreen.class.getDeclaredField("searchBox");
+                    f = dev.modding.legacyconnector.core.util.SrgReflect.field(CreativeModeInventoryScreen.class, "searchBox");
                     f.setAccessible(true);
                     searchBoxField = f;
                 }
@@ -674,7 +674,7 @@ public final class ModernScreens1122 {
     private static net.minecraft.world.item.CreativeModeTab selectedTab() {
         try {
             if (selectedTabField == null) {
-                var f = CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(CreativeModeInventoryScreen.class, "selectedTab");
                 f.setAccessible(true);
                 selectedTabField = f;
             }

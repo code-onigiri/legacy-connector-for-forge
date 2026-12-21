@@ -24,11 +24,9 @@ public final class ScheduledTicks1122 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != Block.class && c != BlockBehaviour.class && c != Object.class; c = c.getSuperclass()) {
-                try {
-                    c.getDeclaredMethod("tick", BlockState.class, ServerLevel.class, BlockPos.class, RandomSource.class);
+                if (dev.modding.legacyconnector.core.util.SrgReflect.declaresMethod(
+                        c, BlockBehaviour.class, "tick", BlockState.class, ServerLevel.class, BlockPos.class, RandomSource.class)) {
                     return true;
-                } catch (NoSuchMethodException | LinkageError e) {
-                    // look at the superclass
                 }
             }
             return false;

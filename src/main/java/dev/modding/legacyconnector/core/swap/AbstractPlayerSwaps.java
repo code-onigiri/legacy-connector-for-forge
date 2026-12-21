@@ -141,7 +141,7 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
         Object view = currentView(entity);
         if (view == null) return null;
         Class<?> cls = view.getClass();
-        return cls.getName().startsWith(shim()) || cls.getName().startsWith("org.kylepitcock.") ? null : cls;
+        return cls.getName().startsWith(shim()) || cls.getName().startsWith("dev.modding.legacyconnector.") ? null : cls;
     }
 
     @Override

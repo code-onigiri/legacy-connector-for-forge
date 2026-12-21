@@ -325,7 +325,7 @@ public final class RemoteControl {
     private void moveMouse(Minecraft mc, double guiX, double guiY) throws ReflectiveOperationException {
         double scale = mc.getWindow().getGuiScale();
         double px = guiX * scale, py = guiY * scale;
-        var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onMove", long.class, double.class, double.class);
+        var m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.client.MouseHandler.class, "onMove", long.class, double.class, double.class);
         m.setAccessible(true);
         m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), px, py);
     }

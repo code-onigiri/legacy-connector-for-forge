@@ -29,7 +29,7 @@ public final class PerspectiveDraw1122 {
         protected Boolean computeValue(Class<?> type) {
             try {
                 var declared = type.getMethod("handlePerspective", ItemCameraTransforms.TransformType.class).getDeclaringClass();
-                return !declared.getName().startsWith("legacyconnector.") && !declared.getName().startsWith("org.kylepitcock.");
+                return !declared.getName().startsWith("legacyconnector.") && !declared.getName().startsWith("dev.modding.legacyconnector.");
             } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
                 return false;
             }
@@ -41,7 +41,7 @@ public final class PerspectiveDraw1122 {
         protected Boolean computeValue(Class<?> type) {
             try {
                 var declared = type.getMethod("getQuads", IBlockState.class, EnumFacing.class, long.class).getDeclaringClass();
-                return !declared.getName().startsWith("legacyconnector.") && !declared.getName().startsWith("org.kylepitcock.");
+                return !declared.getName().startsWith("legacyconnector.") && !declared.getName().startsWith("dev.modding.legacyconnector.");
             } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
                 return false;
             }

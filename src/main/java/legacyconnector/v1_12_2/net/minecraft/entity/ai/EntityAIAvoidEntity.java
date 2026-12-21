@@ -73,7 +73,7 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
 
     private static java.lang.reflect.Field toAvoidField() {
         try {
-            var f = net.minecraft.world.entity.ai.goal.AvoidEntityGoal.class.getDeclaredField("toAvoid");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.entity.ai.goal.AvoidEntityGoal.class, "toAvoid");
             f.setAccessible(true);
             return f;
         } catch (ReflectiveOperationException | RuntimeException e) {

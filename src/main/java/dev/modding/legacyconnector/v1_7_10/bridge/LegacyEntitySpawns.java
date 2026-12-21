@@ -232,7 +232,7 @@ public final class LegacyEntitySpawns {
             spawner.addProperty("maxCount", Math.max(Math.max(1, s.min()), s.max()));
             json.add("spawners", spawner);
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-            out.put("data/legacyconnector/forge/biome_modifiers/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json", () -> bytes);
+            out.put("data/legacyconnector/forge/biome_modifier/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json", () -> bytes);
         }
     }
 
@@ -314,7 +314,7 @@ public final class LegacyEntitySpawns {
     static void adoptCategory(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
         if (type == null || wanted == null || type.getCategory() == wanted) return;
         try {
-            java.lang.reflect.Field f = dev.modding.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(net.minecraft.world.entity.EntityType.class, "category");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.entity.EntityType.class, "category");
             dev.modding.legacyconnector.compat.jdk.ReflectionCompat.set(f, type, wanted);
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.warn("Could not set the spawn category of {}: {}", type, e.toString());

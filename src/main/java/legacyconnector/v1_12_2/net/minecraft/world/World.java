@@ -2959,7 +2959,7 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
         List<NextTickListEntry> out = new ArrayList<>();
         long now = s.getGameTime();
         try {
-            var field = net.minecraft.world.ticks.LevelTicks.class.getDeclaredField("allContainers");
+            var field = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.ticks.LevelTicks.class, "allContainers");
             field.setAccessible(true);
             @SuppressWarnings("unchecked")
             var containers = (it.unimi.dsi.fastutil.longs.Long2ObjectMap<net.minecraft.world.ticks.LevelChunkTicks<net.minecraft.world.level.block.Block>>) field.get(s.getBlockTicks());

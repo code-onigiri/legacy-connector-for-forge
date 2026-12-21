@@ -20,14 +20,6 @@ import org.spongepowered.asm.mixin.Mixin;
 @CoremodHook
 @Mixin(Entity.class)
 public abstract class EntityHook1122Mixin {
-    @Inject(method = "getGravity", at = @At("RETURN"), cancellable = true, require = 0)
-    private void legacyconnector$coremodGravityConstant1122(CallbackInfoReturnable<Double> cir) {
-        if (!CoremodSitesMore1122.gravityListed()) return;
-        double value = cir.getReturnValueD();
-        double changed = CoremodSitesMore1122.gravity((Entity) (Object) this, value);
-        if (changed != value) cir.setReturnValue(changed);
-    }
-
     @Inject(method = "spawnSprintParticle", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$coremodRunningParticles(CallbackInfo ci) {
         if (CoremodSitesMore1122.RUNNING_PARTICLES.listed() && !CoremodSitesMore1122.runningParticles((Entity) (Object) this)) ci.cancel();

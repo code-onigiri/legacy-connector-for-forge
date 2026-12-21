@@ -40,7 +40,7 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
     private static java.lang.reflect.Field cooldown() {
         if (cooldownField == null) {
             try {
-                var f = net.minecraft.world.level.block.entity.HopperBlockEntity.class.getDeclaredField("cooldownTime");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.block.entity.HopperBlockEntity.class, "cooldownTime");
                 f.setAccessible(true);
                 cooldownField = f;
             } catch (ReflectiveOperationException | RuntimeException e) {

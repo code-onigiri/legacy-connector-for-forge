@@ -105,7 +105,7 @@ public final class CuriosBaubles {
             JsonArray values = new JsonArray();
             e.getValue().forEach(values::add);
             tag.add("values", values);
-            put(out, "data/curios/tags/item/" + e.getKey() + ".json", tag);
+            put(out, "data/curios/tags/items/" + e.getKey() + ".json", tag);
         }
         JsonObject ring = new JsonObject();
         ring.addProperty("size", 2); // Baubles had two ring slots

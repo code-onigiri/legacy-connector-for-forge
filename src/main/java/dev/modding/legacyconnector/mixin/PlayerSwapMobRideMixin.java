@@ -14,7 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * head of each class that overrides it so that the forwarded call does not run a subclass remainder twice (see {@code PlayerSwapMobHurtMixin}).
  */
 @CoremodHook
-@Mixin(targets = {"net.minecraft.world.entity.Entity", "net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.monster.AbstractSkeleton"})
+@Mixin({
+        net.minecraft.world.entity.Entity.class,
+        net.minecraft.world.entity.LivingEntity.class,
+        net.minecraft.world.entity.monster.AbstractSkeleton.class
+    })
 public abstract class PlayerSwapMobRideMixin {
     @Inject(method = "rideTick", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapMobRideTick(CallbackInfo ci) {

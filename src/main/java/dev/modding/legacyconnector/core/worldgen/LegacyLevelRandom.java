@@ -48,7 +48,7 @@ public final class LegacyLevelRandom implements RandomSource {
         try {
             java.lang.reflect.Field f = randomField;
             if (f == null) {
-                f = net.minecraft.world.level.Level.class.getDeclaredField("random");
+                f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.Level.class, "random");
                 dev.modding.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(f, true);
                 randomField = f;
             }

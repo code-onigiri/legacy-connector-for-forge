@@ -41,8 +41,8 @@ public class RandomValueRange {
         }
         if (provider instanceof net.minecraft.world.level.storage.loot.providers.number.UniformGenerator u) {
             try {
-                var minF = net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class.getDeclaredField("min");
-                var maxF = net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class.getDeclaredField("max");
+                var minF = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class, "min");
+                var maxF = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class, "max");
                 minF.setAccessible(true);
                 maxF.setAccessible(true);
                 if (minF.get(u) instanceof net.minecraft.world.level.storage.loot.providers.number.ConstantValue min

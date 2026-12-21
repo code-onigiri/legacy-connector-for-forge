@@ -146,21 +146,35 @@ public final class CoremodSitesSprite {
         return frames > 1 ? after : null; // one frame: nothing to animate (1.7.10 likewise)
     }
 
-    /** 1.7.10's animation section of a loaded sprite: the modern section's frames as an explicit list (strip index, time), null without animation. */
+    /** 1.7.10's animation section of a loaded sprite: reconstructed from 1.20.1's {@code SpriteContents.animatedTexture}, null without animation. */
     private static AnimationMetadataSection legacyAnimation(net.minecraft.client.renderer.texture.SpriteContents contents, int w, int h, int frames) {
-        net.minecraft.client.resources.metadata.animation.AnimationMetadataSection section = null;
         try {
-            var f = net.minecraft.client.renderer.texture.SpriteContents.class.getDeclaredField("metadata");
-            f.setAccessible(true);
-            if (f.get(contents) instanceof net.minecraft.client.resources.metadata.animation.AnimationMetadataSection a) section = a;
+            Object animated = dev.modding.legacyconnector.core.util.SrgReflect.field(
+                    net.minecraft.client.renderer.texture.SpriteContents.class, "animatedTexture").get(contents);
+            if (animated == null) return null;
+            Object rawFrames = dev.modding.legacyconnector.core.util.SrgReflect.field(animated.getClass(), "frames").get(animated);
+            if (!(rawFrames instanceof List<?> frameInfos) || frameInfos.isEmpty()) return null;
+            List<AnimationFrame> list = new ArrayList<>(frameInfos.size());
+            int defaultTime = 1;
+            java.lang.reflect.Field indexField = null;
+            java.lang.reflect.Field timeField = null;
+            for (int i = 0; i < frameInfos.size(); i++) {
+                Object fi = frameInfos.get(i);
+                if (fi == null) continue;
+                if (indexField == null) {
+                    indexField = dev.modding.legacyconnector.core.util.SrgReflect.field(fi.getClass(), "index");
+                    timeField = dev.modding.legacyconnector.core.util.SrgReflect.field(fi.getClass(), "time");
+                }
+                int idx = indexField.getInt(fi);
+                int time = timeField.getInt(fi);
+                if (i == 0 && time > 0) defaultTime = time;
+                list.add(new AnimationFrame(idx, time));
+            }
+            if (list.isEmpty()) for (int i = 0; i < frames; i++) list.add(new AnimationFrame(i));
+            return new AnimationMetadataSection(list, w, h, defaultTime);
         } catch (ReflectiveOperationException ignored) {
+            return null;
         }
-        if (section == null) return null;
-        int time = section.getDefaultFrameTime();
-        List<AnimationFrame> list = new ArrayList<>();
-        section.forEachFrame((index, frameTime) -> list.add(new AnimationFrame(index, frameTime)));
-        if (list.isEmpty()) for (int i = 0; i < frames; i++) list.add(new AnimationFrame(i));
-        return new AnimationMetadataSection(list, w, h, time);
     }
 
     /** (strip index, time) of each listed frame, to see whether a hook changed the list in place. */

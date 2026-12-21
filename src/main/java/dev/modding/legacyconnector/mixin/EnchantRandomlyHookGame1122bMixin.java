@@ -22,12 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @CoremodHook
 @Mixin(EnchantRandomlyFunction.class)
 public abstract class EnchantRandomlyHookGame1122bMixin {
-    @Shadow @Final private Optional<HolderSet<Enchantment>> options;
+    @Shadow @Final java.util.List<Enchantment> enchantments;
 
     @Inject(method = "run", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$coremodG2bEnchantRandomly(ItemStack stack, LootContext context, CallbackInfoReturnable<ItemStack> cir) {
         if (!CoremodSitesGame1122b.ENCHANT_RANDOMLY.listed()) return;
-        ItemStack result = CoremodSitesGame1122b.enchantRandomly(stack, context, options);
+        ItemStack result = CoremodSitesGame1122b.enchantRandomly(stack, context, enchantments);
         if (result != null) cir.setReturnValue(result);
     }
 }

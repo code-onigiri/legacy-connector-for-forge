@@ -130,7 +130,7 @@ public final class LegacyOverrideLookup1122 {
         if (!connectorBoundary) return type == Block.class || type == Item.class || type == ItemBlock.class;
         String name = type.getName();
         return name.startsWith("legacyconnector.") || name.startsWith("legacyconnector_synth.")
-                || name.startsWith("org.kylepitcock.");
+                || name.startsWith("dev.modding.legacyconnector.");
     }
 
     private static Index index(Class<?> type) {

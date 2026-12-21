@@ -155,7 +155,7 @@ public final class LegacySoundFiles {
         if (events.isEmpty()) return 0;
         Map<ResourceLocation, WeighedSoundEvents> registry;
         try {
-            Field f = SoundManager.class.getDeclaredField("registry");
+            Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(SoundManager.class, "registry");
             f.setAccessible(true);
             registry = (Map<ResourceLocation, WeighedSoundEvents>) f.get(manager);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -247,7 +247,7 @@ public final class LegacySoundFiles {
             if (soundCacheField == null) {
                 Field found = null;
                 try {
-                    found = SoundManager.class.getDeclaredField("soundCache");
+                    found = dev.modding.legacyconnector.core.util.SrgReflect.field(SoundManager.class, "soundCache");
                 } catch (NoSuchFieldException e) {
                     for (Field f : SoundManager.class.getDeclaredFields()) {
                         if (Map.class.isAssignableFrom(f.getType()) && f.getGenericType().getTypeName().contains(Resource.class.getName())) found = f;

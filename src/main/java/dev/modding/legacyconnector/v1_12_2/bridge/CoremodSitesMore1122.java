@@ -454,6 +454,18 @@ public final class CoremodSitesMore1122 {
     public static final Site TARGET_DAMAGED = CoremodSites.site("effects of an attacker that hit", new Class<?>[] {LIVING, ENTITY},
             MC + "enchantment/EnchantmentHelper.func_151385_b(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/entity/Entity;)V#tail").returns(void.class);
 
+    public static void userHurt(LivingEntity hurt, Entity attacker) {
+        if (hurt == null || attacker == null || !USER_HURT.active()) return;
+        Object a = EntityBridge1122.wrap(hurt), b = EntityBridge1122.wrap(attacker);
+        if (a != null && b != null) USER_HURT.fire(a, b);
+    }
+
+    public static void targetDamaged(LivingEntity attacker, Entity target) {
+        if (attacker == null || target == null || !TARGET_DAMAGED.active()) return;
+        Object a = EntityBridge1122.wrap(attacker), b = EntityBridge1122.wrap(target);
+        if (a != null && b != null) TARGET_DAMAGED.fire(a, b);
+    }
+
     public static void postAttack(Entity target, net.minecraft.world.damagesource.DamageSource source) {
         Entity attacker = source.getEntity();
         if (attacker == null) return;

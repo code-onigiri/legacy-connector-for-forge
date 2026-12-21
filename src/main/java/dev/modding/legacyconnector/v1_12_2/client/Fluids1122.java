@@ -70,8 +70,8 @@ public final class Fluids1122 {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
             ResourceLocation fluidId = BuiltInRegistries.FLUID.getKey(fluid);
             com.google.gson.JsonObject model = new com.google.gson.JsonObject();
-            model.addProperty("parent", "neoforge:item/bucket");
-            model.addProperty("loader", "neoforge:fluid_container");
+            model.addProperty("parent", "forge:item/bucket");
+            model.addProperty("loader", "forge:fluid_container");
             model.addProperty("fluid", fluidId.toString());
             byte[] bytes = model.toString().getBytes(StandardCharsets.UTF_8);
             out.put("assets/" + id.getNamespace() + "/models/item/" + id.getPath() + ".json", () -> bytes);

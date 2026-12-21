@@ -265,7 +265,7 @@ public final class LegacyProgramShader extends ShaderInstance {
         try {
             java.lang.reflect.Field f = shaderLightDirections;
             if (f == null) {
-                f = RenderSystem.class.getDeclaredField("shaderLightDirections");
+                f = dev.modding.legacyconnector.core.util.SrgReflect.field(RenderSystem.class, "shaderLightDirections");
                 f.setAccessible(true);
                 shaderLightDirections = f;
             }

@@ -52,11 +52,11 @@ public final class LegacySoundSources {
         if (reflectionFailed) return null;
         try {
             if (engineField == null) {
-                engineField = net.minecraft.client.sounds.SoundManager.class.getDeclaredField("soundEngine");
+                engineField = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.sounds.SoundManager.class, "soundEngine");
                 engineField.setAccessible(true);
-                accessField = SoundEngine.class.getDeclaredField("channelAccess");
+                accessField = dev.modding.legacyconnector.core.util.SrgReflect.field(SoundEngine.class, "channelAccess");
                 accessField.setAccessible(true);
-                loadedField = SoundEngine.class.getDeclaredField("loaded");
+                loadedField = dev.modding.legacyconnector.core.util.SrgReflect.field(SoundEngine.class, "loaded");
                 loadedField.setAccessible(true);
             }
             if (lastEngine != null) return lastEngine;

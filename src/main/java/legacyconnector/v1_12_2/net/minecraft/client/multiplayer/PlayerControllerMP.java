@@ -40,7 +40,7 @@ public class PlayerControllerMP {
         var m = mode();
         if (m == null) return fallback;
         try {
-            var f = net.minecraft.client.multiplayer.MultiPlayerGameMode.class.getDeclaredField(name);
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.multiplayer.MultiPlayerGameMode.class, name);
             f.setAccessible(true);
             @SuppressWarnings("unchecked")
             T v = (T) f.get(m);
@@ -63,7 +63,7 @@ public class PlayerControllerMP {
         var m = mode();
         if (m == null) return;
         try {
-            var f = net.minecraft.client.multiplayer.MultiPlayerGameMode.class.getDeclaredField("carriedIndex");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.multiplayer.MultiPlayerGameMode.class, "carriedIndex");
             f.setAccessible(true);
             f.setInt(m, v);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -289,7 +289,7 @@ public class PlayerControllerMP {
         var m = mode();
         if (m == null) return;
         try {
-            var f = net.minecraft.client.multiplayer.MultiPlayerGameMode.class.getDeclaredField("destroyDelay");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.multiplayer.MultiPlayerGameMode.class, "destroyDelay");
             f.setAccessible(true);
             f.setInt(m, v);
         } catch (ReflectiveOperationException | RuntimeException e) {

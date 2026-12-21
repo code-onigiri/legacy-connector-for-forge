@@ -158,7 +158,7 @@ final class SplitPackageResolver {
             if (!Files.isRegularFile(p)) continue;
             String name = p.getFileName().toString();
             // the game and its loader: their packages are never bundled by a legacy mod, and reading them costs the most
-            if (name.startsWith("neoforge-") || name.startsWith("minecraft-") || name.startsWith("client-") || name.startsWith("server-")) continue;
+            if (name.startsWith("forge-") || name.startsWith("neoforge-") || name.startsWith("minecraft-") || name.startsWith("client-") || name.startsWith("server-")) continue;
             try {
                 out.addAll(classPackages(p));
             } catch (IOException | RuntimeException ignored) {

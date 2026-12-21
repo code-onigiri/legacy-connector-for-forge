@@ -37,7 +37,7 @@ public class TileEntityBeacon extends TileEntity implements dev.modding.legacyco
     public void mcc$refresh() {
         if (mcc$beacon == null) return;
         try {
-            var f = net.minecraft.world.level.block.entity.BeaconBlockEntity.class.getDeclaredField("levels");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.block.entity.BeaconBlockEntity.class, "levels");
             f.setAccessible(true);
             levels = f.getInt(mcc$beacon);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -55,7 +55,7 @@ public class TileEntityBeacon extends TileEntity implements dev.modding.legacyco
         if (id == 0) return levels;
         if (id != 1 && id != 2 || mcc$beacon == null) return 0;
         try {
-            var f = net.minecraft.world.level.block.entity.BeaconBlockEntity.class.getDeclaredField(id == 1 ? "primaryPower" : "secondaryPower");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.block.entity.BeaconBlockEntity.class, id == 1 ? "primaryPower" : "secondaryPower");
             f.setAccessible(true);
             var holder = (net.minecraft.core.Holder<?>) f.get(mcc$beacon);
             if (holder == null || !(holder.value() instanceof net.minecraft.world.effect.MobEffect effect)) return 0;

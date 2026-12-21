@@ -75,8 +75,8 @@ public final class VanillaRecipes1710 {
         if (!ids.isEmpty()) LOG.info("Took {} crafting recipe(s) legacy mods removed out of the game", ids.size());
     }
 
-    /** The body of a disabled recipe. */
-    static final String DISABLED = "{\"neoforge:conditions\":[{\"type\":\"neoforge:false\"}]}";
+    /** The body of a disabled recipe (Forge 1.20.1 condition format). */
+    static final String DISABLED = "{\"conditions\":[{\"type\":\"forge:false\"}]}";
 
     /**
      * The game's crafting recipes as legacy recipe objects (empty until a server's recipe manager holds them): vanilla's and those of modern

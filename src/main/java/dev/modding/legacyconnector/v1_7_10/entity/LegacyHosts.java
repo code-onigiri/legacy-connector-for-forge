@@ -231,18 +231,16 @@ public final class LegacyHosts {
         }
     }
 
-    /** NeoForge's EntityType asks {@code trackDeltasSupplier} (a final field set by the builder) whether velocity updates are sent. */
+    /** Forge 1.20.1's EntityType asks {@code velocityUpdateSupplier} (a final field set by the builder) whether velocity updates are sent. */
     private static void patchVelocity(EntityType<?> type, boolean velocity) throws ReflectiveOperationException {
-        java.lang.reflect.Field f = EntityType.class.getDeclaredField("trackDeltasSupplier");
-        f.setAccessible(true);
+        java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(EntityType.class, "velocityUpdateSupplier");
         java.util.function.Predicate<EntityType<?>> p = t -> velocity;
-        f.set(type, p);
+        dev.modding.legacyconnector.compat.jdk.ReflectionCompat.set(f, type, p);
     }
 
     private static void patchInt(EntityType<?> type, String field, int value) throws ReflectiveOperationException {
-        java.lang.reflect.Field f = EntityType.class.getDeclaredField(field);
-        f.setAccessible(true);
-        f.setInt(type, value);
+        java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(EntityType.class, field);
+        dev.modding.legacyconnector.compat.jdk.ReflectionCompat.setInt(f, type, value);
     }
 
     /** Untracked types for legacy entity classes no mod registered (not saved with the world). */
@@ -517,7 +515,7 @@ public final class LegacyHosts {
     private static boolean scanOverrides(Class<?> cls, String name, Class<?>[] params) {
         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
             String cn = c.getName();
-            if (cn.startsWith("legacyconnector.") || cn.startsWith("legacyconnector_synth.") || cn.startsWith("org.kylepitcock.")) return false;
+            if (cn.startsWith("legacyconnector.") || cn.startsWith("legacyconnector_synth.") || cn.startsWith("dev.modding.legacyconnector.")) return false;
             try {
                 c.getDeclaredMethod(name, params);
                 return true;

@@ -48,11 +48,11 @@ public final class LegacySoundSystem1122 implements Library.Backend {
         if (reflectionFailed) return;
         try {
             if (engineField == null) {
-                engineField = net.minecraft.client.sounds.SoundManager.class.getDeclaredField("soundEngine");
+                engineField = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.sounds.SoundManager.class, "soundEngine");
                 engineField.setAccessible(true);
-                channelsField = net.minecraft.client.sounds.SoundEngine.class.getDeclaredField("instanceToChannel");
+                channelsField = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.sounds.SoundEngine.class, "instanceToChannel");
                 channelsField.setAccessible(true);
-                sourceField = com.mojang.blaze3d.audio.Channel.class.getDeclaredField("source");
+                sourceField = dev.modding.legacyconnector.core.util.SrgReflect.field(com.mojang.blaze3d.audio.Channel.class, "source");
                 sourceField.setAccessible(true);
             }
             Object engine = engineField.get(Minecraft.getInstance().getSoundManager());

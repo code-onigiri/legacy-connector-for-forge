@@ -42,7 +42,7 @@ public final class Dispensers1122 {
             if (item != null && item.mcc$vanillaModern != null) {
                 DispenseItemBehavior modern = null;
                 try {
-                    var f = DispenserBlock.class.getDeclaredField("DISPENSER_REGISTRY");
+                    var f = dev.modding.legacyconnector.core.util.SrgReflect.field(DispenserBlock.class, "DISPENSER_REGISTRY");
                     f.setAccessible(true);
                     @SuppressWarnings("unchecked")
                     var reg = (Map<net.minecraft.world.item.Item, DispenseItemBehavior>) f.get(null);

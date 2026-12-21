@@ -81,7 +81,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
 
     private static synchronized java.lang.reflect.Field mcc$clickCount() throws ReflectiveOperationException {
         if (clickCount == null) {
-            java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("clickCount");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(KeyMapping.class, "clickCount");
             f.setAccessible(true);
             clickCount = f;
         }

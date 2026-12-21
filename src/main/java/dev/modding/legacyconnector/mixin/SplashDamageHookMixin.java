@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * themselves. A no-op without such hooks.
  */
 @CoremodHook
-@Mixin(targets = "net.minecraft.world.effect.HealOrHarmMobEffect")
+@Mixin(MobEffect.class)
 public abstract class SplashDamageHookMixin {
     @WrapOperation(method = "applyInstantenousEffect", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"), require = 0)

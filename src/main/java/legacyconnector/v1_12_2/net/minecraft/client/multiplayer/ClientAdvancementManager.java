@@ -26,7 +26,7 @@ public class ClientAdvancementManager {
         var modern = modern();
         if (modern == null) return out;
         try {
-            var f = net.minecraft.client.multiplayer.ClientAdvancements.class.getDeclaredField("progress");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.multiplayer.ClientAdvancements.class, "progress");
             f.setAccessible(true);
             var map = (Map<net.minecraft.advancements.Advancement, net.minecraft.advancements.AdvancementProgress>) f.get(modern);
             map.forEach((a, p) -> out.put(Advancement.mcc$of(a), new AdvancementProgress(p)));

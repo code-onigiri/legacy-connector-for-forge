@@ -576,7 +576,7 @@ public abstract class EntityLivingBase extends Entity {
     private static java.lang.reflect.Field lastPos() {
         if (lastPosField == null) {
             try {
-                var f = LivingEntity.class.getDeclaredField("lastPos");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(LivingEntity.class, "lastPos");
                 f.setAccessible(true);
                 lastPosField = f;
             } catch (ReflectiveOperationException | RuntimeException e) {
@@ -618,7 +618,7 @@ public abstract class EntityLivingBase extends Entity {
         if (l == null) return;
         var method = MODERN_STEPS.computeIfAbsent(name, n -> {
             try {
-                var found = LivingEntity.class.getDeclaredMethod(n);
+                var found = dev.modding.legacyconnector.core.util.SrgReflect.method(LivingEntity.class, n);
                 found.setAccessible(true);
                 return java.util.Optional.of(found);
             } catch (ReflectiveOperationException | RuntimeException e) {
@@ -801,9 +801,9 @@ public abstract class EntityLivingBase extends Entity {
                 java.lang.reflect.Method m = MCC$JUMP_FROM_GROUND;
                 if (m == null) {
                     try {
-                        m = LivingEntity.class.getDeclaredMethod("jumpFromGround");
+                        m = dev.modding.legacyconnector.core.util.SrgReflect.method(LivingEntity.class, "jumpFromGround");
                     } catch (NoSuchMethodException ignored) {
-                        m = LivingEntity.class.getDeclaredMethod("m_6135_");
+                        m = dev.modding.legacyconnector.core.util.SrgReflect.method(LivingEntity.class, "m_6135_");
                     }
                     m.setAccessible(true);
                     MCC$JUMP_FROM_GROUND = m;

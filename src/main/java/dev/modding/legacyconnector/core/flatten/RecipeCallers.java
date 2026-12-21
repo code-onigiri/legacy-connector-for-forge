@@ -18,7 +18,7 @@ public final class RecipeCallers {
             String method = f.getMethodName();
             if (method.equals("matches") || method.startsWith("getRecipe") || method.startsWith("findRecipe") || method.startsWith("getMatchingRecipe")) return true;
             String type = f.getClassName();
-            if (type.startsWith("legacyconnector.") || type.startsWith("org.kylepitcock.") || type.startsWith("java.") || type.startsWith("net.minecraft.")) return false;
+            if (type.startsWith("legacyconnector.") || type.startsWith("dev.modding.legacyconnector.") || type.startsWith("java.") || type.startsWith("net.minecraft.")) return false;
             return type.substring(type.lastIndexOf('.') + 1).contains("Recipe");
         }));
     }

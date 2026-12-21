@@ -15,7 +15,7 @@ import dev.modding.legacyconnector.core.Ids;
 
 /**
  * Forge 1.12.2 OBJ models named in blockstates and item model registrations ({@code "model": "mod:thing.obj"}) become models of
- * NeoForge's own OBJ loader: a generated JSON model ({@code "loader": "neoforge:obj"}) pointing at the mod's .obj file, with the
+ * NeoForge's own OBJ loader: a generated JSON model ({@code "loader": "forge:obj"}) pointing at the mod's .obj file, with the
  * material library rewritten to modern sprite names (and to the blockstate's texture overrides, which 1.12 keyed by material name).
  * Textures outside the atlas folders are collected in {@link #TEXTURES} for the client to add to the block atlas.
  */
@@ -43,7 +43,7 @@ public final class ObjAssets1122 {
     public static String model(String namespace, String objPath, JsonObject textures, JsonObject custom, String key, Map<String, Supplier<byte[]>> out) {
         String base = "lc1122/obj/" + Ids.normalizePath(objPath.replace('.', '_')) + (key == null ? "" : "_" + Ids.normalizePath(key));
         JsonObject model = new JsonObject();
-        model.addProperty("loader", "neoforge:obj");
+        model.addProperty("loader", "forge:obj");
         model.addProperty("model", namespace + ":models/" + lowercaseMtllib(namespace, objPath, out));
         boolean flip = custom != null && custom.has("flip-v") && custom.get("flip-v").isJsonPrimitive() && custom.get("flip-v").getAsBoolean();
         model.addProperty("flip_v", flip);

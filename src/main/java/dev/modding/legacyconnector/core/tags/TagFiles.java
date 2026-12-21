@@ -26,7 +26,20 @@ public final class TagFiles {
      * @param kind the tag directory: {@code item}, {@code block}, {@code entity_type}, {@code fluid}
      * @param tag  the tag id, {@code namespace:path}
      */
+    public static String normalizeKind(String kind) {
+        if (kind == null) return "items";
+        return switch (kind) {
+            case "item" -> "items";
+            case "block" -> "blocks";
+            case "fluid" -> "fluids";
+            case "entity_type" -> "entity_types";
+            case "game_event" -> "game_events";
+            default -> kind;
+        };
+    }
+
     public static void add(Map<String, Supplier<byte[]>> out, String kind, String tag, Collection<String> ids) {
+        kind = normalizeKind(kind);
         int colon = tag.indexOf(':');
         String ns = colon < 0 ? "minecraft" : tag.substring(0, colon);
         String path = colon < 0 ? tag : tag.substring(colon + 1);
@@ -71,6 +84,7 @@ public final class TagFiles {
 
     /** The ids a tag file lists (references as {@code #tag}); empty when there is no such file. For tests and diagnostics. */
     public static java.util.Set<String> read(Map<String, Supplier<byte[]>> out, String kind, String tag) {
+        kind = normalizeKind(kind);
         int colon = tag.indexOf(':');
         Supplier<byte[]> s = out.get("data/" + tag.substring(0, colon) + "/tags/" + kind + "/" + tag.substring(colon + 1) + ".json");
         java.util.Set<String> ids = new java.util.LinkedHashSet<>();

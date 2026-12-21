@@ -512,12 +512,12 @@ public final class CoremodSitesGame1122b {
 
     /** {@link #ENCHANT_RANDOMLY} in the game's loot function: the hook's stack, or null for the game's own. An empty choice means every enchantment (as in 1.12). */
     public static net.minecraft.world.item.ItemStack enchantRandomly(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.storage.loot.LootContext context,
-            java.util.Optional<net.minecraft.core.HolderSet<net.minecraft.world.item.enchantment.Enchantment>> options) {
+            java.util.List<net.minecraft.world.item.enchantment.Enchantment> options) {
         if (!ENCHANT_RANDOMLY.listed() || !ENCHANT_RANDOMLY.active()) return null;
         List<legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> legacy = new ArrayList<>();
-        if (options != null && options.isPresent()) {
-            for (Holder<net.minecraft.world.item.enchantment.Enchantment> h : options.get()) {
-                var e = legacyEnchantment(h);
+        if (options != null && !options.isEmpty()) {
+            for (net.minecraft.world.item.enchantment.Enchantment ench : options) {
+                var e = legacyEnchantment(Holder.direct(ench));
                 if (e != null) legacy.add(e);
             }
             if (legacy.isEmpty()) return null; // none of them has a 1.12 counterpart: the game's own choice

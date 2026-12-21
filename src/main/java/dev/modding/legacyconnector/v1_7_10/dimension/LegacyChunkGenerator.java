@@ -280,7 +280,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         protected Boolean computeValue(Class<?> type) {
             try {
                 Class<?> declaring = type.getMethod("findClosestStructure", World.class, String.class, int.class, int.class, int.class).getDeclaringClass();
-                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("dev.modding.legacyconnector.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
             }
@@ -297,7 +297,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         protected Boolean computeValue(Class<?> type) {
             try {
                 Class<?> declaring = type.getMethod("getSeed").getDeclaringClass();
-                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("dev.modding.legacyconnector.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
             }
@@ -362,7 +362,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             boolean own = false;
             try {
                 Class<?> declaring = provider.getClass().getMethod("recreateStructures", int.class, int.class).getDeclaringClass();
-                own = !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+                own = !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("dev.modding.legacyconnector.");
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 // no such method: nothing to call
             }

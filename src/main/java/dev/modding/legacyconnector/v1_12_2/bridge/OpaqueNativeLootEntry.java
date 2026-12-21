@@ -34,8 +34,8 @@ public final class OpaqueNativeLootEntry extends LootEntry {
             throws ReflectiveOperationException {
         int weight = 1, quality = 0;
         if (entry instanceof LootPoolSingletonContainer) {
-            var w = LootPoolSingletonContainer.class.getDeclaredField("weight");
-            var q = LootPoolSingletonContainer.class.getDeclaredField("quality");
+            var w = dev.modding.legacyconnector.core.util.SrgReflect.field(LootPoolSingletonContainer.class, "weight");
+            var q = dev.modding.legacyconnector.core.util.SrgReflect.field(LootPoolSingletonContainer.class, "quality");
             w.setAccessible(true);
             q.setAccessible(true);
             weight = w.getInt(entry);

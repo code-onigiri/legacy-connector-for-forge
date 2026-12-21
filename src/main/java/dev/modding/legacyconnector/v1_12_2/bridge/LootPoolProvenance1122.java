@@ -86,7 +86,7 @@ public final class LootPoolProvenance1122 {
             if (current.get(i) != frame.pools.get(i) || !raw.get(i).isJsonObject()) return null;
             JsonObject pool = raw.get(i).getAsJsonObject();
             // Conditions can remove pools before the codec assigns names; do not infer their positions.
-            if (pool.has("neoforge:conditions") || pool.has("conditions") && !pool.get("conditions").isJsonArray()) return null;
+            if (pool.has("forge:conditions") || pool.has("neoforge:conditions") || (pool.has("conditions") && !pool.get("conditions").isJsonArray())) return null;
             String nativeName = current.get(i).getName();
             if (pool.has("name")) {
                 if (!pool.get("name").isJsonPrimitive() || !pool.get("name").getAsJsonPrimitive().isString()) return null;

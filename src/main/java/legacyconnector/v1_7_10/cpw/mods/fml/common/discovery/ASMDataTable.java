@@ -9,7 +9,7 @@ import java.util.Set;
 import net.minecraftforge.fml.ModList;
 
 /**
- * FML's annotation index over all mods, built from NeoForge's scan data. Legacy annotation names are accepted both
+ * FML's annotation index over all mods, built from Forge's scan data. Legacy annotation names are accepted both
  * as written by the mod ("cpw.mods.fml.common.Mod$Instance") and as relocated into the shim.
  */
 public class ASMDataTable {
@@ -66,39 +66,9 @@ public class ASMDataTable {
         return internalName == null || CLASS_FILE.matcher(internalName + ".class").matches();
     }
 
-    /** NeoForge's scan data holds its own enum holders; legacy code casts them to FML's (or to an accessor mixin of FML's). */
+    /** Forge's scan data holds its own enum holders; legacy code casts them to FML's (or to an accessor mixin of FML's). */
     private static Map<String, Object> convert(Map<String, Object> data) {
-        Map<String, Object> out = new HashMap<>();
-        for (var e : data.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
-        return out;
-    }
-
-    private static Object convertValue(Object v) {
-        if (v != null && v.getClass().getName().endsWith("$EnumHolder")) {
-            try {
-                String desc = (String) v.getClass().getMethod("getDesc").invoke(v);
-                String val = (String) v.getClass().getMethod("getValue").invoke(v);
-                return new legacyconnector.v1_7_10.cpw.mods.fml.common.discovery.asm.ModAnnotation.EnumHolder(desc, val);
-            } catch (ReflectiveOperationException ignored) {
-                try {
-                    String desc = (String) v.getClass().getMethod("desc").invoke(v);
-                    String val = (String) v.getClass().getMethod("value").invoke(v);
-                    return new legacyconnector.v1_7_10.cpw.mods.fml.common.discovery.asm.ModAnnotation.EnumHolder(desc, val);
-                } catch (ReflectiveOperationException ignored2) {
-                }
-            }
-        }
-        if (v instanceof java.util.List<?> list) {
-            java.util.List<Object> out = new java.util.ArrayList<>();
-            for (Object o : list) out.add(convertValue(o));
-            return out;
-        }
-        if (v instanceof Map<?, ?> map) {
-            Map<Object, Object> out = new HashMap<>();
-            for (var e : map.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
-            return out;
-        }
-        return v;
+        return dev.modding.legacyconnector.core.util.ModScanAnnotations.convert(data, legacyconnector.v1_7_10.cpw.mods.fml.common.discovery.asm.ModAnnotation.EnumHolder::new);
     }
 
     public Set<ASMData> getAll(String annotation) {

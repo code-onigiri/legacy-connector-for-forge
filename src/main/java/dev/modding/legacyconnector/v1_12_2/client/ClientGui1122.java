@@ -122,7 +122,7 @@ public final class ClientGui1122 {
     private static net.minecraft.client.gui.screens.Screen adoptedStandIn(Minecraft mc, GuiScreen screen) {
         Class<?> c = screen.getClass();
         if (mc.player == null || !(screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiContainerCreative)
-                || c.getName().startsWith("legacyconnector.") || c.getName().startsWith("org.kylepitcock.")) {
+                || c.getName().startsWith("legacyconnector.") || c.getName().startsWith("dev.modding.legacyconnector.")) {
             return null;
         }
         for (Class<?> k = c; k != null && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {

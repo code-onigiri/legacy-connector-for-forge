@@ -54,7 +54,7 @@ public final class SecondWorldView {
         try {
             com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
             ps.last().pose().set(modelView);
-            var m = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredMethod("renderChunkLayer",
+            var m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.client.renderer.LevelRenderer.class, "renderChunkLayer",
                     RenderType.class, com.mojang.blaze3d.vertex.PoseStack.class, double.class, double.class, double.class, Matrix4f.class);
             m.setAccessible(true);
             m.invoke(mc.levelRenderer, type, ps, x, y, z, projection);

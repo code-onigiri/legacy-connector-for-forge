@@ -224,31 +224,23 @@ public final class RecipeRewrites {
         return t;
     }
 
-    /** Replaces the result's item ({@code result.id}) by its swap; the result's components are dropped. */
+    /** Replaces the result's item ({@code result.item} / {@code result.id}) by its swap; the result's NBT/components are dropped. */
     static boolean swapResult(JsonObject recipe, Map<String, String> results) {
         if (!recipe.has("result") || !recipe.get("result").isJsonObject()) return false;
         JsonObject result = recipe.getAsJsonObject("result");
-        if (!result.has("id") || !result.get("id").isJsonPrimitive()) return false;
-        String to = results.get(result.get("id").getAsString());
+        String key = result.has("item") && result.get("item").isJsonPrimitive() ? "item"
+                : result.has("id") && result.get("id").isJsonPrimitive() ? "id" : null;
+        if (key == null) return false;
+        String to = results.get(result.get(key).getAsString());
         if (to == null) return false;
-        result.addProperty("id", to);
+        result.addProperty(key, to);
+        result.remove("nbt");
         result.remove("components");
         return true;
     }
 
     private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
-        JsonObject json = new JsonObject();
-        json.addProperty("replace", false);
-        JsonArray values = new JsonArray();
-        for (String id : ids) {
-            JsonObject v = new JsonObject();
-            v.addProperty("id", id);
-            v.addProperty("required", false);
-            values.add(v);
-        }
-        json.add("values", values);
-        byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-        out.put("data/" + tag.getNamespace() + "/tags/" + kind + "/" + tag.getPath() + ".json", () -> bytes);
+        dev.modding.legacyconnector.core.tags.TagFiles.add(out, kind, tag.toString(), ids);
     }
 
     /** Tests: forget every declaration. */

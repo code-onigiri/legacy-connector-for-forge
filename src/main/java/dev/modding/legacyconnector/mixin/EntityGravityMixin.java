@@ -14,18 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Entity.class)
 public abstract class EntityGravityMixin {
-    @Inject(method = "getGravity", at = @At("RETURN"), cancellable = true, require = 0)
-    private void legacyconnector$fiskHeroesGravity(CallbackInfoReturnable<Double> cir) {
-        double result = cir.getReturnValueD();
-        Entity self = (Entity) (Object) this;
-        double scaled = dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.GRAVITY.listed() ? dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.gravity(self, result)
-                : dev.modding.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.gravity(self, result);
-        // the constants themselves (hooks that stand in for 0.08, 0.04, 0.05)
-        if (dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.gravityConstantListed()) scaled = dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.gravityConstant(self, scaled);
-        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122.gravityConstantListed()) scaled = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122.gravityConstant(self, scaled);
-        if (scaled != result) cir.setReturnValue(scaled);
-    }
-
     /** Coremod hook site (generic, {@code CoremodSites.STEP_DISTANCE}): the length of a footstep (the 1 of {@code distance + 1} in 1.7.10's {@code moveEntity}). */
     @Inject(method = "nextStep", at = @At("RETURN"), cancellable = true, require = 0)
     private void legacyconnector$coremodStepDistance(CallbackInfoReturnable<Float> cir) {

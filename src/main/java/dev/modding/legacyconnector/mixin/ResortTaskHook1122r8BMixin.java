@@ -16,13 +16,14 @@ import org.spongepowered.asm.mixin.injection.At;
  * Sodium the vanilla task does not run and nothing fires. A no-op without such a hook.
  */
 @CoremodHook
-@Mixin(targets = "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderSection$ResortTransparencyTask")
+@Mixin(targets = "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderChunk$ResortTransparencyTask")
 public abstract class ResortTaskHook1122r8BMixin {
     @WrapOperation(method = "doTask", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderSection;createVertexSorting()Lcom/mojang/blaze3d/vertex/VertexSorting;"),
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk;beginLayer(Lcom/mojang/blaze3d/vertex/BufferBuilder;)V"),
             require = 0)
-    private VertexSorting legacyconnector$coremodR8Resort(ChunkRenderDispatcher.RenderChunk section, Operation<VertexSorting> original) {
+    private void legacyconnector$coremodR8Resort(ChunkRenderDispatcher.RenderChunk section, com.mojang.blaze3d.vertex.BufferBuilder builder,
+            Operation<Void> original) {
         if (CoremodSitesR8B1122.RESORT.listed()) CoremodSitesR8B1122.resorted(section);
-        return original.call(section);
+        original.call(section, builder);
     }
 }

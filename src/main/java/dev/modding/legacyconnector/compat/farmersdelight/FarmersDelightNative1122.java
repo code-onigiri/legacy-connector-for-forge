@@ -91,7 +91,7 @@ public final class FarmersDelightNative1122 {
                 JsonObject json = cookingRecipe(r);
                 if (json == null) continue;
                 String id = path(call(r, "getRecipeId"), n);
-                put(out, "data/legacyconnector/recipe/farmersdelight_legacy/cooking/" + id + ".json", json);
+                put(out, "data/legacyconnector/recipes/farmersdelight_legacy/cooking/" + id + ".json", json);
                 n++;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 LOG.debug("Cooking pot recipe {} skipped: {}", r, ex.toString());
@@ -101,8 +101,8 @@ public final class FarmersDelightNative1122 {
     }
 
     private static JsonObject cookingRecipe(Object r) throws ReflectiveOperationException {
-        JsonObject result = stackJson(call(r, "getResultStack"), "id");
-        if (result == null || ownItem(result.get("id").getAsString())) return null;
+        JsonObject result = stackJson(call(r, "getResultStack"), "item");
+        if (result == null || ownItem(result.get("item").getAsString())) return null;
         JsonArray ingredients = new JsonArray();
         Object entries = call(r, "getIngredients");
         if (entries instanceof Collection<?> list) {
@@ -122,7 +122,7 @@ public final class FarmersDelightNative1122 {
         Object time = call(r, "getCookTime");
         if (time instanceof Integer t && t > 0) o.addProperty("cookingtime", t);
         if (Boolean.TRUE.equals(call(r, "hasContainerDefinition"))) {
-            JsonObject container = stackJson(call(r, "getOutputContainer"), "id");
+            JsonObject container = stackJson(call(r, "getOutputContainer"), "item");
             if (container != null) o.add("container", container);
         }
         o.addProperty("recipe_book_tab", "meals");
@@ -162,7 +162,7 @@ public final class FarmersDelightNative1122 {
             try {
                 JsonObject json = cuttingRecipe(v);
                 if (json == null) continue;
-                put(out, "data/legacyconnector/recipe/farmersdelight_legacy/cutting/" + path(call(v, "getRecipeId"), n) + ".json", json);
+                put(out, "data/legacyconnector/recipes/farmersdelight_legacy/cutting/" + path(call(v, "getRecipeId"), n) + ".json", json);
                 n++;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 LOG.debug("Cutting board recipe {} skipped: {}", v, ex.toString());
@@ -181,13 +181,11 @@ public final class FarmersDelightNative1122 {
         JsonArray result = new JsonArray();
         boolean ownOnly = true;
         for (int i = 0; i < results.size(); i++) {
-            JsonObject stack = stackJson(results.get(i), "id");
-            if (stack == null) continue;
-            ownOnly &= ownItem(stack.get("id").getAsString());
-            JsonObject entry = new JsonObject();
+            JsonObject entry = stackJson(results.get(i), "item");
+            if (entry == null) continue;
+            ownOnly &= ownItem(entry.get("item").getAsString());
             float chance = chances instanceof List<?> cl && i < cl.size() && cl.get(i) instanceof Float f ? f : 1.0F;
             if (chance < 1.0F) entry.addProperty("chance", chance);
-            entry.add("item", stack);
             result.add(entry);
         }
         if (result.isEmpty() || ownOnly) return null;
@@ -249,7 +247,7 @@ public final class FarmersDelightNative1122 {
             if (heat) ids.add(BuiltInRegistries.BLOCK.getKey(modern).toString());
         }
         if (ids.isEmpty()) return 0;
-        tag(out, "data/farmersdelight/tags/block/heat_sources.json", ids);
+        tag(out, "data/farmersdelight/tags/blocks/heat_sources.json", ids);
         return ids.size();
     }
 
@@ -266,8 +264,8 @@ public final class FarmersDelightNative1122 {
         }
         ids.remove("minecraft:air");
         if (ids.isEmpty()) return 0;
-        tag(out, "data/c/tags/item/tools/knife.json", ids);
-        tag(out, "data/farmersdelight/tags/item/tools/knives.json", ids);
+        tag(out, "data/c/tags/items/tools/knife.json", ids);
+        tag(out, "data/farmersdelight/tags/items/tools/knives.json", ids);
         return ids.size();
     }
 

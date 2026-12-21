@@ -202,7 +202,7 @@ public final class CoremodSitesClientGui {
         try {
             java.lang.reflect.Field f = selectedTabField;
             if (f == null) {
-                f = CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+                f = dev.modding.legacyconnector.core.util.SrgReflect.field(CreativeModeInventoryScreen.class, "selectedTab");
                 f.setAccessible(true);
                 selectedTabField = f;
             }

@@ -399,7 +399,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     }
 
     /** The keys every modern block entity tag may carry; anything else at the top level is a 1.12 tile entity field. */
-    private static final java.util.Set<String> MODERN_KEYS = java.util.Set.of("x", "y", "z", "id", "components", "neoforge:attachments", "keepPacked");
+    private static final java.util.Set<String> MODERN_KEYS = java.util.Set.of("x", "y", "z", "id", "ForgeData", "ForgeCaps", "keepPacked");
 
     /** The tag as the legacy tile entity's data when it holds fields of its own, else null. */
     private static CompoundTag flatLegacyTag(CompoundTag tag) {

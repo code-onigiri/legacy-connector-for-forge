@@ -34,7 +34,7 @@ public interface IAttribute {
             case "generic.reachDistance" -> "player.block_interaction_range";
             case "horse.jumpStrength" -> "generic.jump_strength";
             case "zombie.spawnReinforcements" -> "zombie.spawn_reinforcements";
-            case "forge.swimSpeed" -> "neoforge:swim_speed";
+            case "forge.swimSpeed" -> "forge:swim_speed";
             default -> null;
         };
         if (modern == null) return null;

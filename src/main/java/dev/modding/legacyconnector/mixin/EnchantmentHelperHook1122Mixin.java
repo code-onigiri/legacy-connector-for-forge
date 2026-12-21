@@ -17,8 +17,13 @@ import org.spongepowered.asm.mixin.Mixin;
 @CoremodHook
 @Mixin(EnchantmentHelper.class)
 public abstract class EnchantmentHelperHook1122Mixin {
-    @Inject(method = "doPostAttackEffects", at = @At("TAIL"), require = 0)
-    private static void legacyconnector$coremodPostAttack(ServerLevel level, Entity target, DamageSource source, CallbackInfo ci) {
-        if (CoremodSitesMore1122.USER_HURT.listed() || CoremodSitesMore1122.TARGET_DAMAGED.listed()) CoremodSitesMore1122.postAttack(target, source);
+    @Inject(method = "doPostHurtEffects", at = @At("TAIL"), require = 0)
+    private static void legacyconnector$coremodUserHurt(net.minecraft.world.entity.LivingEntity user, Entity attacker, CallbackInfo ci) {
+        if (CoremodSitesMore1122.USER_HURT.listed()) CoremodSitesMore1122.userHurt(user, attacker);
+    }
+
+    @Inject(method = "doPostDamageEffects", at = @At("TAIL"), require = 0)
+    private static void legacyconnector$coremodTargetDamaged(net.minecraft.world.entity.LivingEntity attacker, Entity target, CallbackInfo ci) {
+        if (CoremodSitesMore1122.TARGET_DAMAGED.listed()) CoremodSitesMore1122.targetDamaged(attacker, target);
     }
 }

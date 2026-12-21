@@ -179,12 +179,11 @@ public final class ScriptRecipeJson {
             if (form == null) throw new IllegalArgumentException("the data tag of " + describe(t.item()) + " has no component form");
             JsonObject base = plain(id);
             if (form.match() != null && form.match().size() > 0) {
-                // CraftTweaker matched an ingredient's tag as "contains": other components may be present too (not strict)
+                // CraftTweaker matched an ingredient's tag as "contains": Forge 1.20.1 partial_nbt ingredient
                 base = new JsonObject();
-                base.addProperty("type", "neoforge:components");
-                base.addProperty("items", id);
-                base.add("components", form.match());
-                base.addProperty("strict", false);
+                base.addProperty("type", "forge:partial_nbt");
+                base.addProperty("item", id);
+                base.addProperty("nbt", form.match().toString());
             }
             if (form.data() == null) return base;
             JsonObject j = new JsonObject();
@@ -260,12 +259,13 @@ public final class ScriptRecipeJson {
         List<String> ids = itemIds(items, i);
         if (ids.isEmpty()) throw new IllegalArgumentException("unknown item " + i.name());
         JsonObject j = new JsonObject();
-        j.addProperty("id", ids.get(0));
+        j.addProperty("item", ids.get(0));
         j.addProperty("count", Math.max(1, i.count()));
         if (tag != null) {
             TagForm form = items.tagged(i.name(), i.meta(), tag);
             if (form == null) throw new IllegalArgumentException("the data tag of " + describe(i) + " has no component form");
-            if (form.result() != null && form.result().size() > 0) j.add("components", form.result());
+            if (form.data() != null) j.addProperty("nbt", form.data());
+            else if (form.result() != null && form.result().size() > 0) j.addProperty("nbt", form.result().toString());
         }
         return j;
     }

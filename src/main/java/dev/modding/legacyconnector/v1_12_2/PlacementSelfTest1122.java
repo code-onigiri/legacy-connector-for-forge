@@ -59,7 +59,7 @@ public final class PlacementSelfTest1122 {
         try {
             var ctx = new net.minecraft.world.item.context.BlockPlaceContext(level, player, InteractionHand.MAIN_HAND, stack, hit);
             if (!ctx.canPlace()) return ": the position is not replaceable";
-            var m = net.minecraft.world.item.BlockItem.class.getDeclaredMethod("getPlacementState", net.minecraft.world.item.context.BlockPlaceContext.class);
+            var m = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.world.item.BlockItem.class, "getPlacementState", net.minecraft.world.item.context.BlockPlaceContext.class);
             m.setAccessible(true);
             var state = (net.minecraft.world.level.block.state.BlockState) m.invoke(item, ctx);
             if (state == null) {

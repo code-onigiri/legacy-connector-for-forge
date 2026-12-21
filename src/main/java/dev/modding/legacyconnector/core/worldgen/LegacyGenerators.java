@@ -220,15 +220,15 @@ public final class LegacyGenerators {
                     if (k > 0) deepIds.append(',');
                     deepIds.append('"').append(did).append('"');
                 }
-                put(out, "data/" + deep.getNamespace() + "/forge/biome_modifiers/" + deep.getPath() + ".json",
-                        "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":[" + deepIds + "],\"step\":\"underground_ores\"}");
+                put(out, "data/" + deep.getNamespace() + "/forge/biome_modifier/" + deep.getPath() + ".json",
+                        "{\"type\":\"forge:add_features\",\"biomes\":{\"type\":\"forge:any\"},\"features\":[" + deepIds + "],\"step\":\"underground_ores\"}");
             }
             if (tag.length() > 0) tag.append(',');
             tag.append('"').append(id).append('"');
         }
         put(out, "data/legacyconnector/tags/worldgen/placed_feature/legacy_generators.json", "{\"values\":[" + tag + "]}");
-        put(out, "data/legacyconnector/forge/biome_modifiers/legacy_worldgen.json",
-                "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":[" + features + "],\"step\":\"" + STEP + "\"}");
+        put(out, "data/legacyconnector/forge/biome_modifier/legacy_worldgen.json",
+                "{\"type\":\"forge:add_features\",\"biomes\":{\"type\":\"forge:any\"},\"features\":[" + features + "],\"step\":\"" + STEP + "\"}");
         // what the observable generators build in place, as locatable structures
         LegacyGeneratorStructures.contribute(observable, out);
     }

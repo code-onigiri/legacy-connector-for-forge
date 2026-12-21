@@ -130,7 +130,7 @@ public final class LegacyStructureClasses {
             String ns = namespace(mod.legacyId);
             for (var data : file.getScanResult().getClasses()) {
                 String name = data.clazz().getInternalName();
-                if (name.startsWith("legacyconnector/") || name.startsWith("org/kylepitcock/") || name.startsWith("net/minecraft/")) continue;
+                if (name.startsWith("legacyconnector/") || name.startsWith("dev/modding/legacyconnector/") || name.startsWith("net/minecraft/")) continue;
                 if (data.parent() != null) parents.put(name, data.parent().getInternalName());
                 namespaceOf.put(name, ns);
                 familyOf.put(name, family);

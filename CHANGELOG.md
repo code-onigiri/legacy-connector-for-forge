@@ -1,5 +1,39 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.0-alpha
+
+### English
+- **Comprehensive 1.20.1 Forge Refactoring & Production SRG Hardening**:
+  - **Mixin & Access Transformer Cleanup**:
+    - Removed 11 obsolete NeoForge 1.21 / out-of-scope Mixins and helpers (including `LegacyBeehiveMethodsMixin`, which previously shadowed 1.20.1's native `BeehiveBlockEntity` methods, and 1.21 `ByteBufferBuilder` / `DataComponents` workarounds).
+    - Re-targeted 22 Mixins to authentic Minecraft 1.20.1 / Forge `47.4.10` classes, descriptors, and `remap = false` annotations, eliminating all Mixin Annotation Processor warnings across `legacyconnector.mixins.json`, `legacyconnector.compat.mixins.json`, and `legacyconnector.mixinextras.mixins.json`.
+    - Removed invalid 1.21 constructor descriptors from `META-INF/accesstransformer.cfg` and widened `AbstractContainerScreen.renderSlot` (`m_280092_`) so 1.7.10 and 1.12.2 custom slot renderers override it directly without reflection.
+  - **Thread-Safe Cached SRG Reflection (`SrgReflect`)**:
+    - Added `SrgReflect` backed by `/META-INF/legacyconnector/srg-members.tsv` and `ConcurrentHashMap` caches to resolve fields and overloaded methods across both Mojang/dev and production SRG (`f_xxxxx_` / `m_xxxxx_`) runtimes.
+    - Fixed 1.20.1 field/method targets in `SelfTestWatchdogGuard` (`MinecraftServer.nextTickTime` in ms), `CoremodSitesSprite` (`SpriteContents.animatedTexture`), `LegacyHosts` (`EntityType.velocityUpdateSupplier`), and `ScheduledTicks1122` (`SrgReflect.declaresMethod`).
+  - **Helper Deduplication & 1.20.1 Data Pack / JSON Schema Alignment**:
+    - Extracted `ModScanAnnotations` (shared between 1.7.10 and 1.12.2 `ASMDataTable`) and `ModernBlockAccess` (shared between `LegacyBlockCore` and `Legacy1122BlockCore`).
+    - Normalized generated data pack directories and JSON schemas for Minecraft 1.20.1 Forge: plural tag/recipe folders (`tags/items`, `tags/blocks`, `tags/fluids`, `tags/entity_types`, `recipes`), singular Forge biome modifier directory (`forge/biome_modifier` with `forge:add_features`, `forge:remove_features`, `forge:remove_spawns`, `forge:any`), Forge recipe conditions (`"conditions"` + `"forge:false"`), `"item"` keys in recipe results and advancement icons, and Forge model loaders (`forge:obj`, `forge:composite`, `forge:fluid_container`, `forge:item/bucket`).
+    - Removed broken `assets/forge/models/` NeoForge alias JSONs and replaced all remaining upstream package string literals with `dev.modding.legacyconnector`.
+  - **Automated Testing**:
+    - Added JUnit 5 test suites covering 1.7.10 & 1.12.2 JAR detection/translation (`Forge1201LoaderTest`) and runtime SRG reflection, annotation conversion, tag pluralization, and Forge 1.20.1 JSON helpers (`Forge1201RuntimeRefactorTest`).
+
+### 日本語
+- **Minecraft 1.20.1 Forge 全体リファクタリングおよび本番SRG環境向け堅牢化**:
+  - **Mixin・Access Transformer の整理と適正化**:
+    - NeoForge 1.21専用および対象外バージョンの不要なMixin・補助クラス計11ファイル（1.20.1標準の `BeehiveBlockEntity` メソッドを上書きしていた `LegacyBeehiveMethodsMixin` や 1.21 `ByteBufferBuilder` / `DataComponents` 用回避策など）を削除。
+    - 22個のMixinのターゲットクラス・メソッド記述子・`remap = false` 指定を Minecraft 1.20.1 / Forge `47.4.10` の実シグネチャへ適合させ、全3種のMixin設定ファイルでMixin Annotation Processorの警告・エラーを0件に解消。
+    - `META-INF/accesstransformer.cfg` から無効な1.21用コンストラクタ記述を削除し、`AbstractContainerScreen.renderSlot`（`m_280092_`）を公開化して 1.7.10 / 1.12.2 GUIのカスタムスロット描画がリフレクションなしで直接オーバーライドできるよう改善。
+  - **スレッドセーフなキャッシュ付きSRG対応リフレクション基盤（`SrgReflect`）**:
+    - `/META-INF/legacyconnector/srg-members.tsv` と `ConcurrentHashMap` キャッシュを用いた `SrgReflect` を新設し、開発環境（Mojang名）と本番Forge環境（SRG名 `f_xxxxx_` / `m_xxxxx_`）の双方でフィールドおよびオーバーロードメソッドを高速・安全に解決するよう統一。
+    - `SelfTestWatchdogGuard`（`MinecraftServer.nextTickTime` ミリ秒対応）、`CoremodSitesSprite`（`SpriteContents.animatedTexture` 対応）、`LegacyHosts`（`EntityType.velocityUpdateSupplier` 対応）、`ScheduledTicks1122`（`SrgReflect.declaresMethod` 対応）の1.20.1固有ターゲットを修正。
+  - **共通ヘルパーの重複排除と 1.20.1 データパック / JSONスキーマ整合化**:
+    - 1.7.10 / 1.12.2 間で重複していた `ASMDataTable` アノテーション変換を `ModScanAnnotations` に、ブロックプロパティ・爆発半径アクセスを `ModernBlockAccess` に共通化。
+    - 生成データパックのパスおよびJSON形式を Minecraft 1.20.1 Forge 仕様に統一：複数形タグ・レシピディレクトリ（`tags/items`、`tags/blocks`、`tags/fluids`、`tags/entity_types`、`recipes`）、単数形の Forge バイオーム修飾子パス（`forge/biome_modifier` および `forge:add_features` / `forge:remove_features` / `forge:remove_spawns` / `forge:any`）、Forgeレシピ条件（`"conditions"` + `"forge:false"`）、レシピ結果および進捗アイコンの `"item"` キー、Forgeモデルローダー（`forge:obj`、`forge:composite`、`forge:fluid_container`、`forge:item/bucket`）。
+    - Forge 1.20.1 標準モデルを上書きしていた不要な `assets/forge/models/` リダイレクトJSONを削除し、残存していた旧パッケージ文字列参照をすべて `dev.modding.legacyconnector` へ統一。
+  - **自動テストの拡充**:
+    - `:loader` の 1.7.10 / 1.12.2 MOD検出・変換・メタデータ生成を検証する `Forge1201LoaderTest` およびランタイムのSRGリフレクション・タグ複数形化・レシピJSON生成を検証する `Forge1201RuntimeRefactorTest`（JUnit 5）を追加。
+
 ## 0.6.0-forge1.20.1-0.1.0-alpha
 
 ### English

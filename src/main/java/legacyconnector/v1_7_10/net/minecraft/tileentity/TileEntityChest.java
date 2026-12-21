@@ -55,7 +55,7 @@ public class TileEntityChest extends TileEntity implements IInventory {
         if (mcc$inv instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) {
             boolean hasLoot = false;
             try {
-                var f = net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity.class.getDeclaredField("lootTable");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity.class, "lootTable");
                 f.setAccessible(true);
                 hasLoot = f.get(r) != null;
             } catch (ReflectiveOperationException ignored) {

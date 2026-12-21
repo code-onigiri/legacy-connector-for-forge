@@ -84,7 +84,7 @@ public final class VanillaOverrideRenderer1122 extends LegacyEntityRenderer1122 
     @SuppressWarnings("unchecked")
     private static Map<EntityType<?>, EntityRendererProvider<?>> providers() {
         try {
-            Field f = EntityRenderers.class.getDeclaredField("PROVIDERS");
+            Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(EntityRenderers.class, "PROVIDERS");
             f.setAccessible(true);
             return (Map<EntityType<?>, EntityRendererProvider<?>>) f.get(null);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -95,7 +95,7 @@ public final class VanillaOverrideRenderer1122 extends LegacyEntityRenderer1122 
 
     private static float shadowOf(EntityRenderer<?> renderer) {
         try {
-            Field f = EntityRenderer.class.getDeclaredField("shadowRadius");
+            Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(EntityRenderer.class, "shadowRadius");
             f.setAccessible(true);
             return f.getFloat(renderer);
         } catch (ReflectiveOperationException | RuntimeException e) {

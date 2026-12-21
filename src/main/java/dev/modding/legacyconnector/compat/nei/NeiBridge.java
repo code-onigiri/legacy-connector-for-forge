@@ -414,7 +414,7 @@ public final class NeiBridge {
             for (var data : file.getFile().getScanResult().getClasses()) {
                 String name = data.clazz().getClassName();
                 if (data.parent() != null) parent.put(name, data.parent().getClassName());
-                if (!name.startsWith("legacyconnector.") && !name.startsWith("org.kylepitcock.")) candidates.add(name);
+                if (!name.startsWith("legacyconnector.") && !name.startsWith("dev.modding.legacyconnector.")) candidates.add(name);
             }
         }
         String base = TemplateRecipeHandler.class.getName();
@@ -655,7 +655,7 @@ public final class NeiBridge {
     private static List<String> lookupIds(Class<?> type) {
         List<String> out = new ArrayList<>();
         for (Class<?> c = type; c != null && c != TemplateRecipeHandler.class && c != Object.class; c = c.getSuperclass()) {
-            if (c.getName().startsWith("legacyconnector.") || c.getName().startsWith("org.kylepitcock.")) break;
+            if (c.getName().startsWith("legacyconnector.") || c.getName().startsWith("dev.modding.legacyconnector.")) break;
             byte[] bytes;
             try (var in = c.getClassLoader() == null ? null : c.getClassLoader().getResourceAsStream(c.getName().replace('.', '/') + ".class")) {
                 if (in == null) continue;

@@ -3,7 +3,7 @@
 
 # 1.12.2 add-ons on 1.7.10 Botania
 api	1.12.2	vazkii/botania/api/BotaniaAPI	1.7.10:botania
-init	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills
+init	dev/modding/legacyconnector/compat/botania/BotaniaFills
 class	vazkii/botania/api/BotaniaAPIClient	legacyconnector/v1_12_2/compat/botania/BotaniaAPIClient
 class	vazkii/botania/api/state/BotaniaStateProps	legacyconnector/v1_12_2/compat/botania/BotaniaStateProps
 class	vazkii/botania/api/corporea/CorporeaIndexRequestEvent	legacyconnector/v1_12_2/compat/botania/CorporeaIndexRequestEvent
@@ -32,31 +32,31 @@ class	vazkii/botania/common/core/proxy/IProxy	vazkii/botania/common/core/proxy/C
 class	vazkii/botania/common/lexicon/BasicLexiconEntry	vazkii/botania/common/lexicon/BLexiconEntry
 class	vazkii/botania/common/lexicon/AlfheimLexiconEntry	vazkii/botania/common/lexicon/ALexiconEntry
 class	vazkii/botania/common/lexicon/RelicLexiconEntry	vazkii/botania/common/lexicon/BLexiconEntry
-members	vazkii/botania/api/BotaniaAPI	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	blacklistBlockFromGaiaGuardian,registerElvenTradeRecipe,registerKnowledgeType
-members	vazkii/botania/api/internal/IInternalMethodHandler	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	craftingRecipePage,getBaublesInventoryWrapped
-members	vazkii/botania/api/internal/IManaBurst	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getBurstSourceBlockPos
-members	vazkii/botania/api/item/IBaubleRender	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	onPlayerBaubleRender
-members	vazkii/botania/api/item/IBaubleRender$Helper	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	defaultTransforms,translateToChest,translateToFace
-members	vazkii/botania/api/mana/IManaCollisionGhost	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	isGhost
-members	vazkii/botania/api/recipe/IFlowerComponent	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	canFit
-members	vazkii/botania/api/recipe/RecipeElvenTrade	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	<init>
-members	vazkii/botania/api/recipe/RecipeManaInfusion	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getCatalyst,setCatalyst
-members	vazkii/botania/api/recipe/RecipePureDaisy	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getOutputState
-members	vazkii/botania/api/recipe/RecipeRuneAltar	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	matches
-members	vazkii/botania/api/subtile/SubTileGenerating	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	receiveClientEvent
-members	vazkii/botania/client/core/helper/IconHelper	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	forName,renderIconIn3D
-members	vazkii/botania/client/core/proxy/ClientProxy	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	POSITION_TEX_LMAP
-members	vazkii/botania/common/block/tile/TileAltar	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	tryToSetLastRecipe
-members	vazkii/botania/common/block/tile/TileSpecialFlower	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	func_189517_E_
-members	vazkii/botania/common/block/tile/mana/TilePool	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getMatchingRecipe
-members	vazkii/botania/common/core/helper/InventoryHelper	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	dropInventory,withdrawFromInventory
-members	vazkii/botania/common/core/helper/ItemNBTHelper	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getIntArray,removeEntry,setIntArray
-members	vazkii/botania/common/core/helper/Vector3	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	ZERO,fromBlockPos
-members	vazkii/botania/common/core/proxy/CommonProxy	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	addBoss,getClientPlayer,lightningFX,removeBoss,sparkleFX,wispFX
-members	vazkii/botania/common/crafting/recipe/HelmRevealingRecipe	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	copyTCData
-members	vazkii/botania/common/item/equipment/tool/ToolCommons	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	removeBlocksInIteration
-members	vazkii/botania/common/item/lens/Lens	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	getManaToTransfer
-members	vazkii/botania/common/lexicon/BLexiconEntry	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	<init>
-members	vazkii/botania/common/lexicon/page/PageCraftingRecipe	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	<init>
-members	vazkii/botania/common/lib/LibEntityNames	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	DOPPLEGANGER_REGISTRY
-members	vazkii/botania/common/network/PacketHandler	org/kylepitcock/legacyconnector/compat/botania/BotaniaFills	sendTo,sendToServer
+members	vazkii/botania/api/BotaniaAPI	dev/modding/legacyconnector/compat/botania/BotaniaFills	blacklistBlockFromGaiaGuardian,registerElvenTradeRecipe,registerKnowledgeType
+members	vazkii/botania/api/internal/IInternalMethodHandler	dev/modding/legacyconnector/compat/botania/BotaniaFills	craftingRecipePage,getBaublesInventoryWrapped
+members	vazkii/botania/api/internal/IManaBurst	dev/modding/legacyconnector/compat/botania/BotaniaFills	getBurstSourceBlockPos
+members	vazkii/botania/api/item/IBaubleRender	dev/modding/legacyconnector/compat/botania/BotaniaFills	onPlayerBaubleRender
+members	vazkii/botania/api/item/IBaubleRender$Helper	dev/modding/legacyconnector/compat/botania/BotaniaFills	defaultTransforms,translateToChest,translateToFace
+members	vazkii/botania/api/mana/IManaCollisionGhost	dev/modding/legacyconnector/compat/botania/BotaniaFills	isGhost
+members	vazkii/botania/api/recipe/IFlowerComponent	dev/modding/legacyconnector/compat/botania/BotaniaFills	canFit
+members	vazkii/botania/api/recipe/RecipeElvenTrade	dev/modding/legacyconnector/compat/botania/BotaniaFills	<init>
+members	vazkii/botania/api/recipe/RecipeManaInfusion	dev/modding/legacyconnector/compat/botania/BotaniaFills	getCatalyst,setCatalyst
+members	vazkii/botania/api/recipe/RecipePureDaisy	dev/modding/legacyconnector/compat/botania/BotaniaFills	getOutputState
+members	vazkii/botania/api/recipe/RecipeRuneAltar	dev/modding/legacyconnector/compat/botania/BotaniaFills	matches
+members	vazkii/botania/api/subtile/SubTileGenerating	dev/modding/legacyconnector/compat/botania/BotaniaFills	receiveClientEvent
+members	vazkii/botania/client/core/helper/IconHelper	dev/modding/legacyconnector/compat/botania/BotaniaFills	forName,renderIconIn3D
+members	vazkii/botania/client/core/proxy/ClientProxy	dev/modding/legacyconnector/compat/botania/BotaniaFills	POSITION_TEX_LMAP
+members	vazkii/botania/common/block/tile/TileAltar	dev/modding/legacyconnector/compat/botania/BotaniaFills	tryToSetLastRecipe
+members	vazkii/botania/common/block/tile/TileSpecialFlower	dev/modding/legacyconnector/compat/botania/BotaniaFills	func_189517_E_
+members	vazkii/botania/common/block/tile/mana/TilePool	dev/modding/legacyconnector/compat/botania/BotaniaFills	getMatchingRecipe
+members	vazkii/botania/common/core/helper/InventoryHelper	dev/modding/legacyconnector/compat/botania/BotaniaFills	dropInventory,withdrawFromInventory
+members	vazkii/botania/common/core/helper/ItemNBTHelper	dev/modding/legacyconnector/compat/botania/BotaniaFills	getIntArray,removeEntry,setIntArray
+members	vazkii/botania/common/core/helper/Vector3	dev/modding/legacyconnector/compat/botania/BotaniaFills	ZERO,fromBlockPos
+members	vazkii/botania/common/core/proxy/CommonProxy	dev/modding/legacyconnector/compat/botania/BotaniaFills	addBoss,getClientPlayer,lightningFX,removeBoss,sparkleFX,wispFX
+members	vazkii/botania/common/crafting/recipe/HelmRevealingRecipe	dev/modding/legacyconnector/compat/botania/BotaniaFills	copyTCData
+members	vazkii/botania/common/item/equipment/tool/ToolCommons	dev/modding/legacyconnector/compat/botania/BotaniaFills	removeBlocksInIteration
+members	vazkii/botania/common/item/lens/Lens	dev/modding/legacyconnector/compat/botania/BotaniaFills	getManaToTransfer
+members	vazkii/botania/common/lexicon/BLexiconEntry	dev/modding/legacyconnector/compat/botania/BotaniaFills	<init>
+members	vazkii/botania/common/lexicon/page/PageCraftingRecipe	dev/modding/legacyconnector/compat/botania/BotaniaFills	<init>
+members	vazkii/botania/common/lib/LibEntityNames	dev/modding/legacyconnector/compat/botania/BotaniaFills	DOPPLEGANGER_REGISTRY
+members	vazkii/botania/common/network/PacketHandler	dev/modding/legacyconnector/compat/botania/BotaniaFills	sendTo,sendToServer

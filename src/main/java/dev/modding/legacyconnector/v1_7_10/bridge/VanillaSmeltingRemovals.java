@@ -114,7 +114,7 @@ public final class VanillaSmeltingRemovals {
                 }
                 json.add("ingredient", ingredient);
                 JsonObject result = new JsonObject();
-                result.addProperty("id", c.result());
+                result.addProperty("item", c.result());
                 if (c.count() != 1) result.addProperty("count", c.count());
                 json.add("result", result);
                 json.addProperty("experience", c.experience());
@@ -127,11 +127,11 @@ public final class VanillaSmeltingRemovals {
 
     private static JsonObject disabled() {
         JsonObject condition = new JsonObject();
-        condition.addProperty("type", "neoforge:false");
+        condition.addProperty("type", "forge:false");
         JsonArray conditions = new JsonArray();
         conditions.add(condition);
         JsonObject json = new JsonObject();
-        json.add("neoforge:conditions", conditions);
+        json.add("conditions", conditions);
         return json;
     }
 }

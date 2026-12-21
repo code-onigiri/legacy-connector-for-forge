@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(Program.class)
 public abstract class ProgramLegacyGlslMixin {
     @ModifyVariable(method = "compileShaderInternal", at = @At(value = "INVOKE_ASSIGN",
-            target = "Lorg/apache/commons/io/IOUtils;toString(Ljava/io/InputStream;Ljava/nio/charset/Charset;)Ljava/lang/String;"), index = 5, require = 0)
+            target = "Lorg/apache/commons/io/IOUtils;toString(Ljava/io/InputStream;Ljava/nio/charset/Charset;)Ljava/lang/String;", remap = false), index = 5, require = 0)
     private static String legacyconnector$translateLegacyGlsl(String source, Program.Type type, String name, InputStream stream, String sourceName,
             com.mojang.blaze3d.preprocessor.GlslPreprocessor preprocessor) {
         return LegacyShaderSources.translate(type == Program.Type.VERTEX, name, source);

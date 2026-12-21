@@ -226,7 +226,7 @@ public final class ProbeCommand {
 
     private static void goals(StringBuilder b, String label, Mob mob, String field) {
         try {
-            var f = Mob.class.getDeclaredField(field);
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(Mob.class, field);
             f.setAccessible(true);
             var sel = (net.minecraft.world.entity.ai.goal.GoalSelector) f.get(mob);
             b.append(label).append(':');

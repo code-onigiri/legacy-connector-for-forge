@@ -40,7 +40,7 @@ public abstract class LivingEntityRendererRender1122Mixin {
     }
 
     @Inject(method = RENDER, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V",
+            target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V",
             shift = At.Shift.AFTER), require = 0)
     private void legacyconnector$coremodRender1122ModelDrawn(CallbackInfo ci, @Local(argsOnly = true) LivingEntity entity, @Local(argsOnly = true) PoseStack pose,
             @Local(argsOnly = true) MultiBufferSource buffers, @Local(argsOnly = true) int light) {
@@ -58,13 +58,13 @@ public abstract class LivingEntityRendererRender1122Mixin {
     }
 
     @Inject(method = "setupRotations", at = @At("HEAD"), require = 0)
-    private void legacyconnector$coremodRender1122RotationsStart(LivingEntity entity, PoseStack pose, float bob, float bodyYaw, float partialTick, float scale,
+    private void legacyconnector$coremodRender1122RotationsStart(LivingEntity entity, PoseStack pose, float bob, float bodyYaw, float partialTick,
             CallbackInfo ci) {
         if (CoremodSitesRender1122.ROTATIONS_START.listed()) CoremodSitesRender1122.rotations(entity, pose, partialTick, false);
     }
 
     @Inject(method = "setupRotations", at = @At("RETURN"), require = 0)
-    private void legacyconnector$coremodRender1122RotationsEnd(LivingEntity entity, PoseStack pose, float bob, float bodyYaw, float partialTick, float scale,
+    private void legacyconnector$coremodRender1122RotationsEnd(LivingEntity entity, PoseStack pose, float bob, float bodyYaw, float partialTick,
             CallbackInfo ci) {
         if (CoremodSitesRender1122.ROTATIONS_END.listed()) CoremodSitesRender1122.rotations(entity, pose, partialTick, true);
     }

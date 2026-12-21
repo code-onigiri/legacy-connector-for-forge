@@ -155,7 +155,7 @@ public final class Ledgers {
         String best = null;
         for (StackTraceElement f : t.getStackTrace()) {
             String cn = f.getClassName();
-            if (cn.startsWith("java.") || cn.startsWith("net.minecraft.") || cn.startsWith("org.kylepitcock.") || cn.startsWith("net.neoforged.")
+            if (cn.startsWith("java.") || cn.startsWith("net.minecraft.") || cn.startsWith("dev.modding.legacyconnector.") || cn.startsWith("net.minecraftforge.") || cn.startsWith("net.neoforged.")
                     || cn.startsWith("legacyconnector.")) continue;
             best = DegradedOwners.ofClassName(cn);
             break;

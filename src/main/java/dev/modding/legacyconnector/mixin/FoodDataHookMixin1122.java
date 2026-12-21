@@ -33,7 +33,7 @@ public abstract class FoodDataHookMixin1122 {
         if (changed != value) cir.setReturnValue(changed);
     }
 
-    @ModifyConstant(method = "add", constant = @Constant(intValue = 20), require = 0)
+    @ModifyConstant(method = "eat(IF)V", constant = @Constant(intValue = 20), require = 0)
     private int legacyconnector$coremodFoodMax(int max) {
         return CoremodSites1122.FOOD_MAX.listed() ? CoremodSites1122.foodMax((FoodData) (Object) this, max) : max;
     }

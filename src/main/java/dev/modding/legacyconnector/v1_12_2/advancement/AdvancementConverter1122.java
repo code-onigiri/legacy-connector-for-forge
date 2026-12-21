@@ -122,7 +122,7 @@ public final class AdvancementConverter1122 {
                     else note("icon item " + i.get("item").getAsString() + " is unknown");
                 }
             }
-            icon.addProperty("id", id == null ? "minecraft:barrier" : id);
+            icon.addProperty("item", id == null ? "minecraft:barrier" : id);
             out.add("icon", icon);
             for (String key : new String[] {"title", "description"}) {
                 if (d.has(key)) out.add(key, d.get(key));

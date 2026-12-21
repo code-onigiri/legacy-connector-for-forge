@@ -5,8 +5,26 @@
   "compatibilityLevel": "JAVA_17",
   "plugin": "dev.modding.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
+    "ArchitecturyEventImplMixin",
+    "GroovyLegacyClassResolverMixin",
+    "BetterP2POptionalTunnelMixin",
+    "HbmTagStackDisplayMixin",
+    "ZenNativeShimUpcastMixin",
+    "ZenNativePackageTraversalMixin",
+    "ZenNativeWrapperCasterMixin",
+    "ThermalDuctSubtypeMixin",
+    "DragonApiBiomeIdMixin",
+    "UniDictIeIntegrationGuardMixin",
+    "UniversalTweaksDimensionUnloadMixin"
   ],
   "client": [
+    "BetterQuestingStencilBootstrapMixin",
+    "RocketnauticsStarPlasmaMixin",
+    "AurorasIrisStateMixin",
+    "SodiumMeshingHeldFluidMixin",
+    "SodiumSliceHeldFluidMixin",
+    "SodiumExpFogMixin",
+    "IrisExpFogMixin"
   ],
   "injectors": {
     "defaultRequire": 0

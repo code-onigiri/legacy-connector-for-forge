@@ -31,28 +31,30 @@ import org.spongepowered.asm.mixin.injection.At;
 @CoremodHook
 @Mixin(GameRenderer.class)
 public abstract class GameRendererHook1122r8AMixin {
-    @Shadow private int confusionAnimationTick;
+    @Shadow private int tick;
 
-    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;mul(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;", ordinal = 0),
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;mul(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;", ordinal = 0, remap = false),
             require = 0)
     private Matrix4f legacyconnector$coremodWorldPassCamera(Matrix4f projection, Matrix4fc view, Operation<Matrix4f> original,
             @Local(argsOnly = true) float partialTick) {
         if (CoremodSitesR8A1122.NAUSEA.listed() || CoremodSitesR8A1122.CAMERA_END.listed()) {
-            Matrix4f changed = CoremodSitesR8A1122.worldPassTransform(view, partialTick, confusionAnimationTick);
+            Matrix4f changed = CoremodSitesR8A1122.worldPassTransform(view, partialTick, tick);
             if (changed != null) return original.call(projection, changed);
         }
         return original.call(projection, view);
     }
 
-    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE",
+    @WrapOperation(method = "pick(F)V", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;"), require = 0)
-    private Vec3 legacyconnector$coremodPickRayEnd(Vec3 eye, double x, double y, double z, Operation<Vec3> original,
-            @Local(argsOnly = true, ordinal = 0) double blockRange, @Local(argsOnly = true, ordinal = 1) double entityRange) {
+    private Vec3 legacyconnector$coremodPickRayEnd(Vec3 eye, double x, double y, double z, Operation<Vec3> original) {
         Vec3 end = original.call(eye, x, y, z);
-        return CoremodSitesR8A1122.PICK_RAY.listed() ? CoremodSitesR8A1122.pickEnd(end, Math.max(blockRange, entityRange)) : end;
+        if (!CoremodSitesR8A1122.PICK_RAY.listed()) return end;
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        double range = p != null ? Math.max(p.getBlockReach(), p.getEntityReach()) : 4.5D;
+        return CoremodSitesR8A1122.pickEnd(end, range);
     }
 
-    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE",
+    @WrapOperation(method = "pick(F)V", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/projectile/ProjectileUtil;getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;"),
             require = 0)
     private EntityHitResult legacyconnector$coremodPickRayStart(Entity shooter, Vec3 start, Vec3 end, AABB box, Predicate<Entity> filter, double distanceSqr,

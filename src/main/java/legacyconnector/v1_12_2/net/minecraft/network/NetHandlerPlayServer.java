@@ -59,7 +59,7 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
 
     private static java.lang.reflect.Field aboveGroundField() throws ReflectiveOperationException {
         if (aboveGround == null) {
-            java.lang.reflect.Field f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("aboveGroundTickCount");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.server.network.ServerGamePacketListenerImpl.class, "aboveGroundTickCount");
             f.setAccessible(true);
             aboveGround = f;
         }
@@ -102,7 +102,7 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
     private static java.lang.reflect.Field modernField(String name) {
         return MODERN_FIELDS.computeIfAbsent(name, n -> {
             try {
-                java.lang.reflect.Field f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField(n);
+                java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.server.network.ServerGamePacketListenerImpl.class, n);
                 f.setAccessible(true);
                 return java.util.Optional.of(f);
             } catch (ReflectiveOperationException | RuntimeException e) {

@@ -119,7 +119,7 @@ public final class RuntimeDimensions1122 {
     }
 
     private static Object field(MinecraftServer server, String name) throws ReflectiveOperationException {
-        var f = MinecraftServer.class.getDeclaredField(name);
+        var f = dev.modding.legacyconnector.core.util.SrgReflect.field(MinecraftServer.class, name);
         f.setAccessible(true);
         return f.get(server);
     }

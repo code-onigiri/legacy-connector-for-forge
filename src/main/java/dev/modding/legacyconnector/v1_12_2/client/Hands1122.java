@@ -24,21 +24,21 @@ public final class Hands1122 {
         reflected = true;
         Class<?> c = ItemInHandRenderer.class;
         try {
-            renderPlayerArm = c.getDeclaredMethod("renderPlayerArm", com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class,
+            renderPlayerArm = dev.modding.legacyconnector.core.util.SrgReflect.method(c, "renderPlayerArm", com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class,
                     int.class, float.class, float.class, HumanoidArm.class);
             renderPlayerArm.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             renderPlayerArm = null;
         }
         try {
-            renderMapHand = c.getDeclaredMethod("renderMapHand", com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class,
+            renderMapHand = dev.modding.legacyconnector.core.util.SrgReflect.method(c, "renderMapHand", com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class,
                     int.class, HumanoidArm.class);
             renderMapHand.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             renderMapHand = null;
         }
         try {
-            renderArmWithItem = c.getDeclaredMethod("renderArmWithItem", net.minecraft.client.player.AbstractClientPlayer.class, float.class, float.class,
+            renderArmWithItem = dev.modding.legacyconnector.core.util.SrgReflect.method(c, "renderArmWithItem", net.minecraft.client.player.AbstractClientPlayer.class, float.class, float.class,
                     net.minecraft.world.InteractionHand.class, float.class, net.minecraft.world.item.ItemStack.class, float.class,
                     com.mojang.blaze3d.vertex.PoseStack.class, net.minecraft.client.renderer.MultiBufferSource.class, int.class);
             renderArmWithItem.setAccessible(true);
@@ -46,9 +46,9 @@ public final class Hands1122 {
             renderArmWithItem = null;
         }
         try {
-            mainHandItem = c.getDeclaredField("mainHandItem");
+            mainHandItem = dev.modding.legacyconnector.core.util.SrgReflect.field(c, "mainHandItem");
             mainHandItem.setAccessible(true);
-            offHandItem = c.getDeclaredField("offHandItem");
+            offHandItem = dev.modding.legacyconnector.core.util.SrgReflect.field(c, "offHandItem");
             offHandItem.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             mainHandItem = offHandItem = null;

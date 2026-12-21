@@ -217,7 +217,7 @@ final class CustomRenderTypeModels1122 {
             synchronized (CustomRenderTypeModels1122.class) {
                 if (atlas != indexedAtlas) {
                     try {
-                        java.lang.reflect.Field f = TextureAtlas.class.getDeclaredField("texturesByName");
+                        java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(TextureAtlas.class, "texturesByName");
                         f.setAccessible(true);
                         @SuppressWarnings("unchecked")
                         Map<net.minecraft.resources.ResourceLocation, TextureAtlasSprite> sprites =

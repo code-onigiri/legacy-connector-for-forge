@@ -60,7 +60,7 @@ public final class MixedViews1122 {
                         for (var a : m.getDeclaredAnnotations()) {
                             if (!a.annotationType().getName().equals(MIXIN_MERGED)) continue;
                             String mixin = mixinOf(a);
-                            if (mixin != null && !mixin.startsWith("org.kylepitcock.")) return true;
+                            if (mixin != null && !mixin.startsWith("dev.modding.legacyconnector.")) return true;
                         }
                     }
                 } catch (RuntimeException | LinkageError e) {

@@ -24,12 +24,6 @@ public abstract class PlayerSwapServerMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.TICK, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
-    @Inject(method = "rideTick", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$swapRideTick(CallbackInfo ci) {
-        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.RIDE)
-                && PlayerSwapRuntime.call(this, SwapSlot.RIDE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
-    }
-
     @Inject(method = "stopRiding", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapStopRiding(CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.DISMOUNT)

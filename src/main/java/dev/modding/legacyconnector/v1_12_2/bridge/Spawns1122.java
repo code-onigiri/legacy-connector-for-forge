@@ -182,7 +182,7 @@ public final class Spawns1122 {
         for (var entry : removes.entrySet()) {
             ResourceLocation typeId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entry.getKey());
             JsonObject json = new JsonObject();
-            json.addProperty("type", "neoforge:remove_spawns");
+            json.addProperty("type", "forge:remove_spawns");
             json.add("biomes", array(entry.getValue()));
             json.addProperty("entity_types", typeId.toString());
             put(out, "remove_" + typeId.getNamespace() + "_" + typeId.getPath() + "_" + (r++), json);
@@ -278,7 +278,7 @@ public final class Spawns1122 {
 
     private static void put(Map<String, Supplier<byte[]>> out, String name, JsonObject json) {
         byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-        out.put("data/legacyconnector/forge/biome_modifiers/spawns1122/" + name + ".json", () -> bytes);
+        out.put("data/legacyconnector/forge/biome_modifier/spawns1122/" + name + ".json", () -> bytes);
     }
 
     public static net.minecraft.world.entity.MobCategory mobCategory(EnumCreatureType type) {
@@ -299,7 +299,7 @@ public final class Spawns1122 {
     static void adoptCategory(EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
         if (type == null || wanted == null || type.getCategory() == wanted) return;
         try {
-            java.lang.reflect.Field f = dev.modding.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(EntityType.class, "category");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(EntityType.class, "category");
             dev.modding.legacyconnector.compat.jdk.ReflectionCompat.set(f, type, wanted);
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.warn("Could not set the spawn category of {}: {}", type, e.toString());

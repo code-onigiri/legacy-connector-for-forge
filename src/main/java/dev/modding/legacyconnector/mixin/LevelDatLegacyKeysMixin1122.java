@@ -15,8 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LevelDatLegacyKeysMixin1122 {
     @Shadow @Final LevelStorageSource.LevelDirectory levelDirectory;
 
-    @Inject(method = "saveLevelData", at = @At("HEAD"), require = 0)
-    private void legacyconnector$legacyLevelKeys(CompoundTag tag, CallbackInfo ci) {
-        GeneratorOptions1122.onSaveLevelData(this.levelDirectory.path(), tag);
+    @Inject(method = "saveDataTag(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/level/storage/WorldData;Lnet/minecraft/nbt/CompoundTag;)V",
+            at = @At("HEAD"), require = 0)
+    private void legacyconnector$legacyLevelKeys(net.minecraft.core.RegistryAccess access, net.minecraft.world.level.storage.WorldData data,
+            CompoundTag tag, CallbackInfo ci) {
+        if (tag != null) GeneratorOptions1122.onSaveLevelData(this.levelDirectory.path(), tag);
     }
 }

@@ -45,7 +45,7 @@ public final class ModernSmelting {
         try {
             var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
             List<JsonObject> recipes = new ArrayList<>();
-            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
+            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (id, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonElement json = JsonParser.parseReader(in);
                     if (json.isJsonObject() && "minecraft:smelting".equals(string(json.getAsJsonObject(), "type"))) recipes.add(json.getAsJsonObject());
@@ -57,8 +57,14 @@ public final class ModernSmelting {
             Set<Item> seen = new LinkedHashSet<>();
             for (JsonObject recipe : recipes) {
                 JsonElement result = recipe.get("result");
-                String outId = result == null ? null : result.isJsonPrimitive() ? result.getAsString()
-                        : result.isJsonObject() ? string(result.getAsJsonObject(), "id") : null;
+                String outId = null;
+                if (result != null) {
+                    if (result.isJsonPrimitive()) outId = result.getAsString();
+                    else if (result.isJsonObject()) {
+                        outId = string(result.getAsJsonObject(), "item");
+                        if (outId == null) outId = string(result.getAsJsonObject(), "id");
+                    }
+                }
                 Item outItem = item(outId);
                 if (outItem == null) continue;
                 int count = result.isJsonObject() && result.getAsJsonObject().has("count") ? result.getAsJsonObject().get("count").getAsInt() : 1;
@@ -115,12 +121,12 @@ public final class ModernSmelting {
         try {
             var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
             Map<ResourceLocation, JsonObject> files = new java.util.LinkedHashMap<>();
-            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
+            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (id, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonElement json = JsonParser.parseReader(in);
                     if (json.isJsonObject() && COOKING.contains(string(json.getAsJsonObject(), "type"))) {
-                        String path = id.getPath(); // recipe/<path>.json
-                        files.put(new ResourceLocation(id.getNamespace(), path.substring("recipe/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                        String path = id.getPath(); // recipes/<path>.json
+                        files.put(new ResourceLocation(id.getNamespace(), path.substring("recipes/".length(), path.length() - ".json".length())), json.getAsJsonObject());
                     }
                 } catch (IOException | RuntimeException e) {
                     // an unreadable recipe is left out
@@ -141,12 +147,12 @@ public final class ModernSmelting {
     /** The item tag files of a pack, by tag id. */
     static Map<ResourceLocation, JsonObject> tagFiles(net.minecraft.server.packs.PackResources pack) {
         Map<ResourceLocation, JsonObject> tags = new HashMap<>();
-        pack.listResources(PackType.SERVER_DATA, "minecraft", "tags/item", (id, supplier) -> {
+        pack.listResources(PackType.SERVER_DATA, "minecraft", "tags/items", (id, supplier) -> {
             try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                 JsonElement json = JsonParser.parseReader(in);
                 if (json.isJsonObject()) {
-                    String path = id.getPath(); // tags/item/<name>.json
-                    tags.put(new ResourceLocation(id.getNamespace(), path.substring("tags/item/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                    String path = id.getPath(); // tags/items/<name>.json
+                    tags.put(new ResourceLocation(id.getNamespace(), path.substring("tags/items/".length(), path.length() - ".json".length())), json.getAsJsonObject());
                 }
             } catch (IOException | RuntimeException e) {
                 // an unreadable tag is left out

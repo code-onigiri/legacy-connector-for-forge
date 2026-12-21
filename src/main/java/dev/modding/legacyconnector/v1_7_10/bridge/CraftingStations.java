@@ -282,7 +282,7 @@ public final class CraftingStations {
     }
 
     private static boolean isShim(String name) {
-        return name.startsWith("legacyconnector.") || name.startsWith("java.") || name.startsWith("net.minecraft.") || name.startsWith("org.kylepitcock.");
+        return name.startsWith("legacyconnector.") || name.startsWith("java.") || name.startsWith("net.minecraft.") || name.startsWith("dev.modding.legacyconnector.");
     }
 
     /** A static method call: the owner's class name, and the method's name and descriptor. */

@@ -331,7 +331,7 @@ public final class FoundryTinkers1122 {
                 if (OreDictionary.getOres(shape.orePrefix() + suffix, false).isEmpty()) continue;
                 String tag = FoundryData1122.commonTag(shape, suffix);
                 JsonObject melt = FoundryData1122.melting(w.recipeId("melting"), FoundryData1122.tag(tag), fluidId, shape.legacyAmount(), temperature);
-                melt.add("neoforge:conditions", FoundryData1122.tagFilled(library, tag));
+                melt.add("conditions", FoundryData1122.tagFilled(library, tag));
                 w.recipe("melting", melt);
                 if (shape.castable()) {
                     boolean basin = shape.cast() == null;
@@ -339,14 +339,14 @@ public final class FoundryTinkers1122 {
                     int cool = Math.max(1, FoundryData1710.meltTime(FoundryData1122.temperature(temperature), FoundryData1710.amount(amount)) * 3 / 4);
                     if (basin) {
                         JsonObject cast = FoundryData1122.casting(w.recipeId("casting_basin"), true, null, false, fluidId, amount, FoundryData1122.tag(tag), cool);
-                        cast.add("neoforge:conditions", FoundryData1122.tagFilled(library, tag));
+                        cast.add("conditions", FoundryData1122.tagFilled(library, tag));
                         w.recipe("casting_basin", cast);
                     } else {
                         for (String use : new String[] {"multi_use", "single_use"}) {
                             JsonObject cast = FoundryData1122.casting(w.recipeId("casting_table"), false,
                                     FoundryData1122.tag(FoundryData1710.NS + ":casts/" + use + "/" + shape.cast()), use.equals("single_use"),
                                     fluidId, amount, FoundryData1122.tag(tag), cool);
-                            cast.add("neoforge:conditions", FoundryData1122.tagFilled(library, tag));
+                            cast.add("conditions", FoundryData1122.tagFilled(library, tag));
                             w.recipe("casting_table", cast);
                         }
                     }
@@ -354,7 +354,7 @@ public final class FoundryTinkers1122 {
                 if (materialId != null && (shape.orePrefix().equals("ingot") || shape.orePrefix().equals("nugget") || shape.orePrefix().equals("block"))) {
                     int[] nv = FoundryData1122.materialValue(1, shape.legacyAmount());
                     JsonObject recipe = FoundryData1122.materialRecipe(w.recipeId("material"), FoundryData1122.tag(tag), materialId, nv);
-                    recipe.add("neoforge:conditions", FoundryData1122.tagFilled(library, tag));
+                    recipe.add("conditions", FoundryData1122.tagFilled(library, tag));
                     w.recipe("material", recipe);
                 }
             }
@@ -382,7 +382,7 @@ public final class FoundryTinkers1122 {
             // the output is what the matched items melt into; the native recipe melts one item
             int amount = Math.max(1, output.amount / Math.max(1, intField(input, "amountNeeded")));
             JsonObject json = FoundryData1122.melting(w.recipeId("melting"), ingredient, fluidId, amount, intField(recipe, "temperature"));
-            if (ingredient.has("tag")) json.add("neoforge:conditions", FoundryData1122.tagFilled(library, ingredient.get("tag").getAsString()));
+            if (ingredient.has("tag")) json.add("conditions", FoundryData1122.tagFilled(library, ingredient.get("tag").getAsString()));
             w.recipe("melting", json);
         }
     }

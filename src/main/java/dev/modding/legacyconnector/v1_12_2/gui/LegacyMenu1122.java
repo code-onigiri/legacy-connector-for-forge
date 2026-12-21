@@ -61,7 +61,7 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
 
     private static java.lang.reflect.Field containerIdField() {
         try {
-            var f = AbstractContainerMenu.class.getField("containerId");
+            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(AbstractContainerMenu.class, "containerId");
             f.setAccessible(true);
             return f;
         } catch (ReflectiveOperationException | RuntimeException e) {

@@ -13,9 +13,9 @@ import dev.modding.legacyconnector.mixinplugin.CoremodHook;
  * has the same calls in another order (swimming, diving, in water, sprinting, crouching, walking). No-ops without hooks.
  */
 @CoremodHook
-@Mixin(ServerPlayer.class)
+@Mixin(net.minecraft.world.entity.player.Player.class)
 public abstract class PlayerMovementExhaustionHookMixin {
-    private static final String CAUSE = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V";
+    private static final String CAUSE = "Lnet/minecraft/world/entity/player/Player;causeFoodExhaustion(F)V";
 
     @ModifyArg(method = "checkMovementStatistics", at = @At(value = "INVOKE", target = CAUSE, ordinal = 0), index = 0, require = 0)
     private float legacyconnector$coremodSwimming(float amount) {
@@ -48,15 +48,15 @@ public abstract class PlayerMovementExhaustionHookMixin {
     }
 
     private float legacyconnector$exhaust(dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.Site site, float amount) {
-        return site.listed() ? CoremodSites1122.exhaustion(site, (ServerPlayer) (Object) this, amount) : amount;
+        return site.listed() && (Object) this instanceof ServerPlayer sp ? CoremodSites1122.exhaustion(site, sp, amount) : amount;
     }
 
     /** Coremod hook site (generic, {@code CoremodSitesGame1122.FLOWN}): the airborne branch's 25 cm test; the hooks see the move first. */
     @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "checkMovementStatistics",
             constant = @org.spongepowered.asm.mixin.injection.Constant(intValue = 25), require = 0)
     private int legacyconnector$coremodFlown(int threshold, double dx, double dy, double dz) {
-        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.FLOWN.listed()) {
-            dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.flown((ServerPlayer) (Object) this, dx, dy, dz);
+        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.FLOWN.listed() && (Object) this instanceof ServerPlayer sp) {
+            dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.flown(sp, dx, dy, dz);
         }
         return threshold;
     }

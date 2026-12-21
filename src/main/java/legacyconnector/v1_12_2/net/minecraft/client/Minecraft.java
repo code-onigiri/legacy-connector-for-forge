@@ -862,19 +862,19 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         mcc$inputReflected = true;
         Class<?> c = net.minecraft.client.Minecraft.class;
         try {
-            mcc$startAttack = c.getDeclaredMethod("startAttack");
+            mcc$startAttack = dev.modding.legacyconnector.core.util.SrgReflect.method(c, "startAttack");
             mcc$startAttack.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             mcc$startAttack = null;
         }
         try {
-            mcc$continueAttack = c.getDeclaredMethod("continueAttack", boolean.class);
+            mcc$continueAttack = dev.modding.legacyconnector.core.util.SrgReflect.method(c, "continueAttack", boolean.class);
             mcc$continueAttack.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             mcc$continueAttack = null;
         }
         try {
-            mcc$rightClickDelay = c.getDeclaredField("rightClickDelay");
+            mcc$rightClickDelay = dev.modding.legacyconnector.core.util.SrgReflect.field(c, "rightClickDelay");
             mcc$rightClickDelay.setAccessible(true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             mcc$rightClickDelay = null;

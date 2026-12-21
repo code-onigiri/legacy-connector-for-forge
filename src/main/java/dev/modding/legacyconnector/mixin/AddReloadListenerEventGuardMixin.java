@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * Server data loaders that translated mods add are guarded: one that throws no longer fails the whole data reload (and with it creating
  * or joining a world). See {@link dev.modding.legacyconnector.core.event.GuardedReloadListeners}.
  */
-@Mixin(targets = "net.minecraftforge.event.AddReloadListenerEvent", remap = false)
+@Mixin(value = net.minecraftforge.event.AddReloadListenerEvent.class, remap = false)
 public abstract class AddReloadListenerEventGuardMixin {
     @ModifyVariable(method = "addListener", at = @At("HEAD"), argsOnly = true, require = 0, remap = false)
     private PreparableReloadListener legacyconnector$guard(PreparableReloadListener listener) {

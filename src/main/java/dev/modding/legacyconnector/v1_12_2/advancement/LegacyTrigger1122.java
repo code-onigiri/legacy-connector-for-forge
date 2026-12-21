@@ -113,8 +113,8 @@ public final class LegacyTrigger1122 implements CriterionTrigger<LegacyTrigger11
         net.minecraft.advancements.Advancement adv = null;
         String crit = "";
         try {
-            var af = net.minecraft.advancements.CriterionTrigger.Listener.class.getDeclaredField("advancement");
-            var cf = net.minecraft.advancements.CriterionTrigger.Listener.class.getDeclaredField("criterion");
+            var af = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.advancements.CriterionTrigger.Listener.class, "advancement");
+            var cf = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.advancements.CriterionTrigger.Listener.class, "criterion");
             af.setAccessible(true);
             cf.setAccessible(true);
             adv = (net.minecraft.advancements.Advancement) af.get(listener);

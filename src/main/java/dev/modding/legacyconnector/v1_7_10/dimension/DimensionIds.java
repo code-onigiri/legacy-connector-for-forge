@@ -136,7 +136,7 @@ public final class DimensionIds {
         protected String computeValue(Class<?> type) {
             String n = type.getName();
             if (n.startsWith("java.") || n.startsWith("jdk.") || n.startsWith("sun.") || n.startsWith("legacyconnector.")
-                    || n.startsWith("org.kylepitcock.") || n.startsWith("net.minecraft.") || n.startsWith("net.neoforged.")
+                    || n.startsWith("dev.modding.legacyconnector.") || n.startsWith("net.minecraft.") || n.startsWith("net.minecraftforge.") || n.startsWith("net.neoforged.")
                     || n.startsWith("com.mojang.") || n.startsWith("org.openjdk.nashorn.")) return null;
             try {
                 for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {

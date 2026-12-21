@@ -91,7 +91,7 @@ final class BakedLists {
 
     private static Field lightsField() {
         try {
-            Field f = RenderSystem.class.getDeclaredField("shaderLightDirections");
+            Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(RenderSystem.class, "shaderLightDirections");
             f.setAccessible(true);
             return f;
         } catch (Throwable t) {

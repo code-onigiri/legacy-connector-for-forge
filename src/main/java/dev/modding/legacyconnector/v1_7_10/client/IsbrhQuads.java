@@ -258,7 +258,7 @@ final class IsbrhQuads {
         try {
             var atlas = dev.modding.legacyconnector.core.client.StitchedAtlases.blocks();
             String found = null, onEdge = null;
-            java.lang.reflect.Field f = net.minecraft.client.renderer.texture.TextureAtlas.class.getDeclaredField("texturesByName");
+            java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.client.renderer.texture.TextureAtlas.class, "texturesByName");
             f.setAccessible(true);
             @SuppressWarnings("unchecked")
             java.util.Map<net.minecraft.resources.ResourceLocation, TextureAtlasSprite> sprites = (java.util.Map<net.minecraft.resources.ResourceLocation, TextureAtlasSprite>) f.get(atlas);

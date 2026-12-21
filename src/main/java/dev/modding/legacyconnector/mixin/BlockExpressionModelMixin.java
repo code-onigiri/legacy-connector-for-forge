@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.Mixin;
  * there. Such a file is no model the game can use, and nothing in the game references it, so it loads as an empty model (the mod reads the file
  * through the resource manager itself) instead of logging a failed model load for each. Any other malformed model still fails as before.
  */
-@Mixin(targets = "net.minecraft.client.renderer.block.model.BlockModel$Deserializer")
+@Mixin(BlockModel.Deserializer.class)
 public abstract class BlockExpressionModelMixin {
     private static final Logger LEGACYCONNECTOR$LOG = LoggerFactory.getLogger("Legacy Connector");
 

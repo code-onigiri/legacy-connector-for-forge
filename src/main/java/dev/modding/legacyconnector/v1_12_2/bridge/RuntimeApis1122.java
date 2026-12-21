@@ -81,7 +81,7 @@ public final class RuntimeApis1122 {
         String name = SYNTH + legacyName;
         List<ClassLoader> loaders = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(s -> s
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .filter(c -> !c.getName().startsWith("org.kylepitcock.") && !c.getName().startsWith("java.") && !c.getName().startsWith("jdk."))
+                .filter(c -> !c.getName().startsWith("dev.modding.legacyconnector.") && !c.getName().startsWith("java.") && !c.getName().startsWith("jdk."))
                 .sorted((a, b) -> Boolean.compare(!a.getName().startsWith(SYNTH), !b.getName().startsWith(SYNTH)))
                 .map(Class::getClassLoader).filter(java.util.Objects::nonNull).distinct().limit(4).toList());
         List<ClassLoader> all = new ArrayList<>(loaders);
@@ -603,7 +603,7 @@ public final class RuntimeApis1122 {
         tag.addProperty("replace", false);
         tag.add("values", values);
         byte[] bytes = tag.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        out.merge("data/minecraft/tags/block/enderman_holdable.json", () -> bytes, (a, b) -> a);
+        out.merge("data/minecraft/tags/blocks/enderman_holdable.json", () -> bytes, (a, b) -> a);
     }
 
     /** The BiomeManager entries mods added for a biome type (DESERT, WARM, COOL, ICY), as legacy BiomeEntry objects. */

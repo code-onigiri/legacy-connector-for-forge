@@ -24,9 +24,9 @@ public abstract class CameraLegacyOverrideMixin1710 {
     @Shadow
     protected abstract void setPosition(double x, double y, double z);
 
-    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"), require = 0)
-    private float legacyconnector$thirdPersonDistance(float normal) {
-        return LegacyRendererOverrides.thirdPersonDistance(normal);
+    @ModifyArg(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(D)D"), require = 0)
+    private double legacyconnector$thirdPersonDistance(double normal) {
+        return LegacyRendererOverrides.thirdPersonDistance((float) normal);
     }
 
     /**

@@ -148,7 +148,7 @@ public final class Loot1122 {
 
     @SuppressWarnings("unchecked")
     private static List<LootPoolEntryContainer> entries(net.minecraft.world.level.storage.loot.LootPool pool) throws ReflectiveOperationException {
-        var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
+        var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootPool.class, "entries");
         f.setAccessible(true);
         return (List<LootPoolEntryContainer>) f.get(pool);
     }
@@ -226,7 +226,7 @@ public final class Loot1122 {
         }
         if (entry instanceof net.minecraft.world.level.storage.loot.entries.LootTableReference ref) {
             try {
-                var f = net.minecraft.world.level.storage.loot.entries.LootTableReference.class.getDeclaredField("name");
+                var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.entries.LootTableReference.class, "name");
                 f.setAccessible(true);
                 Object v = f.get(ref);
                 return v != null ? v.toString() : null;
@@ -252,7 +252,7 @@ public final class Loot1122 {
     }
 
     private static void setEntries(net.minecraft.world.level.storage.loot.LootPool pool, List<LootPoolEntryContainer> entries) throws ReflectiveOperationException {
-        var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
+        var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootPool.class, "entries");
         f.setAccessible(true);
         try {
             f.set(pool, entries);

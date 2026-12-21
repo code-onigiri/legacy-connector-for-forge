@@ -51,7 +51,7 @@ public final class LegacyRegistrar {
         for (Registry<?> registry : net.minecraft.core.registries.BuiltInRegistries.REGISTRY) {
             if (!(registry instanceof MappedRegistry<?> mapped)) continue;
             try {
-                java.lang.reflect.Field f = MappedRegistry.class.getDeclaredField("unregisteredIntrusiveHolders");
+                java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(MappedRegistry.class, "unregisteredIntrusiveHolders");
                 f.setAccessible(true);
                 java.util.Map<?, ?> orphans = (java.util.Map<?, ?>) f.get(mapped);
                 if (orphans == null) continue;

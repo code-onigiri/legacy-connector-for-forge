@@ -163,8 +163,10 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
      * its own overlay (Applied Energistics: craftable terminal entries are stacks of size 0, drawn with "Craft"; a modern slot reads a
      * size-0 stack as empty and drew nothing, #359). Such a GUI gets its override called; the rest keep the modern drawing.
      */
-    protected void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
-        if (!customSlotDraw || slotDrawFailed || failed || !(slot instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacySlot ls)) {
+    @Override
+    public void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+        if (!customSlotDraw || slotDrawFailed || failed || drawingSlot != null || !(slot instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacySlot ls)) {
+            super.renderSlot(graphics, slot);
             return;
         }
         drawingSlot = slot;
@@ -186,7 +188,18 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
 
     /** The modern drawing of a legacy slot (the base slot drawing of a GUI that overrides it, for stacks modern code can show). */
     private void renderModernSlot(legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacySlot) {
-        // AbstractContainerScreen.renderSlot is private in 1.20.1
+        net.minecraft.world.inventory.Slot target = drawingSlot;
+        if (target == null || !(target instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacySlot ls && ls.legacy() == legacySlot)) {
+            target = null;
+            for (var s : menu.slots) if (s instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacySlot ls && ls.legacy() == legacySlot) { target = s; break; }
+        }
+        if (target == null || drawingGraphics == null) return;
+        var saved = drawingSlot;
+        try {
+            super.renderSlot(drawingGraphics, target);
+        } finally {
+            drawingSlot = saved;
+        }
     }
 
     @Override

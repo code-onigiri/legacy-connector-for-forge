@@ -591,12 +591,10 @@ public final class RecipeBridge {
         JsonObject cut = new JsonObject();
         cut.addProperty("type", "minecraft:stonecutting");
         cut.add("ingredient", in.deepCopy());
-        JsonObject result = new JsonObject();
-        result.addProperty("id", modern);
-        result.addProperty("count", 1);
-        cut.add("result", result);
+        cut.addProperty("result", modern);
+        cut.addProperty("count", 1);
         byte[] bytes = GSON.toJson(cut).getBytes(StandardCharsets.UTF_8);
-        out.put("data/legacyconnector/recipe/stonecutting/" + modern.substring(modern.indexOf(':') + 1) + "_for_taken_smelt.json", () -> bytes);
+        out.put("data/legacyconnector/recipes/stonecutting/" + modern.substring(modern.indexOf(':') + 1) + "_for_taken_smelt.json", () -> bytes);
     }
 
     private static JsonObject smelting(Smelting s) {
