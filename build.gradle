@@ -181,7 +181,8 @@ dependencies {
             'net.sourceforge.argo:argo:3.5',
             'lzma:lzma:0.0.1',
             'commons-codec:commons-codec:1.16.0',
-            'io.netty:netty-codec-http:4.1.82.Final'
+            'io.netty:netty-codec-http:4.1.82.Final',
+            'io.github.llamalad7:mixinextras-common:0.4.1'
     ]) {
         legacyLibs(lib)
         if (project.hasProperty('embeddedLibs')) {

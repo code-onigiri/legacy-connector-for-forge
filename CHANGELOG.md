@@ -1,5 +1,15 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.2-alpha
+
+### English
+- Added `"refmap": "legacyconnector.refmap.json"` to all three Mixin configuration files (`legacyconnector.mixins.json`, `legacyconnector.compat.mixins.json`, `legacyconnector.mixinextras.mixins.json`) so Mixin loads SRG target mappings in production Forge 1.20.1 environments.
+- Bundled `MixinExtras` (`mixinextras-common:0.4.1`) via `BundledLibraries` (automatically skipped if another mod already ships `com.llamalad7.mixinextras`) and initialized `MixinExtrasBootstrap.init()` in `LegacyMixinPlugin.onLoad` so `@WrapOperation` / `@Local` injectors work on standalone Forge 1.20.1 instances.
+
+### 日本語
+- 全3種のMixin設定ファイル（`legacyconnector.mixins.json`・`legacyconnector.compat.mixins.json`・`legacyconnector.mixinextras.mixins.json`）に `"refmap": "legacyconnector.refmap.json"` を追加し、本番Forge 1.20.1環境（SRG難読化環境）でリファレンスマップが確実に読み込まれるよう修正。
+- Forge 1.20.1 単体環境では同梱されない `MixinExtras`（`mixinextras-common:0.4.1`）を `BundledLibraries` 経由で自動供給するよう追加（他MODが同梱している場合は重複読み込みを自動回避）し、`LegacyMixinPlugin.onLoad` で `MixinExtrasBootstrap.init()` を初期化するよう対応。
+
 ## 0.6.0-forge1.20.1-0.2.1-alpha
 
 ### English

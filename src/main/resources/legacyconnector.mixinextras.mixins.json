@@ -1,6 +1,7 @@
 {
   "required": false,
   "minVersion": "0.8",
+  "refmap": "legacyconnector.refmap.json",
   "mixinextras": { "minVersion": "0.3.5" },
   "package": "dev.modding.legacyconnector.mixin.mixinextras",
   "compatibilityLevel": "JAVA_17",

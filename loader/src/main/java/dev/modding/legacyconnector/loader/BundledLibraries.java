@@ -65,6 +65,8 @@ final class BundledLibraries {
             new Group("trove", "trove4j", List.of("trove4j-"), List.of("gnu/trove/"), false, true),
             // The 1.12.2 shim itself is written against vecmath.
             new Group("vecmath", "vecmath", List.of("vecmath-"), List.of("javax/vecmath/"), true, true),
+            // Forge 1.20.1 does not bundle MixinExtras; provide it automatically unless another mod already ships it.
+            new Group("mixinextras", "MixinExtras", List.of("mixinextras-"), List.of("com/llamalad7/mixinextras/"), true, true),
             new Group("activation", "javax.activation", List.of("jakarta.activation-"), List.of("javax/activation/"), false, true),
             new Group("lzma", "lzma (LZMA.LzmaInputStream, a Forge 1.7.10 library)", List.of("lzma-"), List.of("LZMA/"), false, true),
             new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true),

@@ -50,8 +50,21 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         return mixinJarLegacy && targetJarLegacy && !targetJarDeclaresMods;
     }
 
+    private static volatile boolean mixinExtrasInitialized;
+
+    private static void initMixinExtras() {
+        if (mixinExtrasInitialized) return;
+        mixinExtrasInitialized = true;
+        try {
+            Class.forName("com.llamalad7.mixinextras.MixinExtrasBootstrap").getMethod("init").invoke(null);
+        } catch (Throwable ignored) {
+            // already initialized or unavailable
+        }
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
+        initMixinExtras();
         this.mixinPackage = mixinPackage;
         install();
     }
