@@ -1,5 +1,13 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.1-alpha
+
+### English
+- Fixed a startup `NullPointerException` in `LegacyModLocator.scanMods` (and hardened `HostedKubeJSFiles`) when Forge 1.20.1 passes library/language-provider `IModFile` entries (`fmlcore`, `javafmllanguage`, `lowcodelanguage`, `mclanguage`) whose `getModFileInfo()` is `null` (which caused `ModFile.getModInfos()` to throw NPE during `ModDiscoverer.discoverMods`).
+
+### 日本語
+- Forge 1.20.1 の起動時（`ModDiscoverer.discoverMods`）に `mods.toml` を持たないライブラリ・言語プロバイダJAR（`fmlcore`・`javafmllanguage`・`lowcodelanguage`・`mclanguage` 等、`getModFileInfo() == null`）が渡された際、`LegacyModLocator.scanMods` で `ModFile.getModInfos()` 呼び出し時に `NullPointerException` が発生してクラッシュする不具合を修正（あわせて `HostedKubeJSFiles` も同様にnull安全化）。
+
 ## 0.6.0-forge1.20.1-0.2.0-alpha
 
 ### English

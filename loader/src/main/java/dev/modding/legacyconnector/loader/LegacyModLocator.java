@@ -364,8 +364,9 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
                 submittedPaths.add(norm);
                 if (Files.isRegularFile(fp)) nativeModArchives.add(fp);
             }
-            if (modFile.getModInfos() != null) {
-                for (IModInfo info : modFile.getModInfos()) {
+            var modFileInfo = modFile.getModFileInfo();
+            if (modFileInfo != null && modFileInfo.getMods() != null) {
+                for (IModInfo info : modFileInfo.getMods()) {
                     if (info.getModId() != null) loadedModIds.add(info.getModId().toLowerCase(Locale.ROOT));
                 }
             }

@@ -35,7 +35,9 @@ public final class HostedKubeJSFiles {
     }
 
     private static boolean translated(IModFile file, Predicate<String> legacyId) {
-        for (IModInfo info : file.getModInfos()) {
+        var modFileInfo = file.getModFileInfo();
+        if (modFileInfo == null || modFileInfo.getMods() == null) return false;
+        for (IModInfo info : modFileInfo.getMods()) {
             if (legacyId.test(info.getModId())) return true;
         }
         return false;
