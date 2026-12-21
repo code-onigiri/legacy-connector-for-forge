@@ -1,5 +1,13 @@
 # Changelog / 変更履歴
 
+## 0.6.0-forge1.20.1-0.2.6-alpha
+
+### English
+- Replaced the only two `@ModifyArgs` injectors in the codebase (`Am2MouseMixin` and `LegacyMouseHelperMixin` targeting `MouseHandler.turnPlayer` -> `LocalPlayer.turn(DD)V`) with MixinExtras `@WrapOperation`, avoiding Forge 1.20.1 / ModLauncher `NoClassDefFoundError: org/spongepowered/asm/synthetic/args/Args$1` on synthetic Mixin `Args` subclasses.
+
+### 日本語
+- Forge 1.20.1（ModLauncher + Mixin `0.8.5`）環境で `@ModifyArgs` が生成する合成クラス `org/spongepowered/asm/synthetic/args/Args$1` が `NoClassDefFoundError` を引き起こす問題を回避するため、コードベース内で `@ModifyArgs` を使用していた全2箇所（`Am2MouseMixin`・`LegacyMouseHelperMixin`）を MixinExtras の `@WrapOperation` へ置換。
+
 ## 0.6.0-forge1.20.1-0.2.5-alpha
 
 ### English

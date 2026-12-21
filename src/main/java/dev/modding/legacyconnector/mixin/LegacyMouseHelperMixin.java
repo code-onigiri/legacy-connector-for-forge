@@ -1,10 +1,11 @@
 package dev.modding.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 /**
  * Suppresses vanilla {@code LocalPlayer.turn(double, double)} when a legacy mod is actively consuming raw mouse
@@ -14,12 +15,13 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
  */
 @Mixin(MouseHandler.class)
 public abstract class LegacyMouseHelperMixin {
-    @ModifyArgs(method = "turnPlayer", at = @At(value = "INVOKE",
+    @WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
-    private void legacyconnector$suppressTurnWhenMouseHelperConsumed(Args args) {
+    private void legacyconnector$suppressTurnWhenMouseHelperConsumed(LocalPlayer player, double yaw, double pitch, Operation<Void> original) {
         if (legacyconnector.v1_7_10.net.minecraft.util.MouseHelper.mcc$isConsumed()) {
-            args.set(0, 0.0D);
-            args.set(1, 0.0D);
+            original.call(player, 0.0D, 0.0D);
+        } else {
+            original.call(player, yaw, pitch);
         }
     }
 }
