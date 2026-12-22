@@ -11,7 +11,7 @@ import net.minecraft.nbt.Tag;
 
 @com.google.gson.annotations.JsonAdapter(dev.modding.legacyconnector.v1_7_10.bridge.LegacyGson1710.CompoundAdapter.class)
 public class NBTTagCompound extends NBTBase {
-    private final CompoundTag mcc$tag;
+    private CompoundTag mcc$tag;
     /** Child views handed out, so repeated getCompoundTag(key) calls return the same object like in 1.7.10. */
     private final Map<String, NBTBase> mcc$children = new HashMap<>();
 
@@ -45,8 +45,21 @@ public class NBTTagCompound extends NBTBase {
      * A live view of the tags by name, as the HashMap 1.7.10 kept (mods cast it): reads wrap the tags, writes go through
      * {@link #setTag}/{@link #removeTag}.
      */
-    public static Map mcc$get$tagMap(NBTTagCompound compound) {
+    public static Map<String, NBTBase> mcc$get$tagMap(NBTTagCompound compound) {
         return new TagMapView(compound);
+    }
+
+    /** Legacy compound subclasses may adopt another compound's tag map before computing their hash. */
+    public static void mcc$set$tagMap(NBTTagCompound compound, Map<String, NBTBase> tags) {
+        if (tags instanceof TagMapView view) {
+            compound.mcc$tag = view.owner.mcc$tag;
+        } else {
+            CompoundTag replacement = new CompoundTag();
+            tags.forEach((key, value) -> replacement.put(key, value.mcc$modern()));
+            compound.mcc$tag = replacement;
+        }
+        compound.mcc$children.clear();
+        compound.mcc$markDirty();
     }
 
     private static final class TagMapView extends HashMap<String, NBTBase> {

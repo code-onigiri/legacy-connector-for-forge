@@ -17,6 +17,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import legacyconnector.v1_7_10.codechicken.lib.render.CCModel;
+import legacyconnector.v1_7_10.codechicken.lib.render.CCRenderState;
+import legacyconnector.v1_7_10.codechicken.lib.render.uv.UVTranslation;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Translation;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Vector3;
+import legacyconnector.v1_7_10.net.minecraft.launchwrapper.LaunchClassLoader;
 import legacyconnector.v1_7_10.net.minecraft.nbt.CompressedStreamTools;
 import legacyconnector.v1_7_10.net.minecraft.nbt.JsonToNBT;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase;
@@ -26,8 +32,110 @@ import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagEnd;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.fml.loading.moddiscovery.ModAnnotation;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 class Forge1201RuntimeRefactorTest {
+
+    @Test
+    void assignedTagMapRetainsFluidIdentityAndAmount() {
+        var source = new NBTTagCompound();
+        source.setString("FluidName", "water");
+        source.setInteger("Amount", 3250);
+        var packet = new NBTTagCompound();
+        NBTTagCompound.mcc$set$tagMap(packet, NBTTagCompound.mcc$get$tagMap(source));
+        assertEquals("water", packet.getString("FluidName"));
+        assertEquals(3250, packet.getInteger("Amount"));
+        source.setInteger("Amount", 750);
+        assertEquals(750, packet.getInteger("Amount"));
+        NBTTagCompound.mcc$set$tagMap(packet, Map.of("FluidName", new NBTTagString("lava")));
+        assertEquals("lava", packet.getString("FluidName"));
+        assertFalse(packet.hasKey("Amount"));
+        assertEquals("water", source.getString("FluidName"));
+    }
+
+    @Test
+    void renderPipelineTransformsPositionsAndUvsWithoutMovingNormals() {
+        var original = CCRenderState.vert.copy();
+        var normal = CCRenderState.normal.copy();
+        try {
+            var model = CCModel.triModel(3);
+            model.normals()[0] = new Vector3(0, 1, 0);
+            CCRenderState.useNormals = true;
+            CCRenderState.setPipeline(model, 0, 3, new Translation(2, 3, 4), new UVTranslation(0.25, 0.5));
+            CCRenderState.pipeline.rebuild();
+            CCRenderState.vertexIndex = 0;
+            CCRenderState.vert.set(0, 0, 0, 0, 0);
+            CCRenderState.pipeline.operate();
+            assertEquals(3, CCRenderState.vert.vec.y);
+            assertEquals(0.25, CCRenderState.vert.uv.u);
+            assertEquals(1, CCRenderState.normal.y);
+        } finally {
+            CCRenderState.reset();
+            CCRenderState.vert.set(original);
+            CCRenderState.normal.set(normal);
+        }
+    }
+
+    @Test
+    void objPartsKeepFullLabelsAndIndependentFrontAndBackFaces() throws Exception {
+        String obj = """
+                v 0 0 0
+                v 1 0 0
+                v 0 1 0
+                g Mesh Side_D
+                f 1 2 3
+                g Mesh Side_U
+                f 3 2 1
+                """;
+        var parts = CCModel.parseObjModels(new java.io.ByteArrayInputStream(obj.getBytes(StandardCharsets.UTF_8)), 4, null);
+        var front = parts.get("Mesh Side_D").computeNormals();
+        var both = CCModel.combine(List.of(front.twoFacedCopy(), parts.get("Mesh Side_U")));
+        assertEquals(9, both.verts.length);
+        assertEquals(1, both.verts[4].vec.x);
+        assertEquals(-1, both.normals()[0].z);
+        assertEquals(1, both.normals()[3].z);
+        both.verts[0].vec.x = 2;
+        assertEquals(0, front.verts[0].vec.x);
+        assertEquals(0, both.verts[3].vec.x);
+    }
+
+    @Test
+    void reversedObjTrianglesKeepDirectionalLightingInQuadMode() throws Exception {
+        String obj = """
+                v 0 0 0
+                v 0 0 1
+                v 1 0 0
+                f 1 2 3
+                """;
+        var face = CCModel.parseObjModels(new java.io.ByteArrayInputStream(obj.getBytes(StandardCharsets.UTF_8)), 7, null)
+                .get("default").twoFacedCopy().computeNormals();
+        assertEquals(-1, face.normals()[0].y);
+        assertEquals(1, face.normals()[4].y);
+        face.computeLighting(legacyconnector.v1_7_10.codechicken.lib.lighting.LightModel.standardLightModel);
+        int[] colours = face.getAttributes(CCRenderState.colourAttrib);
+        assertTrue((colours[4] >>> 24) > (colours[0] >>> 24));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void launchWrapperResolvesInjectedBytesAndDefinesEachClassOnce() throws Exception {
+        try (var loader = new LaunchClassLoader(new java.net.URL[0])) {
+            Field field = LaunchClassLoader.class.getDeclaredField("resourceCache");
+            field.setAccessible(true);
+            var cache = (Map<String, byte[]>) field.get(loader);
+            String name = "generated.PipeAdapter";
+            var writer = new ClassWriter(0);
+            writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, name.replace('.', '/'), null, "java/lang/Object", null);
+            writer.visitEnd();
+            byte[] bytes = writer.toByteArray();
+            cache.put(name, bytes);
+            assertArrayEquals(bytes, loader.getClassBytes(name));
+            Class<?> adapter = loader.findClass(name);
+            assertSame(loader, adapter.getClassLoader());
+            assertSame(adapter, loader.findClass(name));
+        }
+    }
 
     @Test
     void legacyTextNbtReadsQuotedKeysWithoutSplittingNamespacedValues() throws Exception {

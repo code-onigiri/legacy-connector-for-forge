@@ -43,15 +43,15 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
         if (mc.gameRenderer != null && mc.level != null && mc.getCameraEntity() != null) mc.gameRenderer.pick(partialTicks);
     }
 
-    /**
-     * 1.7.10 loaded the world projection and camera matrices here before drawing world overlays. The modern game renderer owns
-     * both; this keeps the fields legacy code reads afterwards (far plane, billboard rotations) up to date.
-     */
+    /** Render-tick handlers can temporarily switch from HUD coordinates back to the world camera. */
     public void setupCameraTransform(float partialTicks, int pass) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.options != null) farPlaneDistance = mc.options.getEffectiveRenderDistance() * 16;
         var camera = mc.gameRenderer == null ? null : mc.gameRenderer.getMainCamera();
-        if (camera != null && camera.isInitialized()) ActiveRenderInfo.mcc$update(camera.getYRot(), camera.getXRot());
+        if (camera != null && camera.isInitialized()) {
+            ActiveRenderInfo.mcc$update(camera.getYRot(), camera.getXRot());
+            if (dev.modding.legacyconnector.v1_7_10.client.RenderContext.gui() != null) ActiveRenderInfo.applyCamera(partialTicks, camera);
+        }
     }
 
     /** One tick of rain splashes and the rain sound around the camera (the modern level renderer's rain tick, which 1.7.10's did). */
@@ -153,6 +153,7 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
     }
 
     public void setupOverlayRendering() {
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.restoreOverlay();
     }
 
     /**

@@ -190,6 +190,7 @@ public class CCRenderState {
 
     /** Back to the defaults: no model, an empty pipeline, white, no overrides. */
     public static void reset() {
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.holdCCLState();
         model = null;
         pipeline.reset();
         useNormals = false;
@@ -244,6 +245,7 @@ public class CCRenderState {
     }
 
     public static void setModel(IVertexSource source, int start, int end) {
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.holdCCLState();
         model = source;
         firstVertexIndex = start;
         lastVertexIndex = end;

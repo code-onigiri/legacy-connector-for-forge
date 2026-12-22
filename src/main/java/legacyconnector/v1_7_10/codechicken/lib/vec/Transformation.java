@@ -1,10 +1,26 @@
 package legacyconnector.v1_7_10.codechicken.lib.vec;
 
 import java.nio.DoubleBuffer;
+import legacyconnector.v1_7_10.codechicken.lib.render.CCRenderState;
 import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 
 /** CodeChickenLib's geometric transformation of Vector3s; subclasses implement the vector and matrix forms. */
-public abstract class Transformation extends ITransformation<Vector3, Transformation> {
+public abstract class Transformation extends ITransformation<Vector3, Transformation> implements CCRenderState.IVertexOperation {
+    public static final int operationIndex = CCRenderState.registerOperation();
+
+    public int operationID() {
+        return operationIndex;
+    }
+
+    public boolean load() {
+        return !isRedundant();
+    }
+
+    public void operate() {
+        apply(CCRenderState.vert.vec);
+        if (CCRenderState.hasNormal) applyN(CCRenderState.normal);
+    }
+
     /** Transforms a normal (direction): the translation part is ignored. */
     public void applyN(Vector3 normal) {
         apply(normal);

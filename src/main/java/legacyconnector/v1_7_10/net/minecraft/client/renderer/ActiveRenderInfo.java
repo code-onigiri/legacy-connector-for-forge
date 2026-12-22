@@ -23,7 +23,7 @@ public class ActiveRenderInfo {
     public static float rotationZ;
     public static float rotationYZ;
     public static float rotationXY;
-    /** 1.7.10's GL matrix read-back buffers (mods read them after updateRenderInfo; the emulation keeps them empty). */
+    /** 1.7.10's GL matrix read-back buffers, captured during the world pass. */
     private static final java.nio.IntBuffer viewport = java.nio.ByteBuffer.allocateDirect(16 * 4).order(java.nio.ByteOrder.nativeOrder()).asIntBuffer();
     private static final java.nio.FloatBuffer modelview = java.nio.ByteBuffer.allocateDirect(16 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
     private static final java.nio.FloatBuffer projection = java.nio.ByteBuffer.allocateDirect(16 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
@@ -54,6 +54,15 @@ public class ActiveRenderInfo {
         viewport.clear();
         viewport.put(0).put(0).put(width).put(height);
         viewport.rewind();
+    }
+
+    static void applyCamera(float partialTicks, net.minecraft.client.Camera camera) {
+        if (viewport.get(2) == 0) return;
+        var view = new org.joml.Matrix4f().set(0, modelview);
+        var origin = dev.modding.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(camera, partialTicks);
+        var cam = camera.getPosition();
+        if (origin != cam) view.translate((float) (origin.x - cam.x), (float) (origin.y - cam.y), (float) (origin.z - cam.z));
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.setupCamera(view, new org.joml.Matrix4f().set(0, projection));
     }
 
     static int viewportEntry(int index) {

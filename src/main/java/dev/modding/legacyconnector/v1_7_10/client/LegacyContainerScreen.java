@@ -91,7 +91,8 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (legacy != null) {
-            syncSlotPositions();
+            // Collapsible panels can move the whole container without moving any slot relative to it.
+            syncLayout();
             java.util.List<legacyconnector.v1_7_10.net.minecraft.inventory.Slot> dragged = new java.util.ArrayList<>();
             for (var slot : quickCraftSlots) {
                 if (slot instanceof dev.modding.legacyconnector.v1_7_10.gui.LegacySlot ls) dragged.add(ls.legacy());
@@ -245,7 +246,7 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (legacy != null) syncSlotPositions();
+        syncLayout();
         if (legacy != null && !failed) {
             boolean[] onButton = {false};
             failed = !ScreenGuard.run(this, () -> {
