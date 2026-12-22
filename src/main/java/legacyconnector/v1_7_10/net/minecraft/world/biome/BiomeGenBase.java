@@ -20,7 +20,9 @@ public class BiomeGenBase {
             new legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin(new Random(1234L), 1);
     protected static final legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin plantNoise =
             new legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin(new Random(2345L), 1);
-    private static final BiomeGenBase[] biomeList = new BiomeGenBase[256];
+    /** EndlessIDs raises 1.7.10's 256 biome ids to 65536; GT New Horizons' Realistic World Gen has its biomes from id 300 up and checks this list. */
+    private static final BiomeGenBase[] biomeList =
+            new BiomeGenBase[dev.modding.legacyconnector.core.LegacyMods.byLegacyId("endlessids", "1.7.10") != null ? 65536 : 256];
     public static final Set<BiomeGenBase> explorationBiomesList = new HashSet<>();
     public static final Height height_Default = new Height(0.1F, 0.2F);
     public static final Height height_ShallowWaters = new Height(-0.5F, 0.0F);
@@ -255,7 +257,8 @@ public class BiomeGenBase {
         // from the top down: mods' configs default to low ids (ASJCore's Helheim to 40), and a biome built later checks that its
         // configured id still holds its own biome, so a moved biome must not take an id another mod has yet to fill
         int free = -1;
-        for (int i = biomeList.length - 1; i >= 40 && free < 0; i--) {
+        // below 256 even where the list is longer: most mods keep biome ids in bytes
+        for (int i = 255; i >= 40 && free < 0; i--) {
             if (i >= 128 && i <= 167) continue; // vanilla's mutated variants
             if (biomeList[i] == null && !RESERVED_IDS.contains(i)) free = i;
         }

@@ -85,6 +85,7 @@ final class LegacyMixinConfigs {
             if (e.getValue().length > 512 * 1024 || !contains(e.getValue(), "\"package\"")) continue;
             candidates.add(name);
         }
+        java.util.Set<String> lateMixins = LateMixinEnums.unconditional(nodes.values());
         String jarKey = jar.fileName().replaceAll("(?i)\\.jar$", "").replaceAll("[^A-Za-z0-9_-]", "_");
         for (String name : candidates) {
             try {
@@ -126,7 +127,7 @@ final class LegacyMixinConfigs {
                 // mixins of a list the mod's code makes: whether their patches belong in the game is that code's decision, their interface is harmless
                 java.util.Set<String> interfaceOnly = new java.util.HashSet<>();
                 if (cfg.has("plugin")) addPluginMixins(cfg, pkg, nodes);
-                else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes, interfaceOnly);
+                else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes, interfaceOnly, lateMixins);
                 for (String section : new String[] {"mixins", "client", "server"}) {
                     if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;
                     for (JsonElement m : cfg.getAsJsonArray(section)) {
@@ -260,14 +261,24 @@ final class LegacyMixinConfigs {
      * it from an enum of mixins, each with the mods it needs). That code is not run here, so only the package's pure accessor and invoker
      * interfaces, and the classes that only read and write shadowed fields ({@link #fieldAccessOnly}), join "mixins": they add access and change no behaviour, so applying them needs none of the mod's choices, and mod code that
      * casts a class to one (GTNHLib casts FML's {@code ModAnnotation.EnumHolder} to its accessor) fails without them. The target check below
-     * still decides whether each applies.
+     * still decides whether each applies. {@code lateMixins} are those the enum applies without a condition ({@link LateMixinEnums}): they join
+     * whole, in the config whose package they are named from.
      */
-    private static void addCodeListedAccessors(JsonObject cfg, String pkg, Map<String, ClassNode> nodes, java.util.Set<String> interfaceOnly) {
+    static void addCodeListedAccessors(JsonObject cfg, String pkg, Map<String, ClassNode> nodes, java.util.Set<String> interfaceOnly,
+            java.util.Set<String> lateMixins) {
         List<String> added = new ArrayList<>();
         for (ClassNode node : nodes.values()) {
-            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC) || !accessorOnly(node) && !fieldAccessOnly(node) && !addsInterface(node)) continue;
+            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC)) continue;
+            String rel = node.name.substring(pkg.length()).replace('/', '.');
+            if (lateMixins.contains(rel)) {
+                added.add(rel);
+                continue;
+            }
+            // a config of the parent package sees it as late.<name>: cutting it to its interface there would cut it for its own config too
+            if (lateMixins.stream().anyMatch(late -> rel.endsWith("." + late))) continue;
+            if (!accessorOnly(node) && !fieldAccessOnly(node) && !addsInterface(node)) continue;
             if (!accessorOnly(node) && !fieldAccessOnly(node)) interfaceOnly.add(node.name);
-            added.add(node.name.substring(pkg.length()).replace('/', '.'));
+            added.add(rel);
         }
         if (added.isEmpty()) return;
         java.util.Collections.sort(added);

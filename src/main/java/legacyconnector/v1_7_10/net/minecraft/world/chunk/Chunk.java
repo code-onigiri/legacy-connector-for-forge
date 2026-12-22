@@ -109,6 +109,46 @@ public class Chunk {
         DETACHED.remove();
     }
 
+    /**
+     * EndlessIDs' mixin gives this class a second biome array of shorts (null: no EndlessIDs). Its own transformers, which are not applied here,
+     * filled it for each new chunk; generators that know EndlessIDs (Realistic World Gen) write their biomes into it.
+     */
+    private static final class WideBiomes {
+        static final java.lang.reflect.Method GET = find("getBiomeShortArray");
+        static final java.lang.reflect.Method SET = find("setBiomeShortArray", short[].class);
+
+        private static java.lang.reflect.Method find(String name, Class<?>... parameters) {
+            try {
+                return Chunk.class.getMethod(name, parameters);
+            } catch (NoSuchMethodException e) {
+                return null;
+            }
+        }
+    }
+
+    /** A generator's chunk starts with every column unset (-1). */
+    private void mcc$initWideBiomes() {
+        if (WideBiomes.GET == null || WideBiomes.SET == null) return;
+        short[] ids = new short[256];
+        java.util.Arrays.fill(ids, (short) -1);
+        try {
+            WideBiomes.SET.invoke(this, (Object) ids);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The biome a generator wrote into EndlessIDs' array for a column (z << 4 | x), or null. */
+    private legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase mcc$wideBiome(int column) {
+        if (WideBiomes.GET == null || mcc$blocks == null) return null;
+        try {
+            short[] ids = (short[]) WideBiomes.GET.invoke(this);
+            return ids == null || ids[column] == -1 ? null : legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase.getBiome(ids[column] & 65535);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public Chunk(World world, int x, int z) {
         this(world, x, z, null);
         if (DETACHED.get() != null) {
@@ -116,6 +156,7 @@ public class Chunk {
             this.mcc$blocks = new Block[65536];
             this.mcc$meta = new byte[65536];
             this.mcc$height = 256;
+            mcc$initWideBiomes();
             this.isTerrainPopulated = false;
             this.isLightPopulated = false;
         }
@@ -214,6 +255,7 @@ public class Chunk {
         // 1.7.10's constructor copied the arrays into its storage at once: a provider that builds every chunk in one reused array (Realistic World Gen) must not
         // see an earlier chunk change under it when the next one is generated
         this.mcc$blocks = blocks.clone();
+        mcc$initWideBiomes();
         this.mcc$height = Math.max(1, blocks.length / 256);
         this.mcc$meta = meta == null ? new byte[blocks.length] : meta.clone();
         this.isTerrainPopulated = false;
@@ -504,13 +546,15 @@ public class Chunk {
     public legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase getBiomeGenForWorldCoords(int x, int z,
             legacyconnector.v1_7_10.net.minecraft.world.biome.WorldChunkManager chunkManager) {
         if (mcc$blocks != null || modern == null) {
-            byte[] biomes = getBiomeArray();
             int i = (z & 15) << 4 | (x & 15);
+            var wide = mcc$wideBiome(i);
+            if (wide != null) return wide;
+            byte[] biomes = getBiomeArray();
             int id = biomes[i] & 255;
             if (id == 255 && chunkManager != null) {
                 var biome = chunkManager.getBiomeGenAt(wx(x), wz(z));
                 if (biome != null) {
-                    biomes[i] = (byte) (biome.biomeID & 255);
+                    if (biome.biomeID < 255) biomes[i] = (byte) (biome.biomeID & 255);
                     return biome;
                 }
             }

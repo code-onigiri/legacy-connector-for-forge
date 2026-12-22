@@ -32,7 +32,7 @@ public class GenLayerRiverMix extends GenLayer {
                 if (b == BiomeGenBase.icePlains.biomeID) out[i] = BiomeGenBase.frozenRiver.biomeID;
                 else if (b == BiomeGenBase.mushroomIsland.biomeID || b == BiomeGenBase.mushroomIslandShore.biomeID) out[i] = BiomeGenBase.mushroomIslandShore.biomeID;
                 // a coremod place: a hook sets out[i] (and may change rivers[i]) in the game's stead (CoremodSitesGen.RIVER_MIX)
-                else if (!dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesGen.riverMix(biomes, rivers, out, i)) out[i] = rivers[i] & 255;
+                else if (!dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesGen.riverMix(biomes, rivers, out, i)) out[i] = rivers[i] & 65535;
             } else out[i] = b;
         }
         return out;
