@@ -329,7 +329,7 @@
     "MushroomGrowthHookMixin"
   ],
   "client": [
-    "TextureManagerLegacySheetsMixin",
+    "TextureManagerLegacySheetsMixin", "MinecraftThreadAccess",
     "PlayerTabOverlayVisibilityMixin",
     "BlockEntityRenderGuardMixin", "EntityRenderGuardMixin", "LevelEntityPoseGuardMixin",
     "TextureAtlasHolderLegacySpritesMixin",

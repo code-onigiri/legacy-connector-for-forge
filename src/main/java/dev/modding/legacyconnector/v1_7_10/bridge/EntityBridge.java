@@ -271,6 +271,7 @@ public final class EntityBridge {
         if (target == null) return;
         var m = entity.mcc$entity;
         if (m instanceof ServerPlayer sp) {
+            if (legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager.mcc$afterJoining(sp, () -> travelToDimension(entity, dimension))) return;
             // 1.7.10's default teleporter found or built a portal at a safe spot; the coordinates are kept, out of the rock
             net.minecraft.core.BlockPos safe = safeSpot(target, sp.blockPosition());
             sp.teleportTo(target, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D, sp.getYRot(), sp.getXRot());

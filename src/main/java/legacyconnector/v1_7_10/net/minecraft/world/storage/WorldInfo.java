@@ -87,6 +87,12 @@ public class WorldInfo {
     public WorldType getTerrainType() {
         Level level = level();
         if (level == null || level.dimension() == Level.OVERWORLD) return mcc$overworldType;
+        // 1.7.10's dimensions share the overworld's type. A mod's dimension can generate with it (Witchery's dream world asks the overworld's type for
+        // its generator, which casts the dimension's chunk manager to the type's); the game's own dimensions and modern mods' do not.
+        if (dev.modding.legacyconnector.v1_7_10.bridge.LegacyWorldPresets.hasOwnGenerator(mcc$overworldType)
+                && level.dimension() != Level.NETHER && level.dimension() != Level.END
+                && legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$registered(
+                        legacyconnector.v1_7_10.net.minecraft.world.WorldProvider.mcc$internalId(level.dimension()))) return mcc$overworldType;
         return WorldType.DEFAULT;
     }
 

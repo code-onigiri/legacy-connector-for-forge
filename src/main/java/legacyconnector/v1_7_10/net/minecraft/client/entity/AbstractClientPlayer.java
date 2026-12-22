@@ -28,6 +28,11 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
         mcc$fireConstructing();
     }
 
+    /** The modern host of a stand-in player on the client, with or without a world. */
+    public static Player mcc$standIn(com.mojang.authlib.GameProfile profile) {
+        return Remote.create(profile);
+    }
+
     private static final class Remote {
         static Player create(com.mojang.authlib.GameProfile profile) {
             var level = net.minecraft.client.Minecraft.getInstance().level;
@@ -37,7 +42,7 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
 
         /**
          * No world is loaded (a legacy main menu drawing the player's head and name): a modern player cannot be built without a
-         * level, so a hollow remote player that only knows its profile stands in (skin and name lookups work, nothing ticks it).
+         * level, so a hollow remote player that only knows its profile and an empty inventory stands in (skin and name lookups work, nothing ticks it).
          */
         private static Player menuStandIn(com.mojang.authlib.GameProfile profile) {
             try {
@@ -47,9 +52,16 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
                 var player = (net.minecraft.client.player.RemotePlayer) unsafe.allocateInstance(net.minecraft.client.player.RemotePlayer.class);
                 for (Class<?> c = player.getClass(); c != null; c = c.getSuperclass()) {
                     for (var field : c.getDeclaredFields()) {
-                        if (field.getType() == com.mojang.authlib.GameProfile.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-                            unsafe.putObject(player, unsafe.objectFieldOffset(field), profile);
-                        }
+                        if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                        Class<?> type = field.getType();
+                        Object value = type == com.mojang.authlib.GameProfile.class ? profile
+                                : type == java.util.UUID.class ? profile.getId()
+                                : type == net.minecraft.world.entity.player.Inventory.class ? new net.minecraft.world.entity.player.Inventory(player)
+                                : type == net.minecraft.world.entity.player.Abilities.class ? new net.minecraft.world.entity.player.Abilities()
+                                : type == net.minecraft.world.food.FoodData.class ? new net.minecraft.world.food.FoodData()
+                                : type == net.minecraft.world.phys.Vec3.class ? net.minecraft.world.phys.Vec3.ZERO
+                                : type == net.minecraft.core.BlockPos.class ? net.minecraft.core.BlockPos.ZERO : null;
+                        if (value != null) unsafe.putObject(player, unsafe.objectFieldOffset(field), value);
                     }
                 }
                 return player;

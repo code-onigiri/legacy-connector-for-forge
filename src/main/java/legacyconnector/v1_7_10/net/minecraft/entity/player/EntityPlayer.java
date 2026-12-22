@@ -101,6 +101,10 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         // A client level has no fake players: use the integrated server's overworld when there is one.
         net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null) return dev.modding.legacyconnector.core.LegacyFakePlayers.get(server.overworld(), profile);
+        // a client mod's preview player made while mods load (BlockRenderer6343): neither a server nor a world exists yet
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            return legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.mcc$standIn(profile);
+        }
         throw new IllegalStateException("Cannot create a stand-in player without a server");
     }
 
@@ -182,6 +186,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     public String mcc$username;
 
     public String getDisplayName() {
+        if (mcc$player().level() == null) return getCommandSenderName(); // a stand-in without a world has no team or name parts
         return mcc$player().getDisplayName().getString();
     }
 

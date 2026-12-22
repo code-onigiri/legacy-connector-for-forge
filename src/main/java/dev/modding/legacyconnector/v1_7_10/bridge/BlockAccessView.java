@@ -50,8 +50,8 @@ public final class BlockAccessView implements IBlockAccess {
 
     public static int tint(BlockGetter getter, int x, int y, int z, int kind) {
         if (!(getter instanceof net.minecraft.world.level.BlockAndTintGetter tinted)) return 0xFFFFFF;
-        net.minecraft.world.level.ColorResolver resolver = kind == 0 ? (biome, bx, bz) -> biome.getGrassColor(bx, bz) : (biome, bx, bz) -> biome.getFoliageColor();
-        return tinted.getBlockTint(new BlockPos(x, y, z), resolver) & 0xFFFFFF;
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return 0xFFFFFF;
+        return tinted.getBlockTint(new BlockPos(x, y, z), ClientAccess.resolver(kind)) & 0xFFFFFF;
     }
 
     @Override
@@ -73,6 +73,11 @@ public final class BlockAccessView implements IBlockAccess {
 
     /** Isolated so the dedicated server never loads client classes. */
     private static final class ClientAccess {
+        /** The level caches tints by these very objects: any other resolver throws. */
+        static net.minecraft.world.level.ColorResolver resolver(int kind) {
+            return kind == 0 ? net.minecraft.client.renderer.BiomeColors.GRASS_COLOR_RESOLVER : net.minecraft.client.renderer.BiomeColors.FOLIAGE_COLOR_RESOLVER;
+        }
+
         static net.minecraft.world.level.LevelReader level() {
             return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() ? net.minecraft.client.Minecraft.getInstance().level : null;
         }

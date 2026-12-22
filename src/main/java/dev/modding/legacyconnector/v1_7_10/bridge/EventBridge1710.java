@@ -588,7 +588,14 @@ public final class EventBridge1710 {
         // ---- Forge bus: entities
         gameBus.addListener((EntityJoinLevelEvent e) -> {
             if (!wants(forge(), EntityJoinWorldEvent.class)) return;
-            if (forge().post(new EntityJoinWorldEvent(EntityBridge.wrap(e.getEntity()), World.mcc$wrap(e.getLevel())))) e.setCanceled(true);
+            var joining = legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager.MCC_JOINING;
+            var outer = joining.get();
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) joining.set(sp);
+            try {
+                if (forge().post(new EntityJoinWorldEvent(EntityBridge.wrap(e.getEntity()), World.mcc$wrap(e.getLevel())))) e.setCanceled(true);
+            } finally {
+                joining.set(outer);
+            }
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent e) -> {
             LivingEntity l = e.getEntity();
