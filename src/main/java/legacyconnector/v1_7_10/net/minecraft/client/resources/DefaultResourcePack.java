@@ -54,7 +54,7 @@ public class DefaultResourcePack implements IResourcePack {
         var meta = vanilla().getRootResource("pack.mcmeta");
         if (meta == null) return null;
         try (InputStream in = meta.get()) {
-            return IMetadataSerializer.mcc$parse(in.readAllBytes(), section);
+            return serializer.mcc$read(in.readAllBytes(), section);
         }
     }
 

@@ -305,6 +305,7 @@ public final class LegacyLifecycle {
         if (!LOAD_COMPLETE_STARTED.compareAndSet(false, true)) return;
         List<LegacyModRecord> now = new ArrayList<>(LegacyMods.ordered());
         now.removeAll(DEFERRED);
+        for (LegacyPlatform p : LegacyMods.platforms()) p.coreModPhase("loadComplete");
         phase(now, "loadComplete", m -> LegacyMods.platform(m.version).loadComplete(m));
         if (!LegacyMods.isEmpty()) dev.modding.legacyconnector.api.internal.AddonHost.enter(dev.modding.legacyconnector.api.LegacyPhase.LOAD_COMPLETE);
     }
@@ -419,7 +420,10 @@ public final class LegacyLifecycle {
     private static void phase(List<LegacyModRecord> mods, String name, Phase phase) {
         long phaseStart = System.nanoTime();
         StringBuilder perMod = new StringBuilder();
-        for (LegacyModRecord mod : new ArrayList<>(mods)) {
+        var snapshot = new ArrayList<>(mods);
+        if (!name.equals("construction") && LegacyMods.hasFamily("1.7.10"))
+            legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$orderPhase(snapshot);
+        for (LegacyModRecord mod : snapshot) {
             progressStep(name, mod);
             if (FAILED.containsKey(mod)) continue;
             long modStart = System.nanoTime();

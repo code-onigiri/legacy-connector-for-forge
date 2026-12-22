@@ -63,6 +63,7 @@ final class BundledLibraries {
             new Group("scala", "Scala 2.11 (+ akka)", List.of("scala-", "akka-actor"), List.of("scala/", "akka/"), false, false),
             new Group("config", "typesafe config", List.of("config-"), List.of("com/typesafe/config/"), false, true),
             new Group("trove", "trove4j", List.of("trove4j-"), List.of("gnu/trove/"), false, true),
+            new Group("jvmdg", "JVM Downgrader API", List.of("jvmdowngrader-java-api-"), List.of("xyz/wagyourtail/jvmdg/"), false, true),
             // The 1.12.2 shim itself is written against vecmath.
             new Group("vecmath", "vecmath", List.of("vecmath-"), List.of("javax/vecmath/"), true, true),
             // Forge 1.20.1 does not bundle MixinExtras; provide it automatically unless another mod already ships it.

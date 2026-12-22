@@ -67,9 +67,40 @@ final class AccessorCalls {
             byte[] b = e.getValue();
             if (e.getKey().startsWith("META-INF/") || indexOf(b, MIXIN_BYTES) < 0) continue;
             ClassNode n = read(b);
-            if (n == null || (n.access & Opcodes.ACC_INTERFACE) == 0) continue;
+            if (n == null) continue;
             String target = vanillaTarget(n, classes);
             if (target == null) continue;
+            if ((n.access & Opcodes.ACC_INTERFACE) == 0) {
+                // Some mixins implement a separate interface entirely through shadow-field getters.
+                for (String name : n.interfaces) {
+                    byte[] api = classes.get(name);
+                    if (api == null) continue;
+                    ClassNode iface = read(api);
+                    if (iface == null || !iface.interfaces.isEmpty() || iface.methods.isEmpty()) continue;
+                    Map<String, Plan> own = new HashMap<>();
+                    for (MethodNode method : iface.methods) {
+                        if ((method.access & Opcodes.ACC_ABSTRACT) == 0) break;
+                        Plan p;
+                        if (target.equals("net/minecraft/client/renderer/Tessellator")
+                                && name.equals("com/gtnewhorizon/gtnhlib/client/renderer/ITessellatorInstance")) {
+                            // CapturingTessellator supplies its own implementations, so keep dispatch virtual.
+                            if (!List.of("discard()V", "gtnhlib$isCompiling()Z", "gtnhlib$setCompiling(Z)V").contains(method.name + method.desc)) break;
+                            p = new Plan(target, Opcodes.INVOKEVIRTUAL, method.name, method.desc,
+                                    Type.getReturnType(method.desc), Type.getArgumentTypes(method.desc), false);
+                        } else {
+                            if (!method.desc.startsWith("()")) break;
+                            p = shadowGetter(n, method, target);
+                        }
+                        if (p == null) break;
+                        own.put(method.name + method.desc, p);
+                    }
+                    if (own.size() == iface.methods.size()) {
+                        targets.put(name, target);
+                        plans.put(name, own);
+                    }
+                }
+                continue;
+            }
             if (refmap == null) refmap = refmaps(resources);
             Map<String, Plan> own = plan(n, target, refmap.getOrDefault(n.name, Map.of()));
             if (own == null || own.isEmpty()) continue;
@@ -113,7 +144,8 @@ final class AccessorCalls {
             }
             if (!mentions) continue;
             ClassNode n = read(b);
-            if (n == null || isMixin(n) || (n.access & Opcodes.ACC_INTERFACE) != 0) continue;
+            if (n == null || isMixin(n)) continue;
+            boolean inInterface = (n.access & Opcodes.ACC_INTERFACE) != 0;
             Map<String, String> helpers = new HashMap<>();
             List<MethodNode> added = new ArrayList<>();
             int here = 0;
@@ -130,16 +162,26 @@ final class AccessorCalls {
                     if (helper == null) {
                         helper = "lc$accessor$" + helpers.size();
                         helpers.put(key, helper);
-                        added.add(helperMethod(helper, helperDesc, p, call.getOpcode() == Opcodes.INVOKESTATIC));
+                        MethodNode generated = helperMethod(helper, helperDesc, p, call.getOpcode() == Opcodes.INVOKESTATIC);
+                        // Default methods also call accessors. Java 8 interfaces require public static helpers.
+                        if (inInterface) generated.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
+                        added.add(generated);
                     }
-                    m.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, n.name, helper, helperDesc, false));
+                    m.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, n.name, helper, helperDesc, inInterface));
                     here++;
                 }
             }
             n.methods.addAll(added);
             // the interface type itself (casts, instanceof, frames, descriptors of the class's own members) is the vanilla class now
             ClassWriter w = new ClassWriter(0);
-            n.accept(new ClassRemapper(w, rename));
+            // An actual implementation still implements the interface, never the vanilla class it extends.
+            n.accept(new ClassRemapper(w, rename) {
+                @Override
+                public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
+                    className = name;
+                    cv.visit(version, access, name, remapper.mapSignature(signature, false), remapper.mapType(superName), interfaces);
+                }
+            });
             e.setValue(w.toByteArray());
             calls += here;
             rewritten++;
@@ -194,6 +236,12 @@ final class AccessorCalls {
             default -> in.add(new MethodInsnNode(p.opcode, p.target, p.name, p.desc, false));
         }
         Type produced = p.opcode == Opcodes.NEW ? Type.getObjectType(p.target) : p.returnType;
+        if (p.opcode == Opcodes.GETFIELD && produced.equals(Type.INT_TYPE) && ret.equals(Type.BOOLEAN_TYPE)) {
+            // The only non-identity shadow getter accepted below is `count > 0`.
+            in.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Integer", "signum", "(I)I", false));
+            in.add(new InsnNode(Opcodes.ICONST_0));
+            in.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Math", "max", "(II)I", false));
+        }
         if (ret.getSort() != Type.VOID && produced.getSort() == Type.VOID) {
             in.add(new InsnNode(Opcodes.ACONST_NULL)); // cannot happen for a valid accessor; keeps the helper verifiable
         } else if (ret.getSort() == Type.VOID && produced.getSort() != Type.VOID) {
@@ -212,6 +260,35 @@ final class AccessorCalls {
         if ((want.getSort() == Type.OBJECT || want.getSort() == Type.ARRAY) && !want.getDescriptor().equals("Ljava/lang/Object;")) {
             in.add(new TypeInsnNode(Opcodes.CHECKCAST, want.getSort() == Type.ARRAY ? want.getDescriptor() : want.getInternalName()));
         }
+    }
+
+    private static Plan shadowGetter(ClassNode mixin, MethodNode getter, String target) {
+        for (MethodNode m : mixin.methods) {
+            if (!m.name.equals(getter.name) || !m.desc.equals(getter.desc)) continue;
+            var code = new ArrayList<AbstractInsnNode>(3);
+            for (var op : m.instructions) if (op.getOpcode() >= 0) code.add(op);
+            Type ret = Type.getReturnType(m.desc);
+            if (code.size() < 3 || !(code.get(0) instanceof VarInsnNode self) || self.getOpcode() != Opcodes.ALOAD || self.var != 0
+                    || !(code.get(1) instanceof FieldInsnNode f) || f.getOpcode() != Opcodes.GETFIELD || !f.owner.equals(mixin.name)) return null;
+            boolean direct = code.size() == 3 && f.desc.equals(ret.getDescriptor()) && code.get(2).getOpcode() == ret.getOpcode(Opcodes.IRETURN);
+            boolean positive = code.size() == 7 && f.desc.equals("I") && ret.equals(Type.BOOLEAN_TYPE)
+                    && code.get(2).getOpcode() == Opcodes.IFLE && jumpTarget(code.get(2)) == code.get(5)
+                    && code.get(3).getOpcode() == Opcodes.ICONST_1 && code.get(4).getOpcode() == Opcodes.GOTO && jumpTarget(code.get(4)) == code.get(6)
+                    && code.get(5).getOpcode() == Opcodes.ICONST_0 && code.get(6).getOpcode() == Opcodes.IRETURN;
+            if (!direct && !positive) return null;
+            for (var field : mixin.fields) {
+                if (field.name.equals(f.name) && field.desc.equals(f.desc) && field.visibleAnnotations != null
+                        && field.visibleAnnotations.stream().anyMatch(a -> a.desc.equals("Lorg/spongepowered/asm/mixin/Shadow;")))
+                    return new Plan(target, Opcodes.GETFIELD, f.name, f.desc, Type.getType(f.desc), new Type[0], false);
+            }
+        }
+        return null;
+    }
+
+    private static AbstractInsnNode jumpTarget(AbstractInsnNode jump) {
+        AbstractInsnNode next = ((org.objectweb.asm.tree.JumpInsnNode) jump).label;
+        while (next != null && next.getOpcode() < 0) next = next.getNext();
+        return next;
     }
 
     /** The plans of an accessor-only interface mixin, or null when any method is not an accessor/invoker (then it is left alone). */

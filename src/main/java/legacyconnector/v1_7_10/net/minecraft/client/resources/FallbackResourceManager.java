@@ -35,7 +35,7 @@ public class FallbackResourceManager implements IResourceManager {
     public IResource getResource(ResourceLocation location) throws IOException {
         for (int i = resourcePacks.size() - 1; i >= 0; i--) {
             IResourcePack pack = (IResourcePack) resourcePacks.get(i);
-            if (pack.resourceExists(location)) return LegacyResourcePacks.resource(pack, location);
+            if (pack.resourceExists(location)) return LegacyResourcePacks.resource(pack, location, frmMetadataSerializer);
         }
         throw new FileNotFoundException(location.toString());
     }
@@ -58,7 +58,7 @@ public class FallbackResourceManager implements IResourceManager {
         List out = new ArrayList();
         for (Object o : resourcePacks) {
             IResourcePack pack = (IResourcePack) o;
-            if (pack.resourceExists(location)) out.add(LegacyResourcePacks.resource(pack, location));
+            if (pack.resourceExists(location)) out.add(LegacyResourcePacks.resource(pack, location, frmMetadataSerializer));
         }
         if (out.isEmpty()) throw new FileNotFoundException(location.toString());
         return out;

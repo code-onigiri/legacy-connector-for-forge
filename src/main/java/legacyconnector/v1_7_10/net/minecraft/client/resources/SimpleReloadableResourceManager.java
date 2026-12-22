@@ -50,7 +50,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
             setResourceDomains.add(domain);
             FallbackResourceManager fallback = domainResourceManagers.get(domain) instanceof FallbackResourceManager f ? f : null;
             if (fallback == null) {
-                fallback = new FallbackResourceManager(new legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer());
+                fallback = new FallbackResourceManager(ResourcePackRepository.INSTANCE.rprMetadataSerializer);
                 domainResourceManagers.put(domain, fallback);
             }
             fallback.addResourcePack(pack);

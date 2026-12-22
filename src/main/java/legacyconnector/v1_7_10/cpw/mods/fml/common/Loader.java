@@ -63,7 +63,7 @@ public class Loader {
     public static void mcc$registerCoreModBus(ModContainer container) {
         try {
             com.google.common.eventbus.EventBus bus = new com.google.common.eventbus.EventBus(container.getModId());
-            if (container.registerBus(bus, new LoadController())) MCC$CORE_BUSES.add(bus);
+            if (container.registerBus(bus, INSTANCE.modController)) MCC$CORE_BUSES.add(bus);
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/CoreMods").warn("Coremod container {} could not register its event bus: {}", container.getModId(), e.toString());
         }
@@ -162,7 +162,22 @@ public class Loader {
     }
 
     public List<ModContainer> getActiveModList() {
-        return getModList();
+        return modController.getActiveModList();
+    }
+
+    /** Reorder only the 1.7 slots in a phase snapshot. Deferred mods and other versions keep their own lifecycle. */
+    public static void mcc$orderPhase(List<LegacyModRecord> phase) {
+        if (phase.stream().noneMatch(m -> m.platformData instanceof LegacyModContainer1710)) return;
+        var remaining = new java.util.LinkedHashSet<LegacyModRecord>();
+        for (var m : phase) if (m.platformData instanceof LegacyModContainer1710) remaining.add(m);
+        var ordered = new ArrayList<LegacyModRecord>(remaining.size());
+        for (var c : INSTANCE.getActiveModList()) {
+            if (c instanceof LegacyModContainer1710 mod && remaining.remove(mod.record())) ordered.add(mod.record());
+        }
+        ordered.addAll(remaining);
+        for (int i = 0, next = 0; i < phase.size(); i++) {
+            if (phase.get(i).platformData instanceof LegacyModContainer1710) phase.set(i, ordered.get(next++));
+        }
     }
 
     private static final Map<String, ModContainer> PSEUDO = new java.util.concurrent.ConcurrentHashMap<>();

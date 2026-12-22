@@ -869,7 +869,7 @@ public final class LegacyJarTransformer {
         int bridgeMethods = 0;
         for (ClassNode node : nodes.values()) {
             if (LegacyAsmVisitorApi.upgrade(node)) result.compatRedirects++;
-            result.compatRedirects += JavaCompatRedirects.apply(node);
+            result.compatRedirects += JavaCompatRedirects.apply(node, hierarchy);
             int superWrappers = SuperWrappers.apply(node);
             if (superWrappers > 0) result.notes.add(superWrappers + " SuperWrapper placeholder(s) in " + node.name.replace('/', '.') + " call the target class's own method");
             // a 1.11.2 jar reads the tables of its own source version on top of the 1.12.2 pipeline
@@ -1120,7 +1120,8 @@ public final class LegacyJarTransformer {
     static int dropPlatformLibraries(Map<String, byte[]> classes, Map<String, byte[]> other) {
         int dropped = 0;
         for (var it = classes.keySet().iterator(); it.hasNext(); ) {
-            if (isPlatformLibrary(it.next())) {
+            String className = it.next();
+            if (isPlatformLibrary(className)) {
                 it.remove();
                 dropped++;
             }

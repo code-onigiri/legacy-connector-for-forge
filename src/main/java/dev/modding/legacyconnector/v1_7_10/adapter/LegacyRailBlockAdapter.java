@@ -226,6 +226,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        LegacyBlockCore c = core;
+        if (c == null) super.onNeighborChange(state, level, pos, neighbor);
+        else c.onNeighborChange(state, level, pos, neighbor);
+    }
+
+    @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         LegacyBlockCore c = core;
         if (c == null) {
@@ -597,6 +604,11 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     @Override
     public void mcc$super$onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (state.hasBlockEntity() && !state.is(newState.getBlock())) level.removeBlockEntity(pos);
+    }
+
+    @Override
+    public void mcc$super$onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        super.onNeighborChange(state, level, pos, neighbor);
     }
 
     @Override

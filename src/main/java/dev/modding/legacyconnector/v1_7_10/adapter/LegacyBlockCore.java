@@ -974,11 +974,7 @@ public final class LegacyBlockCore {
                 BlockPos at = pos.relative(d);
                 if (!server.isLoaded(at)) continue;
                 if (server.getBlockState(at).getBlock() instanceof LegacyBlockAdapter neighbour) {
-                    try {
-                        neighbour.mcc$core().legacy.onNeighborChange(world(server), at.getX(), at.getY(), at.getZ(), pos.getX(), pos.getY(), pos.getZ());
-                    } catch (RuntimeException | LinkageError e) {
-                        legacyFailure("onNeighborChange", e);
-                    }
+                    neighbour.mcc$core().notifyTileChange(server, at, pos);
                 }
             }
         }));
@@ -1014,10 +1010,28 @@ public final class LegacyBlockCore {
         }
     }
 
+    // Native inventories also invalidate a legacy machine's cached neighbour, independently of redstone updates.
+    @HostOverride
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        notifyTileChange(level, pos, neighbor);
+    }
+
+    private void notifyTileChange(LevelReader level, BlockPos pos, BlockPos neighbor) {
+        try {
+            legacy.onNeighborChange(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(),
+                    neighbor.getX(), neighbor.getY(), neighbor.getZ());
+        } catch (RuntimeException | LinkageError e) {
+            legacyFailure("onNeighborChange", e);
+        }
+    }
+
     @HostOverride
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         try {
             legacy.onNeighborBlockChange(world(level), pos.getX(), pos.getY(), pos.getZ(), BlockBridge.legacyBlock(neighbor.defaultBlockState()));
+            // Placing a native container (including via /setblock) need not send a comparator update.
+            if (!level.isClientSide && neighbor instanceof net.minecraft.world.level.block.EntityBlock
+                    && !(neighbor instanceof LegacyBlockAdapter)) notifyTileChange(level, pos, from);
         } catch (RuntimeException | LinkageError e) {
             legacyFailure("onNeighborBlockChange", e);
         }

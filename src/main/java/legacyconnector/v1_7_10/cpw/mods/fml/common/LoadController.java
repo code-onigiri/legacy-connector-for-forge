@@ -26,6 +26,14 @@ public class LoadController {
     public LoadController() {
     }
 
+    // FML mods may replace this list reflectively during preInit to run after their add-ons.
+    private java.util.List<ModContainer> activeModList;
+
+    public java.util.List<ModContainer> getActiveModList() {
+        if (activeModList == null) activeModList = Loader.instance().getModList();
+        return activeModList;
+    }
+
     /**
      * Phantom: FML's per-mod lifecycle channels (mod id -> the Guava bus each mod's own state events were posted to). Libraries
      * subscribe to every channel by reflection to hear each mod's preInit (WeaponMod's bundled MCLib); see {@link #mcc$get$eventChannels}.

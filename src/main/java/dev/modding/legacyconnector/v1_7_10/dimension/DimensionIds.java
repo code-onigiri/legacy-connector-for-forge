@@ -139,12 +139,25 @@ public final class DimensionIds {
                     || n.startsWith("dev.modding.legacyconnector.") || n.startsWith("net.minecraft.") || n.startsWith("net.minecraftforge.") || n.startsWith("net.neoforged.")
                     || n.startsWith("com.mojang.") || n.startsWith("org.openjdk.nashorn.")) return null;
             try {
+                // Several @Mods can share one module. Discovery order must never determine a saved dimension key.
+                String best = null;
+                int longest = -1;
                 for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
                     Class<?> main = record.mainClass;
                     if (main == null) continue;
                     boolean same = type.getModule().isNamed() ? main.getModule() == type.getModule() : main.getClassLoader() == type.getClassLoader();
-                    if (same) return norm(record.legacyId);
+                    if (!same) continue;
+                    String name = main.getName();
+                    int common = 0;
+                    for (int i = 0; i < name.length() && i < n.length() && name.charAt(i) == n.charAt(i); i++) {
+                        if (n.charAt(i) == '.') common = i + 1;
+                    }
+                    if (common > longest || common == longest && record.legacyId.compareToIgnoreCase(best) < 0) {
+                        longest = common;
+                        best = record.legacyId;
+                    }
                 }
+                return norm(best);
             } catch (RuntimeException | LinkageError e) {
                 // unknown
             }

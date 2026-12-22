@@ -140,6 +140,13 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     }
 
     @Override
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        LegacyBlockCore c = core;
+        if (c == null) super.onNeighborChange(state, level, pos, neighbor);
+        else c.onNeighborChange(state, level, pos, neighbor);
+    }
+
+    @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         LegacyBlockCore c = core;
         if (c == null) super.neighborChanged(state, level, pos, neighbor, from, moving);
@@ -502,6 +509,11 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     @Override
     public void mcc$super$onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         super.onRemove(state, level, pos, newState, moving);
+    }
+
+    @Override
+    public void mcc$super$onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        super.onNeighborChange(state, level, pos, neighbor);
     }
 
     @Override

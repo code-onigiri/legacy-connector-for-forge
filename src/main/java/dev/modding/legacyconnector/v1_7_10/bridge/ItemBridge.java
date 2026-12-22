@@ -1204,6 +1204,10 @@ public final class ItemBridge {
             }
             net.minecraft.world.item.Item fixed = fixedModern(info, meta);
             net.minecraft.world.item.Item modern = fixed != null ? fixed : vanillaItem(info.legacyName(), item.getHasSubtypes() ? meta : 0);
+            // Some 1.7 ItemBlocks (lit_furnace, double slabs) survived flattening only as block states.
+            if (modern == Items.AIR && item instanceof ItemBlock ib && ib.mcc$block() != null) {
+                modern = BlockBridge.toModern(ib.mcc$block(), meta).getBlock().asItem();
+            }
             var stack = new net.minecraft.world.item.ItemStack(modern, count);
             if (modern instanceof net.minecraft.world.item.MapItem) {
                 if (meta == Short.MAX_VALUE) CompatComponents.setLegacyMeta(stack, meta);

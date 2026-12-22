@@ -60,6 +60,7 @@ public final class SilentFailureChecks {
         check("1.7.10 forge hooks: onLivingAttack is true only when an attack was cancelled", this::livingAttackHook);
         check("1.7.10 entity tracker: an entity removed this tick can still be looked up", this::trackerRemovedEntity);
         check("oredict: an ore name registered for (id, damage) tags only that subtype", this::oreTagsPerSubtype);
+        check("1.7.10 wildcard damage stays separate from recipe NBT", this::wildcardTag);
         LOG.info("SILENT FAILURE CHECKS: {} passed, {} failed", passed, failures.size());
         for (String f : failures) LOG.error("SILENT FAILURE CHECK FAILED: {}", f);
         if (Flags.SELF_TEST_FAIL_FAST.on() && !failures.isEmpty()) {
@@ -80,6 +81,22 @@ public final class SilentFailureChecks {
 
     /** Tags whose legacy items are added by what their blocks are (saplings, leaves, logs), not only by registrations (RecipeBridge.generateTags): extras are expected there. */
     private static final java.util.Set<String> AUTO_TAGGED = java.util.Set.of("treeSapling", "treeLeaves", "logWood");
+
+    private List<String> wildcardTag() {
+        var modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE);
+        dev.modding.legacyconnector.core.data.CompatComponents.setLegacyMeta(modern, 32767);
+        var stack = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(modern);
+        if (stack.hasTagCompound() || stack.getTagCompound() != null) return List.of("wildcard requires a tag");
+        stack.setTagCompound(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound());
+        stack.getTagCompound().setString("owner", "test");
+        var copy = stack.copy();
+        if (!"test".equals(copy.getTagCompound().getString("owner")) || copy.getTagCompound().mcc$modern().size() != 1)
+            return List.of("wrong recipe tag after copying");
+        stack.setTagCompound(null);
+        if (stack.hasTagCompound() || stack.getItemDamage() != 32767 || copy.getItemDamage() != 32767)
+            return List.of("changing the tag changed the wildcard damage");
+        return List.of();
+    }
 
     private List<String> oreTagsPerSubtype() {
         List<String> out = new ArrayList<>();

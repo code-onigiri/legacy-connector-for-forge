@@ -33,6 +33,10 @@ public class ASMDataTable {
     }
 
     private ASMDataTable(boolean scan) {
+        Map<File, File> originals = new HashMap<>();
+        for (var mod : dev.modding.legacyconnector.core.LegacyMods.ordered()) {
+            originals.put(mod.sourceFile().toFile(), mod.originalFile().toFile());
+        }
         for (var scanData : ModList.get().getAllScanData()) {
             File file = null;
             try {
@@ -40,7 +44,7 @@ public class ASMDataTable {
             } catch (RuntimeException ignored) {
                 // file system without java.io.File paths
             }
-            ModCandidate candidate = new ModCandidate(file);
+            ModCandidate candidate = new ModCandidate(originals.getOrDefault(file, file));
             for (var c : scanData.getClasses()) {
                 if (discovered(c.clazz().getInternalName())) candidate.mcc$addClass(c.clazz().getInternalName());
             }

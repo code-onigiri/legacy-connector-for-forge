@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.modding.legacyconnector.core.glsl.FixedFunctionSource;
 import dev.modding.legacyconnector.core.recipe.IngredientAlternatives;
 import dev.modding.legacyconnector.core.tags.TagFiles;
 import dev.modding.legacyconnector.core.util.ModScanAnnotations;
@@ -20,6 +21,16 @@ import net.minecraftforge.fml.loading.moddiscovery.ModAnnotation;
 import org.junit.jupiter.api.Test;
 
 class Forge1201RuntimeRefactorTest {
+
+    @Test
+    void fixedFunctionShadersBindUvAndColorInBufferOrder() {
+        for (var layout : List.of(List.of("Position", "UV0", "Color"), List.of("Position", "Color", "UV0"))) {
+            String json = FixedFunctionSource.json("test:gui", FixedFunctionSource.Attributes.of(layout), layout);
+            var attributes = com.google.gson.JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("attributes");
+            assertEquals(layout.indexOf("UV0"), attributes.asList().indexOf(new com.google.gson.JsonPrimitive("UV0")));
+            assertEquals(layout.indexOf("Color"), attributes.asList().indexOf(new com.google.gson.JsonPrimitive("Color")));
+        }
+    }
 
     static class BaseSample {
         @SuppressWarnings("unused")

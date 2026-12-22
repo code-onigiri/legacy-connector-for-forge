@@ -1,5 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.item;
 
+import static dev.modding.legacyconnector.core.data.CompatComponents.LEGACY_META_KEY;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -51,7 +53,6 @@ public final class ItemStack {
     private boolean mcc$wrapped;
     private NBTTagCompound mcc$tagView;
     private CompoundTag mcc$tagSource;
-    private Object mcc$tagExtra;
 
     public ItemStack(Block block) {
         this(block, 1);
@@ -377,35 +378,42 @@ public final class ItemStack {
      */
     private NBTTagCompound mcc$looseTag;
 
+    // Metadata is the legacy damage value, not an NBT constraint on a recipe ingredient.
+    private CompoundTag mcc$visibleData() {
+        CompoundTag data = mcc$stack.getTag();
+        if (data != null && data.size() == 1 && data.contains(LEGACY_META_KEY)
+                && !(mcc$tagView != null && data.equals(mcc$tagSource))) return null;
+        return data;
+    }
+
     public boolean hasTagCompound() {
         // Legacy mods attach an empty compound, then populate it through stackTagCompound.
-        return mcc$stack.getTag() != null || (mcc$stack.isEmpty() && mcc$looseTag != null);
+        return mcc$visibleData() != null || (mcc$stack.isEmpty() && mcc$looseTag != null);
     }
 
     public NBTTagCompound getTagCompound() {
-        CompoundTag data = mcc$stack.getTag();
+        CompoundTag data = mcc$visibleData();
         if (data == null) {
             if (mcc$stack.isEmpty() && mcc$looseTag != null) return mcc$looseTag;
             mcc$tagView = null;
             mcc$tagSource = null;
-            mcc$tagExtra = null;
             return null;
         }
         if (mcc$tagView == null || !java.util.Objects.equals(mcc$tagSource, data)) {
             CompoundTag copy = data.copy();
+            copy.remove(LEGACY_META_KEY);
             NBTTagCompound view = new NBTTagCompound(copy);
             CompoundTag[] base = {data.copy()};
             view.mcc$setChangeListener(() -> mcc$writeTag(view, base));
             mcc$tagView = view;
-            mcc$tagSource = data.copy();
-            mcc$tagExtra = null;
+            mcc$tagSource = base[0];
         }
         return mcc$tagView;
     }
 
     public void setTagCompound(NBTTagCompound tag) {
         if (tag == null) {
-            mcc$stack.setTag(null);
+            mcc$replaceData(null);
             mcc$tagView = null;
             mcc$tagSource = null;
             mcc$looseTag = null;
@@ -421,6 +429,17 @@ public final class ItemStack {
         mcc$writeTag(tag, base);
     }
 
+    private void mcc$replaceData(CompoundTag data) {
+        CompoundTag current = mcc$stack.getTag();
+        if (current != null && current.contains(LEGACY_META_KEY)) {
+            if (data == null) data = new CompoundTag();
+            data.put(LEGACY_META_KEY, current.get(LEGACY_META_KEY));
+        } else if (data != null) {
+            data.remove(LEGACY_META_KEY);
+        }
+        mcc$stack.setTag(data);
+    }
+
     private void mcc$writeTag(NBTTagCompound tag, CompoundTag[] base) {
         CompoundTag raw = tag.mcc$modern();
         String key = dev.modding.legacyconnector.v1_7_10.bridge.ComponentCarrier.KEY;
@@ -428,11 +447,10 @@ public final class ItemStack {
         if (base[0] != null && !java.util.Objects.equals(current, base[0])) {
             raw = mcc$merge(tag, base[0], raw, current, key);
         }
-        mcc$stack.setTag(raw.copy());
+        mcc$replaceData(raw.copy());
         CompoundTag stored = mcc$stack.getTag();
         base[0] = stored == null ? null : stored.copy();
         mcc$tagSource = base[0];
-        mcc$tagExtra = null;
         if (tag.hasKey("CustomPotionEffects", 9)) dev.modding.legacyconnector.v1_7_10.bridge.Brewing1710.syncCustomEffects(this);
         if (tag.hasKey("ench", 9)) ItemBridge.syncEnchantments(this, false);
         if (tag.hasKey("StoredEnchantments", 9)) ItemBridge.syncEnchantments(this, true);
@@ -451,7 +469,7 @@ public final class ItemStack {
         }
         CompoundTag back = tag.mcc$modern();
         for (String k : merged.getAllKeys()) {
-            if (!java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
+            if (!k.equals(LEGACY_META_KEY) && !java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
         }
         for (String k : new java.util.ArrayList<>(back.getAllKeys())) {
             if (!k.equals(carrierKey) && !merged.contains(k)) back.remove(k);
@@ -725,8 +743,10 @@ public final class ItemStack {
         if (a == null && b == null) return true;
         if (a == null || b == null) return false;
         if (!mcc$sameVariant(a, b)) return false;
-        CompoundTag tx = a.mcc$stack.getTag();
-        CompoundTag ty = b.mcc$stack.getTag();
+        CompoundTag tx = a.mcc$visibleData();
+        CompoundTag ty = b.mcc$visibleData();
+        if (tx != null && tx.contains(LEGACY_META_KEY)) tx = a.getTagCompound().mcc$modern();
+        if (ty != null && ty.contains(LEGACY_META_KEY)) ty = b.getTagCompound().mcc$modern();
         return tx == null ? ty == null || ty.isEmpty() : tx.equals(ty) || tx.isEmpty() && ty == null;
     }
 

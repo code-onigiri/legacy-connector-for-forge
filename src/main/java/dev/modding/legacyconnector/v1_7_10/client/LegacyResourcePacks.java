@@ -92,6 +92,10 @@ public final class LegacyResourcePacks {
 
     /** A resource of a pack, read at once (legacy IResource streams do not throw). */
     public static IResource resource(IResourcePack pack, ResourceLocation location) throws IOException {
+        return resource(pack, location, IMetadataSerializer.mcc$CLIENT);
+    }
+
+    public static IResource resource(IResourcePack pack, ResourceLocation location, IMetadataSerializer serializer) throws IOException {
         byte[] bytes;
         try (InputStream in = pack.getInputStream(location)) {
             if (in == null) throw new FileNotFoundException(location.toString());
@@ -123,7 +127,7 @@ public final class LegacyResourcePacks {
 
             @Override
             public IMetadataSection getMetadata(String section) {
-                return metadata == null ? null : IMetadataSerializer.mcc$parse(metadata, section);
+                return metadata == null ? null : serializer.mcc$read(metadata, section);
             }
 
             @Override
