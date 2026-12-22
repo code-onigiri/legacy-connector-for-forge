@@ -2,6 +2,7 @@ package dev.modding.legacyconnector.v1_12_2.entity;
 
 import java.util.Collection;
 import java.util.UUID;
+import legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap;
 import legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier;
 import legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.IAttribute;
 import legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.IAttributeInstance;
@@ -11,9 +12,12 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
     private final IAttribute attribute;
     private final net.minecraft.world.entity.ai.attributes.AttributeInstance modern;
 
-    public AttributeView1122(IAttribute attribute, net.minecraft.world.entity.ai.attributes.AttributeInstance modern) {
-        // a ModifiableAttributeInstance (1.12's AttributeMap hands those out) whose state is all the modern instance's
-        super(null, attribute);
+    public interface Holder {
+        AttributeView1122 legacyconnector$attribute1122(AbstractAttributeMap map, IAttribute attribute);
+    }
+
+    public AttributeView1122(AbstractAttributeMap map, IAttribute attribute, net.minecraft.world.entity.ai.attributes.AttributeInstance modern) {
+        super(map, attribute);
         this.attribute = attribute;
         this.modern = modern;
     }

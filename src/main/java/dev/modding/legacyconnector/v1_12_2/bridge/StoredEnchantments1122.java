@@ -26,6 +26,30 @@ public final class StoredEnchantments1122 {
 
     private StoredEnchantments1122() {}
 
+    public interface HarvestTool {
+        void legacyconnector$snapshotEnchantments();
+    }
+
+    public static ListTag modifiedTags(dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.Site site,
+            net.minecraft.world.item.ItemStack stack, ListTag tags) {
+        var view = Stacks1122.view(stack);
+        if (view.isEmpty()) return tags;
+        var input = view.getEnchantmentTagList().copy();
+        var result = (legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList) site.modify(0, input, view);
+        if (result.equals(view.getEnchantmentTagList())) return tags;
+        var output = new ListTag();
+        for (int i = 0; i < result.tagCount(); i++) {
+            var tag = result.getCompoundTagAt(i);
+            var id = modernId(Enchantment.getEnchantmentByID(tag.getShort("id")));
+            if (id != null) output.add(EnchantmentHelper.storeEnchantment(id, tag.getShort("lvl")));
+        }
+        for (int i = 0; i < tags.size(); i++) {
+            var tag = tags.getCompound(i);
+            if (legacy(EnchantmentHelper.getEnchantmentId(tag)) == null) output.add(tag);
+        }
+        return output;
+    }
+
     private static ResourceLocation modernId(Enchantment enchantment) {
         if (enchantment == null || enchantment.getRegistryName() == null) return null;
         return Enchantments1122.modernId(enchantment.getRegistryName());
@@ -38,6 +62,27 @@ public final class StoredEnchantments1122 {
             if (id.equals(modernId(e))) return e;
         }
         return null;
+    }
+
+    /** Apply the legacy hook to Forge's effective levels, retaining enchantments unknown to 1.12. */
+    @SuppressWarnings("unchecked")
+    public static Map<net.minecraft.world.item.enchantment.Enchantment, Integer> effective(net.minecraft.world.item.ItemStack stack,
+            Map<net.minecraft.world.item.enchantment.Enchantment, Integer> levels) {
+        var input = new LinkedHashMap<Enchantment, Integer>();
+        var registry = BuiltInRegistries.ENCHANTMENT;
+        var output = new LinkedHashMap<net.minecraft.world.item.enchantment.Enchantment, Integer>();
+        levels.forEach((e, level) -> {
+            var old = legacy(registry.getKey(e));
+            if (old != null) input.put(old, level);
+            else output.put(e, level);
+        });
+        var result = (Map<Enchantment, Integer>) CoremodSitesGame1122.ENCHANTMENT_MAP.modify(0, input, Stacks1122.view(stack));
+        if (levels.isEmpty() && result.isEmpty()) return levels;
+        result.forEach((e, level) -> {
+            var id = modernId(e);
+            if (id != null) registry.getOptional(id).ifPresent(key -> output.put(key, level));
+        });
+        return output;
     }
 
     public static boolean toModern(CompoundTag tag, net.minecraft.world.item.ItemStack stack) {

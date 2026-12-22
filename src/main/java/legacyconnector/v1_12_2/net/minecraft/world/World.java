@@ -2375,6 +2375,12 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
     }
 
     public float getSunBrightnessFactor(float partialTicks) {
+        var hook = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122.SUN_FACTOR;
+        float value = mcc$sunFactor(partialTicks);
+        return hook.active() ? (float) hook.modify(0, value, this) : value;
+    }
+
+    private float mcc$sunFactor(float partialTicks) {
         float f = getCelestialAngle(partialTicks);
         float f1 = 1.0F - ((float) Math.cos(f * (Math.PI * 2D)) * 2.0F + 0.5F);
         f1 = Math.max(0.0F, Math.min(1.0F, f1));
@@ -2389,7 +2395,9 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
     }
 
     public float getSunBrightnessBody(float partialTicks) {
-        return getSunBrightnessFactor(partialTicks) * 0.8F + 0.2F;
+        var hook = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122.SKY_BRIGHTNESS;
+        float value = mcc$sunFactor(partialTicks) * 0.8F + 0.2F;
+        return hook.active() ? (float) hook.modify(0, value, this) : value;
     }
 
     public float getStarBrightness(float partialTicks) {

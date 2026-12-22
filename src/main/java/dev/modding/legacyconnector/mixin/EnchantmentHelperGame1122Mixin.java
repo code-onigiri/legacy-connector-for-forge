@@ -3,6 +3,9 @@ package dev.modding.legacyconnector.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.modding.legacyconnector.v1_12_2.bridge.StoredEnchantments1122;
+import java.util.Map;
 import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,6 +32,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @CoremodHook
 @Mixin(EnchantmentHelper.class)
 public abstract class EnchantmentHelperGame1122Mixin {
+    @WrapOperation(method = "runIterationOnItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/item/ItemStack;getAllEnchantments()Ljava/util/Map;", remap = false))
+    private static Map<Enchantment, Integer> legacyconnector$appliedEnchantments(ItemStack stack, Operation<Map<Enchantment, Integer>> original) {
+        var hook = CoremodSitesGame1122.ITERATED_ENCHANTMENTS;
+        if (!hook.active()) return original.call(stack);
+        // 1.12 iterated tags instead of the enchantment map. Do not apply both bonuses.
+        var stored = stack.getEnchantmentTags();
+        var tags = StoredEnchantments1122.modifiedTags(hook, stack, stored);
+        if (tags == stored) return stack.getItem().getAllEnchantments(stack);
+        var levels = EnchantmentHelper.deserializeEnchantments(tags);
+        var base = stack.getItem().getAllEnchantments(stack);
+        if (!base.isEmpty()) {
+            var raw = EnchantmentHelper.deserializeEnchantments(stored);
+            base.forEach((enchantment, level) -> {
+                if (!raw.containsKey(enchantment)) levels.putIfAbsent(enchantment, level);
+            });
+        }
+        return levels;
+    }
+
     @WrapMethod(method = "getAvailableEnchantmentResults", require = 0)
     private static List<EnchantmentInstance> legacyconnector$coremodTableCandidates(int level, ItemStack stack, boolean allowTreasure,
             Operation<List<EnchantmentInstance>> original) {

@@ -32,8 +32,15 @@
     if (endpoints.doesPositionReceiveStarlightServer(world, here)) throw Error('test requires an unlit spawn');
     var player = Java.type('net.minecraftforge.common.util.FakePlayerFactory').getMinecraft(level);
     var legacyPlayer = Java.type(bridge + 'EntityBridge1122').wrap(player);
+    var armor = player.getAttribute(Java.type('net.minecraft.world.entity.ai.attributes.Attributes').ARMOR);
+    var initialArmor = armor.getValue();
+    legacyPlayer.getAttributeMap();
+    if (armor.getValue() !== initialArmor) throw Error('First legacy attribute lookup changed cached native armor');
     var reach = legacyPlayer.getEntityAttribute(Java.type('legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer').REACH_DISTANCE);
     var modernReach = player.getAttribute(Java.type('net.minecraftforge.common.ForgeMod').BLOCK_REACH.get());
+    var AttributeEvent = Java.type('hellfirepvp.astralsorcery.common.event.AttributeEvent$PostProcessVanilla');
+    if (new AttributeEvent(reach, reach.getAttributeValue()).getPlayer() !== legacyPlayer)
+        throw Error('Attribute event lost its player');
     var Modifier = Java.type('legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier');
     var bonus = 1, Dynamic = Java.extend(Modifier, {getAmount: function () { return bonus; }});
     var perk = new Dynamic('Reach test', 0, 0).setSaved(false);
@@ -82,6 +89,16 @@
     } finally {
         player.setItemInHand(hand, held);
     }
+    var amulet = Java.type('hellfirepvp.astralsorcery.common.enchantment.amulet.AmuletHolderCapability').CAPABILITY_AMULET_HOLDER;
+    var pick = new Stack(Items.DIAMOND_PICKAXE);
+    var owner = stacks.view(pick).getCapability(amulet, null);
+    owner.setHolderUUID(player.getUUID());
+    var duplicate = pick.copy().copy();
+    owner.setHolderUUID(null);
+    var copiedOwner = stacks.view(duplicate).getCapability(amulet, null);
+    if (!player.getUUID().equals(copiedOwner.getHolderUUID()) || owner.getHolderUUID() !== null)
+        throw Error('Harvest tool copy lost or shared its equipment capability');
+    if (duplicate.hasTag() && duplicate.getTag().contains('ForgeCaps')) throw Error('Capability leaked into tool tags');
     var plate = new Stack(Items.IRON_CHESTPLATE);
     plate.setDamageValue(80);
     plate.getOrCreateTag().putString('owner', 'test');

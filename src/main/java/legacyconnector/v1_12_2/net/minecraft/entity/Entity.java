@@ -1972,6 +1972,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
             case 3 -> setSprinting(value);
             case 5 -> setInvisible(value);
             case 6 -> setGlowing(value);
+            case 7 -> {
+                if (mcc$entity instanceof net.minecraft.world.entity.player.Player player) {
+                    if (value) player.startFallFlying();
+                    else player.stopFallFlying();
+                }
+            }
             default -> {
             }
         }

@@ -97,15 +97,16 @@ public final class ForgeBinPatches {
      * (the loader does not bundle it). Null when it is not on the class path.
      */
     private static byte[] unpack200(byte[] packed) throws IOException {
-        Class<?> pack200 = commonsCompress("org.apache.commons.compress.java.util.jar.Pack200");
-        if (pack200 == null) {
+        // Pack200.newUnpacker loads the implementation through the context loader, which can
+        // see a different copy of Commons Compress than Forge's bootstrap module.
+        Class<?> unpackerType = commonsCompress("org.apache.commons.compress.harmony.unpack200.Pack200UnpackerAdapter");
+        if (unpackerType == null) {
             LOG.info("Legacy Connector: Apache Commons Compress (shipped with Minecraft) was not found, so Forge's patches cannot be unpacked; "
                     + "legacy coremods are shown Minecraft's classes without them");
             return null;
         }
         try {
-            Object unpacker = pack200.getMethod("newUnpacker").invoke(null);
-            Class<?> unpackerType = Class.forName(pack200.getName() + "$Unpacker", true, pack200.getClassLoader());
+            Object unpacker = unpackerType.getConstructor().newInstance();
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (JarOutputStream jar = new JarOutputStream(bytes)) {
                 unpackerType.getMethod("unpack", InputStream.class, JarOutputStream.class).invoke(unpacker, new ByteArrayInputStream(packed), jar);

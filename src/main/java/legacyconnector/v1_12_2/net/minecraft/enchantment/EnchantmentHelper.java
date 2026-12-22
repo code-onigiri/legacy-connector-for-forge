@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.enchantment;
 
+import dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
@@ -22,6 +23,12 @@ public class EnchantmentHelper {
 
     public static int getEnchantmentLevel(Enchantment enchantment, ItemStack stack) {
         if (stack.isEmpty() || enchantment == null) return 0;
+        int level = storedLevel(enchantment, stack);
+        var hook = CoremodSitesGame1122.ENCHANTMENT_LEVEL;
+        return hook.active() ? (int) hook.modify(0, level, enchantment, stack) : level;
+    }
+
+    private static int storedLevel(Enchantment enchantment, ItemStack stack) {
         NBTTagCompound tag = isBook(stack) ? stack.getTagCompound() : null;
         boolean storedList = tag != null && tag.hasKey("StoredEnchantments", 9);
         if (!storedList) {
@@ -41,13 +48,17 @@ public class EnchantmentHelper {
         Map<Enchantment, Integer> out = new LinkedHashMap<>();
         NBTTagList list = list(stack);
         // coremod hook site (no-op unless listed)
-        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentList(list, stack);
+        if (CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = CoremodSitesGame1122.legacyEnchantmentList(list, stack);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
             Enchantment enchantment = Enchantment.getEnchantmentByID(e.getShort("id"));
             if (enchantment != null) out.put(enchantment, (int) e.getShort("lvl"));
         }
-        return out;
+        var hook = CoremodSitesGame1122.ENCHANTMENT_MAP;
+        if (!hook.active() || stack.isEmpty()) return out;
+        @SuppressWarnings("unchecked")
+        var effective = (Map<Enchantment, Integer>) hook.modify(0, out, stack);
+        return effective;
     }
 
     public static void setEnchantments(Map<Enchantment, Integer> enchantments, ItemStack stack) {

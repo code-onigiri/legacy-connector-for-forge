@@ -99,7 +99,7 @@ public class ModifiableAttributeInstance implements IAttributeInstance {
             double total = v;
             for (AttributeModifier m : getModifiersByOperation(1)) total += v * m.getAmount();
             for (AttributeModifier m : getModifiersByOperation(2)) total *= 1.0D + m.getAmount();
-            cachedValue = genericAttribute.clampValue(total);
+            cachedValue = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.attributeValue(genericAttribute.clampValue(total), this);
             needsUpdate = false;
         }
         return cachedValue;
