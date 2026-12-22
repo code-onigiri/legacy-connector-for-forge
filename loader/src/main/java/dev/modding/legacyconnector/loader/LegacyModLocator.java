@@ -564,7 +564,8 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
                 }
                 for (String id : j.containerModIds) {
                     present.add(id);
-                    presentTagged.add(prefix + id);
+                    // Player API only patches 1.7.10's own player classes, which does not happen here (CoreModPlugins.WITHOUT_EFFECT)
+                    if (!"api.player.forge.PlayerAPIPlugin".equals(j.coreModClass)) presentTagged.add(prefix + id);
                 }
             }
             for (SideBySide.Unit u : apiUnits) {

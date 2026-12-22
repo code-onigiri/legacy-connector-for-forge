@@ -59,15 +59,17 @@ final class LegacyMixinConfigs {
      */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap) {
-        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, id -> false);
+        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, id -> false, node -> {});
     }
 
     /**
      * As above; {@code modPresent} answers whether a mod id (any case) is in the mod set, for configs a mod switches with annotated config
      * fields ({@link MixinToggleConfigs}): a config those fields turn off is not applied, as the mod's booter would not queue it.
+     * {@code rewritten} gets each mixin class changed here ({@link #keepInterfacePart}): the caller has written the classes already.
      */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
-            java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent) {
+            java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent,
+            java.util.function.Consumer<ClassNode> rewritten) {
         List<String> notes = new ArrayList<>();
         List<MixinToggleConfigs.Group> toggleGroups = MixinToggleConfigs.scan(nodes.values());
         Map<String, Boolean> toggled = toggleGroups.isEmpty() ? Map.of() : MixinToggleConfigs.decide(toggleGroups, modPresent);
@@ -137,6 +139,7 @@ final class LegacyMixinConfigs {
                         } else if (!shimTargets && keepInterfacePart(node, hierarchy)) {
                             ok.add(cls);
                             interfaceParts.add(m.getAsString());
+                            rewritten.accept(node);
                         }
                     }
                 }
