@@ -18,4 +18,22 @@
     });
     if (!checked) throw Error('No IC2 items registered');
     print('IC2 item round-trips: ' + checked);
+
+    var electric = Java.type('ic2.api.item.ElectricItem').manager;
+    var hand = Java.type('net.minecraft.world.entity.EquipmentSlot').MAINHAND;
+    var damage = Java.type('net.minecraft.world.entity.ai.attributes.Attributes').ATTACK_DAMAGE;
+    var saber = items.nanoSaber.copy();
+    electric.charge(saber, 1000, 5, true, false);
+    function checkDamage(active, expected) {
+        saber.getTagCompound().setBoolean('active', active);
+        var modifiers = saber.mcc$modern().getAttributeModifiers(hand).get(damage);
+        if (modifiers.size() !== 1 || modifiers.iterator().next().getAmount() !== expected)
+            throw Error('Unexpected Nano Saber modifiers: ' + modifiers);
+    }
+    checkDamage(false, 4);
+    checkDamage(true, 20);
+    checkDamage(false, 4);
+    electric.discharge(saber, 1000, 5, true, false, false);
+    checkDamage(true, 4);
+    print('IC2 Nano Saber modifiers: OK');
 })();

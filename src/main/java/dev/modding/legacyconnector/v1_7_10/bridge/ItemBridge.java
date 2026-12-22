@@ -890,9 +890,9 @@ public final class ItemBridge {
      * them to give their tools and weapons damage); falls back to the item's own damage field.
      */
     @SuppressWarnings("rawtypes")
-    private static float attackDamageFromModifiers(Item item, float fallback) {
+    private static float attackDamageFromModifiers(Item item, net.minecraft.world.item.ItemStack stack, float fallback) {
         try {
-            com.google.common.collect.Multimap map = item.getAttributeModifiers(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, 0));
+            com.google.common.collect.Multimap map = item.getAttributeModifiers(ItemStack.mcc$wrap(stack));
             if (map == null) return fallback;
             String key = legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName();
             java.util.Collection values = map.get(key);
@@ -962,7 +962,7 @@ public final class ItemBridge {
     @SuppressWarnings("rawtypes")
     private static void addArmorAttributeModifiers(Item item, int armorType, net.minecraftforge.event.ItemAttributeModifierEvent event) {
         try {
-            com.google.common.collect.Multimap map = item.getAttributeModifiers(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, 0));
+            com.google.common.collect.Multimap map = item.getAttributeModifiers(ItemStack.mcc$wrap(event.getItemStack()));
             if (map == null || map.isEmpty()) return;
             var attributes = new java.util.LinkedHashMap<String, net.minecraft.world.entity.ai.attributes.Attribute>();
             attributes.put("generic.movementSpeed", net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
@@ -1889,7 +1889,7 @@ public final class ItemBridge {
             } catch (RuntimeException e) {
                 damage = 0;
             }
-            damage = attackDamageFromModifiers(item, damage);
+            damage = attackDamageFromModifiers(item, stack, damage);
             if (damage > 0) {
                 double speed = registeredAttackSpeed(item, dev.modding.legacyconnector.core.LegacyConfig.modernWeaponCombat(),
                         dev.modding.legacyconnector.core.LegacyConfig.legacyAttacks());

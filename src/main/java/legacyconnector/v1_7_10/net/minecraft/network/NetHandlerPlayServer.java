@@ -12,6 +12,10 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
     public final legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer serverController;
     public final NetworkManager netManager;
 
+    /** FML reflection looks up this field before dispatching to the connection-backed accessors. */
+    @Deprecated
+    public int floatingTickCount;
+
     public NetHandlerPlayServer(EntityPlayerMP player) {
         this.playerEntity = player;
         this.serverController = player == null ? null : player.mcServer;
