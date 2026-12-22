@@ -130,12 +130,11 @@ public final class ItemStack {
         this.mcc$item = legacy;
     }
 
-    /**
-     * The views wrapped on this thread, as modern/view pairs in a direct-mapped table of {@link #RECENT_SIZE} slots (by identity
-     * hash): the stacks a HUD overlay, tooltip or renderer wraps every frame get the view they got last frame instead of a new one.
-     */
-    private static final int RECENT_SIZE = 64;
-    private static final ThreadLocal<Object[]> RECENT = ThreadLocal.withInitial(() -> new Object[RECENT_SIZE * 2]);
+    /** The view must survive unrelated inventory reads, even after its stack reaches zero. */
+    public interface ViewHolder {
+        ItemStack legacyconnector$getView1710();
+        void legacyconnector$setView1710(ItemStack view);
+    }
 
     /**
      * Wraps a modern stack without copying. Returns null for empty stacks (legacy code expects null), except for a stack legacy code
@@ -145,20 +144,15 @@ public final class ItemStack {
      * gets that view back (one legacy object per stack, as in 1.7.10).
      */
     public static ItemStack mcc$wrap(net.minecraft.world.item.ItemStack modern) {
-        if (modern == null) return null;
-        Object[] recent = RECENT.get();
-        int at = (System.identityHashCode(modern) & (RECENT_SIZE - 1)) * 2;
-        ItemStack known = recent[at] == modern ? (ItemStack) recent[at + 1] : null;
-        if (modern.isEmpty()) {
-            if (modern == net.minecraft.world.item.ItemStack.EMPTY || modern.getCount() != 0) return null;
-            return known;
-        }
-        // still a view of this stack (setItem, setItemDamage or readFromNBT can make a view take another modern stack)
+        if (modern == null || modern == net.minecraft.world.item.ItemStack.EMPTY) return null;
+        ViewHolder holder = (ViewHolder) (Object) modern;
+        ItemStack known = holder.legacyconnector$getView1710();
+        // setItem, setItemDamage or readFromNBT can redirect a view to another stack.
         if (known != null && known.mcc$stack == modern) return known;
+        if (modern.isEmpty()) return null;
         ItemStack view = new ItemStack(modern, ItemBridge.legacyItemOf(modern));
         view.mcc$wrapped = true;
-        recent[at] = modern;
-        recent[at + 1] = view;
+        holder.legacyconnector$setView1710(view);
         return view;
     }
 

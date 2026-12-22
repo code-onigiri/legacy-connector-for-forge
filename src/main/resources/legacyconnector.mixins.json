@@ -8,6 +8,7 @@
   "mixins": [
     "AdvancementHook1122Mixin",
     "ItemStackItemAccess",
+    "ItemStackView1710Mixin",
     "ItemStackSameComponentsHook1122Mixin",
     "AdvancementVisibilityHook1122Mixin",
     "CriterionListenerHook1122Mixin",
@@ -188,6 +189,7 @@
     "FenceConnectHookMixin",
     "WallConnectHookMixin",
     "SilkToolHookMixin",
+    "BlockHarvestDrops1122Mixin",
     "BurningTimeHookMixin",
     "InvisibleToHookMixin",
     "RiderControlHookMixin",

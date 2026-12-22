@@ -353,12 +353,24 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public String getHarvestTool(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return mcc$harvestTool[Math.max(0, mcc$harvestMeta(state))];
+        String tool = mcc$harvestTool[Math.max(0, mcc$harvestMeta(state))];
+        if (tool != null || mcc$vanilla == null || state == null) return tool;
+        var modern = dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        if (modern.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) return "pickaxe";
+        if (modern.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL)) return "shovel";
+        if (modern.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) return "axe";
+        return null;
     }
 
     public int getHarvestLevel(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         int meta = Math.max(0, mcc$harvestMeta(state));
-        return mcc$harvestTool[meta] == null ? -1 : mcc$harvestLevel[meta];
+        if (mcc$harvestTool[meta] != null) return mcc$harvestLevel[meta];
+        if (mcc$vanilla == null || state == null || getHarvestTool(state) == null) return -1;
+        var modern = dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        if (modern.is(net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL)) return 3;
+        if (modern.is(net.minecraft.tags.BlockTags.NEEDS_IRON_TOOL)) return 2;
+        if (modern.is(net.minecraft.tags.BlockTags.NEEDS_STONE_TOOL)) return 1;
+        return 0;
     }
 
 
@@ -800,7 +812,14 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     public void dropBlockAsItemWithChance(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, float chance, int fortune) {
         if (world == null || world.isRemote) return;
-        for (legacyconnector.v1_12_2.net.minecraft.item.ItemStack drop : mcc$drops(world, pos, state, fortune)) {
+        var drops = mcc$drops(world, pos, state, fortune);
+        // Captured overrides are still computing loot. The actual harvest dispatches once when spawning it.
+        if (!captureDrops.get() && harvesters.get() != null) {
+            drops = new java.util.ArrayList<>(drops);
+            chance = legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(
+                    drops, world, pos, state, fortune, chance, false, harvesters.get());
+        }
+        for (var drop : drops) {
             if (world.rand.nextFloat() <= chance) spawnAsEntity(world, pos, drop);
         }
     }
@@ -870,7 +889,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             if (player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) p.causeFoodExhaustion(0.005F);
             if (silk && canSilkHarvest(world, pos, state, player)) {
                 legacyconnector.v1_12_2.net.minecraft.item.ItemStack drop = getSilkTouchDrop(state);
-                if (!drop.isEmpty()) spawnAsEntity(world, pos, drop);
+                var drops = new java.util.ArrayList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>();
+                if (!drop.isEmpty()) drops.add(drop);
+                legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(
+                        drops, world, pos, state, 0, 1, true, player);
+                for (var silkDrop : drops) spawnAsEntity(world, pos, silkDrop);
             } else {
                 dropBlockAsItem(world, pos, state, fortune);
             }

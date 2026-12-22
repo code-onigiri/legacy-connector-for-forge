@@ -53,6 +53,68 @@
     if (modernReach.getValue() !== before) throw Error('Perk remained after removal');
     var Menu = Java.type('net.minecraft.world.inventory.CraftingMenu'), Access = Java.type('net.minecraft.world.inventory.ContainerLevelAccess');
     var Stack = Java.type('net.minecraft.world.item.ItemStack'), Items = Java.type('net.minecraft.world.item.Items');
+    var Speed = Java.type('net.minecraftforge.event.entity.player.PlayerEvent$BreakSpeed');
+    var speed = new Speed(player, Java.type('net.minecraft.world.level.block.Blocks').STONE.defaultBlockState(), 8, pos);
+    speed.setNewSpeed(11);
+    Java.type('net.minecraftforge.common.MinecraftForge').EVENT_BUS.post(speed);
+    if (speed.getNewSpeed() !== 11 || speed.getOriginalSpeed() !== 8) throw Error('Lost a prior break speed modifier');
+    var stacks = Java.type(bridge + 'Stacks1122');
+    var blocks = Java.type('net.minecraft.world.level.block.Blocks');
+    function checkTool(block, tool, tier) {
+        var state = Java.type(bridge + 'StatesBridge1122').toLegacy(block.defaultBlockState());
+        if (!state.getBlock().isToolEffective(tool, state) || state.getBlock().getHarvestLevel(state) !== tier)
+            throw Error('Wrong harvest tool or tier: ' + block);
+    }
+    checkTool(blocks.STONE, 'pickaxe', 0);
+    checkTool(blocks.IRON_ORE, 'pickaxe', 1);
+    checkTool(blocks.DIAMOND_ORE, 'pickaxe', 2);
+    checkTool(blocks.OBSIDIAN, 'pickaxe', 3);
+    checkTool(blocks.OAK_LOG, 'axe', 0);
+    checkTool(blocks.DIRT, 'shovel', 0);
+    var sword = new Stack(Items.DIAMOND_SWORD);
+    var sweep = Java.type('net.minecraft.world.item.enchantment.Enchantments').SWEEPING_EDGE;
+    sword.enchant(sweep, 3);
+    var helper = Java.type('legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper');
+    var hand = Java.type('net.minecraft.world.InteractionHand').MAIN_HAND, held = player.getMainHandItem();
+    try {
+        player.setItemInHand(hand, stacks.toModern(stacks.fromModern(sword)));
+        if (helper.getSweepingDamageRatio(legacyPlayer) !== 0.75) throw Error('Missing Sweeping Edge III');
+    } finally {
+        player.setItemInHand(hand, held);
+    }
+    var plate = new Stack(Items.IRON_CHESTPLATE);
+    plate.setDamageValue(80);
+    plate.getOrCreateTag().putString('owner', 'test');
+    var gear = stacks.fromModern(plate);
+    [79, 0, 6].forEach(function (wear) {
+        gear.setItemDamage(wear);
+        var restored = stacks.toModern(gear);
+        if (restored.getDamageValue() !== wear || restored.getTag().getString('owner') !== 'test')
+            throw Error('Armor wear was overwritten by stale damage data: ' + wear);
+    });
+    // Magnet drops use an unspawned EntityItem. A partial pickup must leave only the remainder for spawning.
+    var inv = player.getInventory(), saved = Java.from(inv.items.toArray());
+    var EntityItem = Java.type('legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem');
+    var loot = stacks.fromModern(new Stack(Items.DIAMOND, 3));
+    var drop = new EntityItem(world, 0, 250, 0, loot);
+    try {
+        for (var slot = 0; slot < saved.length; slot++) inv.setItem(slot, new Stack(Items.STONE, 64));
+        inv.setItem(0, new Stack(Items.DIAMOND, 63));
+        drop.setDefaultPickupDelay();
+        drop.onCollideWithPlayer(legacyPlayer);
+        if (inv.getItem(0).getCount() !== 63) throw Error('Pickup delay ignored');
+        drop.setNoPickupDelay();
+        drop.onCollideWithPlayer(legacyPlayer);
+        if (inv.getItem(0).getCount() !== 64 || loot.getCount() !== 2 || drop.mcc$entity.isRemoved())
+            throw Error('Incorrect remainder after partial pickup');
+        inv.setItem(1, Stack.EMPTY);
+        drop.onCollideWithPlayer(legacyPlayer);
+        drop.onCollideWithPlayer(legacyPlayer);
+        if (!drop.mcc$entity.isRemoved() || inv.getItem(1).getCount() !== 2)
+            throw Error('Item was lost or collected more than once');
+    } finally {
+        saved.forEach(function (s, i) { inv.setItem(i, s); });
+    }
     var marble = Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM;
     var Id = Java.type('net.minecraft.resources.ResourceLocation');
     function craft(at) {

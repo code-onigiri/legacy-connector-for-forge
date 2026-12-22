@@ -28,11 +28,7 @@ public final class StoredEnchantments1122 {
 
     private static ResourceLocation modernId(Enchantment enchantment) {
         if (enchantment == null || enchantment.getRegistryName() == null) return null;
-        var name = enchantment.getRegistryName();
-        if ("minecraft".equals(name.getNamespace()) && "sweeping".equals(name.getPath())) {
-            return new ResourceLocation("minecraft", "sweeping_edge");
-        }
-        return Enchantments1122.modernId(name);
+        return Enchantments1122.modernId(enchantment.getRegistryName());
     }
 
     private static Enchantment legacy(ResourceLocation id) {

@@ -8,6 +8,20 @@
     var Drop = Java.type('net.minecraft.world.entity.item.ItemEntity');
     var Tag = Java.type('net.minecraft.nbt.CompoundTag');
     var tablet = new Stack(Java.type('thaumcraft.common.config.ConfigItems').itemEldritchObject, 1, 2);
+    // The lock consumes the tablet before the repair event scans every inventory slot twice.
+    var consumed = [];
+    for (var i = 0; i < 80; i++) {
+        var current = tablet.mcc$modern().copy();
+        Stack.mcc$wrap(current).mcc$setCount(0);
+        consumed.push(current);
+    }
+    consumed.forEach(function (current) {
+        var view = Stack.mcc$wrap(current);
+        if (!view || view.mcc$count() !== 0 || view.getItemDamage() !== 2)
+            throw Error('Consumed tablet lost its legacy view during an inventory scan');
+    });
+    if (Stack.mcc$wrap(Java.type('net.minecraft.world.item.ItemStack').EMPTY) !== null)
+        throw Error('An empty inventory slot must remain null');
     var key = new Permanent(world, 0.5, 250, 0.5, tablet);
     var item = key.mcc$item();
     item.setDeltaMovement(0, 0, 0);

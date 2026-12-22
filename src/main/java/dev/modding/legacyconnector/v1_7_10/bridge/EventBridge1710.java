@@ -416,6 +416,7 @@ public final class EventBridge1710 {
             var pos = e.getPosition().orElse(net.minecraft.core.BlockPos.ZERO);
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed(player(e.getEntity()),
                     BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), e.getOriginalSpeed(), pos.getX(), pos.getY(), pos.getZ());
+            legacy.newSpeed = e.getNewSpeed();
             if (forge().post(legacy)) e.setCanceled(true);
             else e.setNewSpeed(legacy.newSpeed);
         });

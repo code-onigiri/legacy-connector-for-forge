@@ -54,10 +54,6 @@ public final class Stacks1122 {
         }
         var out = new net.minecraft.world.item.ItemStack(modern, stack.getCount());
         boolean subtypeItem = item.mcc$vanillaModern == null && item.getHasSubtypes() && ItemBridge1122.hasVariant(item, stack.getMetadata());
-        if ((item.isDamageable() || item.mcc$vanillaModern != null && modern.canBeDepleted()) && stack.getMetadata() > 0
-                && !(subtypeItem && !modern.canBeDepleted())) {
-            out.setDamageValue(stack.getMetadata());
-        }
         if (modern == Items.FILLED_MAP) {
             out.getOrCreateTag().putInt("map", stack.getMetadata());
         }
@@ -76,6 +72,11 @@ public final class Stacks1122 {
             }
             displayToModern(data, out);
             bookToModern(data, out);
+        }
+        // Damage lives outside the tag in 1.12. A copied modern tag can still carry the pre-repair value.
+        if ((item.isDamageable() || item.mcc$vanillaModern != null && modern.canBeDepleted())
+                && !(subtypeItem && !modern.canBeDepleted()) && out.getDamageValue() != stack.getMetadata()) {
+            out.setDamageValue(stack.getMetadata());
         }
         if (item.mcc$vanillaModern == null && item.getHasSubtypes() && item.getMaxDamage() > 0 && stack.getMetadata() > 0
                 && !ItemBridge1122.hasVariant(item, stack.getMetadata())) {

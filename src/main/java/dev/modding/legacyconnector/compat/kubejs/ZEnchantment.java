@@ -13,7 +13,6 @@ import java.util.Map;
 record ZEnchantment(String name, int id) implements ZenObject {
     static int vanillaId(String name) {
         String n = name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name;
-        if (n.equals("sweeping")) n = "sweeping_edge"; // 1.12's name
         for (var e : dev.modding.legacyconnector.core.scripts.ScriptStacks.VANILLA_ENCHANTMENTS.entrySet()) {
             if (e.getValue().equals(n)) return e.getKey();
         }

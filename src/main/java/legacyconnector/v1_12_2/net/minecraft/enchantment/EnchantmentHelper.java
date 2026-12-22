@@ -66,36 +66,13 @@ public class EnchantmentHelper {
         }
     }
 
-    /** 1.12 names of vanilla enchantments the modern game renamed. */
-    private static final Map<String, String> RENAMED = Map.of("sweeping", "sweeping_edge");
-
-    /**
-     * The level of an enchantment on the modern stack a view stands for (modern stacks keep enchantments in a component, not the
-     * {@code ench} tag; mod enchantments are data-driven ones of their modern id, see Enchantments1122); 0 for plain stacks.
-     */
     private static int mcc$modernLevel(Enchantment enchantment, ItemStack stack) {
         var backing = stack.mcc$backing();
-        var name = enchantment.getRegistryName();
-        // a stack converted from a modern one without being its view (a slot read through the layer) carries the components along
-        var carried = backing == null ? stack.mcc$modernExtra : null;
-        if (backing == null && carried == null || name == null) return 0;
-        String namespace = "minecraft";
-        String path;
-        if ("minecraft".equals(name.getNamespace())) {
-            path = RENAMED.getOrDefault(name.getPath(), name.getPath());
-        } else {
-            var id = dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(name);
-            if (id == null) return 0;
-            namespace = id.getNamespace();
-            path = id.getPath();
-        }
         if (backing == null) return 0;
-        var enchants = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(backing);
-        for (var e : enchants.entrySet()) {
-            var key = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.getKey(e.getKey());
-            if (key != null && key.getNamespace().equals(namespace) && key.getPath().equals(path)) return e.getValue();
-        }
-        return 0;
+        var id = dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(enchantment.getRegistryName());
+        if (id == null) return 0;
+        var modern = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.get(id);
+        return modern == null ? 0 : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(backing).getOrDefault(modern, 0);
     }
 
     /** The highest level of the enchantment on the entity's equipment that it applies to. */
