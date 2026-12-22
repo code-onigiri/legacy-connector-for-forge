@@ -31,6 +31,26 @@
     var endpoints = Java.type('hellfirepvp.astralsorcery.common.data.SyncDataHolder').getDataServer('StarlightNetworkEndpoints');
     if (endpoints.doesPositionReceiveStarlightServer(world, here)) throw Error('test requires an unlit spawn');
     var player = Java.type('net.minecraftforge.common.util.FakePlayerFactory').getMinecraft(level);
+    var legacyPlayer = Java.type(bridge + 'EntityBridge1122').wrap(player);
+    var reach = legacyPlayer.getEntityAttribute(Java.type('legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer').REACH_DISTANCE);
+    var modernReach = player.getAttribute(Java.type('net.minecraftforge.common.ForgeMod').BLOCK_REACH.get());
+    var Modifier = Java.type('legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier');
+    var bonus = 1, Dynamic = Java.extend(Modifier, {getAmount: function () { return bonus; }});
+    var perk = new Dynamic('Reach test', 0, 0).setSaved(false);
+    var base = modernReach.getBaseValue(), before = modernReach.getValue();
+    reach.applyModifier(perk);
+    try {
+        if (modernReach.getValue() !== before + 1 || reach.getModifier(perk.getID()) !== perk)
+            throw Error('Missing live reach modifier');
+        bonus = 2;
+        reach.setBaseValue(base + 1);
+        reach.setBaseValue(base);
+        if (modernReach.getValue() !== before + 2) throw Error('Stale perk amount');
+    } finally {
+        reach.setBaseValue(base);
+        reach.removeModifier(perk.getID());
+    }
+    if (modernReach.getValue() !== before) throw Error('Perk remained after removal');
     var Menu = Java.type('net.minecraft.world.inventory.CraftingMenu'), Access = Java.type('net.minecraft.world.inventory.ContainerLevelAccess');
     var Stack = Java.type('net.minecraft.world.item.ItemStack'), Items = Java.type('net.minecraft.world.item.Items');
     var marble = Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM;

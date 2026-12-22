@@ -15,7 +15,8 @@ public class I18n {
     public static String format(String key, Object... parameters) {
         String pattern = i18nLocale.mcc$fallbackTranslation(key);
         if (pattern == null) pattern = legacyconnector.v1_12_2.net.minecraft.util.text.translation.LanguageMap.gameTranslation(key);
-        if (parameters == null || parameters.length == 0) return pattern;
+        // Some translations are themselves format strings for a second pass (%%1$s → %1$s).
+        if (parameters == null || parameters.length == 0) return pattern.replace("%%", "%");
         try {
             return String.format(pattern, parameters);
         } catch (java.util.IllegalFormatException e) {

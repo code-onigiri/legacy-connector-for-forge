@@ -8,6 +8,7 @@ public class I18n {
     public static final Locale i18nLocale = LanguageManager.currentLocale;
 
     public static String format(String key, Object... args) {
-        return args == null || args.length == 0 ? StatCollector.translateToLocal(key) : StatCollector.translateToLocalFormatted(key, args);
+        if (args == null || args.length == 0) return StatCollector.translateToLocal(key).replace("%%", "%");
+        return StatCollector.translateToLocalFormatted(key, args);
     }
 }

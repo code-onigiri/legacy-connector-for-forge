@@ -662,6 +662,8 @@ public final class LegacyRemapper extends Remapper {
     /** Rewrites reflected names (class names, dotted or slashed, and SRG ids) and string-valued method selectors such as those in Mixin annotations. */
     public String mapString(String s) {
         if (s.isEmpty() || s.length() > 512) return s;
+        // Legacy mods guard client-only work by comparing Thread.getName() with Minecraft's old main thread name.
+        if (s.equals("Client thread")) return "Render thread";
         if (!resourceRedirects.isEmpty()) {
             String moved = resourceRedirects.get(s);
             if (moved != null) return moved;

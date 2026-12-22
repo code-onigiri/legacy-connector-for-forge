@@ -49,6 +49,7 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
      * a second, permanent id, and the weapon's speed penalty stayed on the player.
      */
     private AttributeModifier legacy(net.minecraft.world.entity.ai.attributes.AttributeModifier m) {
+        if (m instanceof AttributeModifier.Live live) return live.legacy;
         return new AttributeModifier(m.getId(), m.getName(), m.getAmount(), m.getOperation().ordinal())
                 .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.getId()));
     }
@@ -128,7 +129,7 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
         var m = find(id);
         if (m == null) return;
         modern.removeModifier(m.getId());
-        if (m.getName() == null || !m.getName().startsWith("legacyconnector:modifier/")) {
+        if (!(m instanceof AttributeModifier.Live) && (m.getName() == null || !m.getName().startsWith("legacyconnector:modifier/"))) {
             synchronized (TAKEN) {
                 TAKEN.computeIfAbsent(modern, k -> new java.util.HashMap<>()).put(id, m);
             }

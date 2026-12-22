@@ -31,8 +31,8 @@ public interface IAttribute {
             case "generic.armor" -> "generic.armor";
             case "generic.armorToughness" -> "generic.armor_toughness";
             case "generic.luck" -> "generic.luck";
-            case "generic.reachDistance" -> "player.block_interaction_range";
-            case "horse.jumpStrength" -> "generic.jump_strength";
+            case "generic.reachDistance" -> "forge:block_reach";
+            case "horse.jumpStrength" -> "horse.jump_strength";
             case "zombie.spawnReinforcements" -> "zombie.spawn_reinforcements";
             case "forge.swimSpeed" -> "forge:swim_speed";
             default -> null;
