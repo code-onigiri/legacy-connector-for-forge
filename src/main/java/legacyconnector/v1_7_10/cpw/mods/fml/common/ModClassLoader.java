@@ -9,9 +9,8 @@ import java.util.List;
 
 /**
  * FML's class loader of mods. Legacy mods are loaded by the game's class loader here, so this one delegates to it;
- * files added to it (libraries a mod downloads) are searched after the game's classes. Its "parent sources" (the
- * Minecraft jar and libraries mods scanned for classes, as CodeChickenCore's class discoverer did) are none: Minecraft
- * is not a legacy jar, and the mods' own jars are listed by their containers.
+ * files added to it (libraries a mod downloads) are searched after the game's classes. Classpath scanners need the
+ * translated jars of this legacy family, not modern Minecraft or the unmodified classes in the mods folder.
  */
 public class ModClassLoader extends URLClassLoader {
     private static final List<String> STANDARD_LIBRARIES = List.of("jinput.jar", "lwjgl.jar", "lwjgl_util.jar", "rt.jar");
@@ -33,7 +32,9 @@ public class ModClassLoader extends URLClassLoader {
     }
 
     public File[] getParentSources() {
-        return new File[0];
+        return dev.modding.legacyconnector.core.LegacyMods.ordered().stream()
+                .filter(mod -> "1.7.10".equals(dev.modding.legacyconnector.core.LegacyMods.family(mod.version)))
+                .map(mod -> mod.sourceFile().toFile()).distinct().toArray(File[]::new);
     }
 
     public List<String> getDefaultLibraries() {
@@ -48,6 +49,13 @@ public class ModClassLoader extends URLClassLoader {
     }
 
     public URL[] getParentURLs() {
-        return new URL[0];
+        File[] sources = getParentSources();
+        URL[] urls = new URL[sources.length];
+        try {
+            for (int i = 0; i < sources.length; i++) urls[i] = sources[i].toURI().toURL();
+        } catch (MalformedURLException e) {
+            throw new IllegalStateException(e);
+        }
+        return urls;
     }
 }

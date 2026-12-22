@@ -393,6 +393,7 @@
     "ClientGuiCloudsHookMixin",
     "ClientGuiCreativeHookMixin",
     "CreativeTabRelistMixin",
+    "CreativeTagSearchMixin",
     "ClientGuiCursorStackHookMixin",
     "ClientGuiInactiveProfilerHookMixin",
     "ClientShaderPassHookMixin",

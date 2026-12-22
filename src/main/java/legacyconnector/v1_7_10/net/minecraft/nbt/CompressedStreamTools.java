@@ -10,7 +10,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 
@@ -40,6 +39,24 @@ public class CompressedStreamTools {
 
     public static void write(NBTTagCompound tag, DataOutput out) throws IOException {
         NbtIo.write(tag.mcc$modern(), out);
+    }
+
+    /** Legacy network codecs reflect these two helpers to transfer non-compound roots too. */
+    private static void writeTag(NBTBase tag, DataOutput out) throws IOException {
+        NbtIo.writeUnnamedTag(tag.mcc$modern(), out);
+    }
+
+    private static NBTBase func_152455_a(DataInput in, int depth, NBTSizeTracker tracker) throws IOException {
+        int id = in.readUnsignedByte();
+        tracker.addSpaceRead(8);
+        if (id == 0) return new NBTTagEnd();
+        NBTSizeTracker.readUTF(tracker, in.readUTF());
+        var budget = new NbtAccounter(Long.MAX_VALUE) {
+            @Override public void accountBytes(long bytes) {
+                tracker.addSpaceRead(bytes * 8);
+            }
+        };
+        return NBTBase.mcc$wrap(net.minecraft.nbt.TagTypes.getType(id).load(in, depth, budget), null);
     }
 
     public static NBTTagCompound read(File file) throws IOException {

@@ -17,10 +17,53 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import legacyconnector.v1_7_10.net.minecraft.nbt.CompressedStreamTools;
+import legacyconnector.v1_7_10.net.minecraft.nbt.JsonToNBT;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTSizeTracker;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagEnd;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.fml.loading.moddiscovery.ModAnnotation;
 import org.junit.jupiter.api.Test;
 
 class Forge1201RuntimeRefactorTest {
+
+    @Test
+    void legacyTextNbtReadsQuotedKeysWithoutSplittingNamespacedValues() throws Exception {
+        var item = new NBTTagCompound();
+        item.setString("mcc:item", "minecraft:command_block");
+        item.setString("mcc:legacy", "minecraft:command_block");
+        item.setString("name", "minecraft:command_block");
+        assertEquals(item, JsonToNBT.func_150315_a(item.toString()));
+
+        var parsed = (NBTTagCompound) JsonToNBT.func_150315_a("{AmmoType:mod:bullet,items:[{\"mod:key\":\"a,b\"}],ids:[\"mod:ore\"]}");
+        assertEquals("mod:bullet", parsed.getString("AmmoType"));
+        assertEquals("a,b", parsed.getTagList("items", 10).getCompoundTagAt(0).getString("mod:key"));
+        assertEquals("mod:ore", parsed.getTagList("ids", 8).getStringTagAt(0));
+    }
+
+    @Test
+    void reflectedTagCodecPreservesRootTypesAndHonorsTheReadBudget() throws Exception {
+        var write = CompressedStreamTools.class.getDeclaredMethod("writeTag", NBTBase.class, java.io.DataOutput.class);
+        var read = CompressedStreamTools.class.getDeclaredMethod("func_152455_a", java.io.DataInput.class, int.class, NBTSizeTracker.class);
+        write.setAccessible(true);
+        read.setAccessible(true);
+        var bytes = new java.io.ByteArrayOutputStream();
+        var out = new java.io.DataOutputStream(bytes);
+        var value = new NBTTagString("銅");
+        write.invoke(null, new NBTTagEnd(), out);
+        write.invoke(null, value, out);
+        var in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        assertInstanceOf(NBTTagEnd.class, read.invoke(null, in, 0, NBTSizeTracker.INFINITE));
+        in.mark(bytes.size());
+        assertEquals(value, read.invoke(null, in, 0, NBTSizeTracker.INFINITE));
+        assertEquals(-1, in.read());
+        in.reset();
+        var error = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> read.invoke(null, in, 0, new NBTSizeTracker(4)));
+        assertTrue(error.getCause().getMessage().contains("too big"));
+    }
 
     @Test
     void fixedFunctionShadersBindUvAndColorInBufferOrder() {
