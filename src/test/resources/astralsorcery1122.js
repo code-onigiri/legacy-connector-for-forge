@@ -152,5 +152,23 @@
         endpoints.removeEndpoints(0, Java.type('java.util.Collections').singletonList(here));
     }
     if (!craft(pos).isEmpty()) throw Error('removed light endpoint still matches');
+    var id = new (Java.type('net.minecraft.resources.ResourceLocation'))('astralsorcery:astralsorcery.liquidstarlight');
+    var starlight = Java.type('net.minecraft.core.registries.BuiltInRegistries').FLUID.get(id);
+    var bucket = new (Java.type('net.minecraft.world.item.ItemStack'))(starlight.getBucket());
+    var util = Java.type('net.minecraftforge.fluids.FluidUtil');
+    var tank = new (Java.type('net.minecraftforge.fluids.capability.templates.FluidTank'))(1000);
+    var contents = util.getFluidContained(bucket).orElse(null);
+    if (!contents || contents.getFluid() !== starlight || contents.getAmount() !== 1000)
+        throw Error('Missing Forge liquid starlight bucket');
+    if (util.tryEmptyContainer(bucket, tank, 999, null, true).isSuccess()
+            || !util.tryEmptyContainer(bucket, tank, 1000, null, false).isSuccess() || tank.getFluidAmount() !== 0)
+        throw Error('Partial or simulated transfer changed the starlight tank');
+    var drained = util.tryEmptyContainer(bucket, tank, 1000, null, true);
+    if (!drained.isSuccess() || drained.getResult().getItem() !== Java.type('net.minecraft.world.item.Items').BUCKET
+            || !tank.getFluid().isFluidStackIdentical(contents))
+        throw Error('Starlight bucket did not empty into the Forge tank');
+    var refilled = util.tryFillContainer(drained.getResult(), tank, 1000, null, true);
+    if (!refilled.isSuccess() || refilled.getResult().getItem() !== bucket.getItem() || tank.getFluidAmount() !== 0)
+        throw Error('Starlight bucket did not refill');
     print('Astral Sorcery: OK');
 })();

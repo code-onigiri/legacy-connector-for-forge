@@ -25,8 +25,8 @@ import dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122;
 public final class Fluids1122 {
     private Fluids1122() {}
 
-    public static IClientFluidTypeExtensions extensionsFor(Fluid legacy) {
-        return new Extensions(legacy);
+    public static IClientFluidTypeExtensions extensionsFor(Supplier<Fluid> fluid) {
+        return new Extensions(fluid);
     }
 
     /** The render layer of each fluid placed in the world: its block's legacy layer (translucent by default, as Forge's fluid blocks). */
@@ -78,7 +78,7 @@ public final class Fluids1122 {
         });
     }
 
-    private record Extensions(Fluid legacy) implements IClientFluidTypeExtensions {
+    private record Extensions(Supplier<Fluid> fluid) implements IClientFluidTypeExtensions {
         private static ResourceLocation sprite(Object texture) {
             return texture == null ? null : Sprites1122.modernName(texture.toString());
         }
@@ -90,25 +90,25 @@ public final class Fluids1122 {
 
         @Override
         public ResourceLocation getStillTexture() {
-            ResourceLocation still = sprite(legacy.getStill());
+            ResourceLocation still = sprite(fluid.get().getStill());
             return still != null ? still : new ResourceLocation("minecraft", "block/water_still");
         }
 
         @Override
         public ResourceLocation getFlowingTexture() {
-            ResourceLocation flowing = sprite(legacy.getFlowing());
+            ResourceLocation flowing = sprite(fluid.get().getFlowing());
             return flowing != null ? flowing : getStillTexture();
         }
 
         @Override
         public ResourceLocation getOverlayTexture() {
-            return sprite(legacy.getOverlay());
+            return sprite(fluid.get().getOverlay());
         }
 
         @Override
         public int getTintColor() {
             try {
-                return opaque(legacy.getColor());
+                return opaque(fluid.get().getColor());
             } catch (RuntimeException | LinkageError e) {
                 return 0xFFFFFFFF;
             }
@@ -118,6 +118,7 @@ public final class Fluids1122 {
         public int getTintColor(FluidStack stack) {
             try {
                 // through the bridge so the stack's tag arrives (Thermal's potion fluid takes its colour from the potion in it)
+                var legacy = fluid.get();
                 var converted = dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.fromModern(stack);
                 var asked = converted != null && converted.getFluid() == legacy ? converted
                         : new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, Math.max(1, stack.getAmount()));
@@ -132,7 +133,7 @@ public final class Fluids1122 {
             // Forge's fluid model tinted with the fluid's colour, and a mod's block colour handler (tint index 0: Betweenlands' swamp water takes
             // its colour from the biome there) coloured the fluid block the same way
             try {
-                var block = legacy.getBlock();
+                var block = fluid.get().getBlock();
                 var handler = block == null ? null : Colors1122.blocks().mcc$handler(block);
                 if (handler != null && getter != null && pos != null) {
                     int color = handler.colorMultiplier(block.getDefaultState(), Colors1122.world(), // the client world, as block colour handlers get it (a chunk region has no biomes of its own)
@@ -156,7 +157,7 @@ public final class Fluids1122 {
         @Override
         public void modifyFogRender(net.minecraft.client.Camera camera, net.minecraft.client.renderer.FogRenderer.FogMode mode, float renderDistance,
                 float partialTick, float nearDistance, float farDistance, com.mojang.blaze3d.shaders.FogShape shape) {
-            float density = dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.fogDensity(legacy);
+            float density = dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.fogDensity(fluid.get());
             if (density <= 0.0F) return;
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(0.0F);
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(Math.min(farDistance, LegacyFog.expEnd(density)));
