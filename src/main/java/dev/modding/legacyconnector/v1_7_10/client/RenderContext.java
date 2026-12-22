@@ -220,6 +220,8 @@ public final class RenderContext {
         org.joml.Matrix4f projection;
         final Deque<org.joml.Matrix4f> projectionStack = new ArrayDeque<>();
         org.joml.Matrix4f savedProjection;
+        Frame cameraFrame;
+        Frame cclFrame;
         com.mojang.blaze3d.vertex.VertexSorting savedSorting;
         org.joml.Matrix4f savedModelView;
         PoseStack.Pose foldedPose;
@@ -267,7 +269,7 @@ public final class RenderContext {
      */
     /** {@code -Dlegacyconnector.itemLock=false} turns off the lock {@link #beginItem} forces (measurement A/B for #293). */
     private static final boolean ITEM_LOCK = !"false".equals(Flags.ITEM_LOCK.get());
-    private static final boolean RENDER_LOCK =Flags.RENDER_LOCK.on();
+    private static final boolean RENDER_LOCK = Flags.RENDER_LOCK.on();
     /** Fair when the render thread takes it too: chunk threads re-taking it back to back must not starve the frame. */
     private static final java.util.concurrent.locks.ReentrantLock CAPTURE_LOCK = new java.util.concurrent.locks.ReentrantLock(true);
     /**
@@ -397,6 +399,14 @@ public final class RenderContext {
         return lockRender(false);
     }
 
+    /** CCL shares a static model and pipeline with chunk captures. Protect setup through draw, not just individual vertices. */
+    public static void holdCCLState() {
+        State s = st();
+        if (s.frames.isEmpty() || CAPTURE_LOCK.isHeldByCurrentThread()) return;
+        CAPTURE_LOCK.lock();
+        s.cclFrame = s.frames.getLast();
+    }
+
     private static boolean lockRender(boolean force) {
         if (!RENDER_LOCK && !force) return false;
         CAPTURE_LOCK.lock();
@@ -494,6 +504,7 @@ public final class RenderContext {
         State s = st();
         Frame f = s.frames.pop();
         GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
+        if (s.cameraFrame == f) s.cameraFrame = null;
         try {
             try {
                 if (s.frames.isEmpty()) {
@@ -564,6 +575,10 @@ public final class RenderContext {
                     if (f.gui != null) f.gui.setColor(1, 1, 1, 1);
                     resetColor(s);
                 } finally {
+                    if (s.cclFrame == f) {
+                        s.cclFrame = null;
+                        CAPTURE_LOCK.unlock();
+                    }
                     if (f.locked) CAPTURE_LOCK.unlock();
                 }
             }
@@ -2550,6 +2565,32 @@ public final class RenderContext {
 
     public static void matrixMode(int mode) {
         st().matrixMode = mode;
+    }
+
+    /** Keep the HUD pose and projection paired, including when a handler sets the camera more than once. */
+    public static void setupCamera(org.joml.Matrix4f view, org.joml.Matrix4f projection) {
+        State s = st();
+        if (gui(s) == null) return;
+        if (s.cameraFrame == null) {
+            s.cameraFrame = s.frames.peek();
+            s.matrixMode = GL_MODELVIEW;
+            push();
+            s.matrixMode = GL_PROJECTION;
+            push();
+        } else if (s.cameraFrame != s.frames.peek()) return;
+        s.matrixMode = GL_MODELVIEW;
+        setProjection(s, projection);
+        loadMatrix(view);
+    }
+
+    public static void restoreOverlay() {
+        State s = st();
+        if (s.cameraFrame == null || s.cameraFrame != s.frames.peek()) return;
+        s.cameraFrame = null;
+        s.matrixMode = GL_PROJECTION;
+        pop();
+        s.matrixMode = GL_MODELVIEW;
+        pop();
     }
 
     /** glLoadIdentity: the texture or legacy projection matrix, or the model-view while a legacy projection is in use. */
