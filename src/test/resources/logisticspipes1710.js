@@ -11,4 +11,16 @@
     var saved = new Config(Stack.mcc$wrap(Stack.mcc$toModern(glasses).copy()));
     if (saved.isHUDProvider() || !saved.isHUDCrafting()) throw Error('HUD settings lost on stack copy');
     print('Logistics Pipes HUD defaults and settings: OK');
+    var Identifier = Java.type('logisticspipes.utils.item.ItemIdentifier');
+    var Items = Java.type('net.minecraft.world.item.Items');
+    var Modern = Java.type('net.minecraft.world.item.ItemStack');
+    [Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT, Items.BIRCH_LOG].forEach(function (item) {
+        var original = new Modern(item);
+        var id = Identifier.get(Stack.mcc$wrap(original));
+        var probe = id.unsafeMakeNormalStack(0);
+        var expected = original.getHoverName().getString();
+        if (id.getFriendlyName() != expected || probe.getDisplayName() != expected || probe.mcc$count() !== 0)
+            throw Error('Incorrect zero-count order name for ' + item + ': ' + id.getFriendlyName());
+    });
+    print('Logistics Pipes order names: OK');
 })();
