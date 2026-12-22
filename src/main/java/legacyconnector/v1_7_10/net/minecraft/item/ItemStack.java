@@ -412,7 +412,9 @@ public final class ItemStack {
     // Metadata is the legacy damage value, not an NBT constraint on a recipe ingredient.
     private CompoundTag mcc$visibleData() {
         CompoundTag data = mcc$stack.getTag();
-        if (data != null && data.size() == 1 && data.contains(LEGACY_META_KEY)
+        // Modern stacks start with Damage:0. Legacy gear initializes its settings only on an untagged stack.
+        if (data != null && data.size() == 1 && (data.contains(LEGACY_META_KEY)
+                || data.contains("Damage", 3) && data.getInt("Damage") == 0 && mcc$stack.isDamageableItem())
                 && !(mcc$tagView != null && data.equals(mcc$tagSource))) return null;
         return data;
     }

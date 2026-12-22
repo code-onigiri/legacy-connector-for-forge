@@ -6,7 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_7_10.codechicken.lib.lighting.LC;
@@ -90,32 +90,66 @@ public class CCModel implements CCRenderState.IVertexSource {
     // ---- copies and transformations
 
     public CCModel copy() {
-        CCModel m = new CCModel(vertexMode);
-        m.verts = new Vertex5[verts.length];
-        for (int i = 0; i < verts.length; i++) m.verts[i] = verts[i].copy();
-        if (normals != null) {
-            m.normals = new Vector3[normals.length];
-            for (int i = 0; i < normals.length; i++) m.normals[i] = normals[i] == null ? null : normals[i].copy();
-        }
-        if (colours != null) m.colours = colours.clone();
-        if (sides != null) m.sides = sides.clone();
-        if (lightCoords != null) {
-            m.lightCoords = new LC[lightCoords.length];
-            for (int i = 0; i < lightCoords.length; i++) m.lightCoords[i] = lightCoords[i] == null ? null : lightCoords[i].copy();
-        }
-        return m;
+        return copyFaces(true, false);
     }
 
-    /** The model seen from behind: the order of each primitive's vertices reversed and the normals flipped. */
+    public static CCModel combine(Collection<CCModel> models) {
+        if (models.isEmpty()) return null;
+        CCModel result = new CCModel(models.iterator().next().vertexMode);
+        int size = 0;
+        for (CCModel model : models) {
+            if (model.vertexMode != result.vertexMode) throw new IllegalArgumentException("Incompatible vertex modes");
+            size += model.verts.length;
+        }
+        result.verts = new Vertex5[size];
+        int offset = 0;
+        for (CCModel model : models) {
+            model.copyInto(result, offset, false);
+            offset += model.verts.length;
+        }
+        return result;
+    }
+
     public CCModel backfacedCopy() {
-        CCModel m = copy();
-        for (int p = 0; p + vp <= verts.length; p += vp) {
-            for (int j = 0; j < vp; j++) {
-                m.verts[p + j] = verts[p + vp - 1 - j].copy();
-                if (normals != null) m.normals()[p + j] = normals[p + vp - 1 - j] == null ? null : normals[p + vp - 1 - j].copy().negate();
+        return copyFaces(false, true);
+    }
+
+    public CCModel twoFacedCopy() {
+        return copyFaces(true, true);
+    }
+
+    private CCModel copyFaces(boolean front, boolean back) {
+        CCModel result = new CCModel(vertexMode);
+        result.verts = new Vertex5[front && back ? verts.length * 2 : verts.length];
+        if (front) copyInto(result, 0, false);
+        if (back) copyInto(result, front ? verts.length : 0, true);
+        return result;
+    }
+
+    private void copyInto(CCModel dest, int offset, boolean reverse) {
+        int size = dest.verts.length;
+        if (colours != null && dest.colours == null) {
+            dest.colours = new int[size];
+            java.util.Arrays.fill(dest.colours, 0xFFFFFFFF);
+        }
+        if (sides != null && dest.sides == null) dest.sides = new int[size];
+        if (lightCoords != null && dest.lightCoords == null) dest.lightCoords = new LC[size];
+        for (int i = 0; i < verts.length; i++) {
+            int j = offset + i;
+            // Keep corner zero fixed: a triangle padded to a quad must retain two distinct edges at zero.
+            int src = i;
+            if (reverse && i % vp != 0) src += vp - 2 * (i % vp);
+            dest.verts[j] = verts[src].copy();
+            if (normals != null && normals[src] != null) {
+                Vector3 normal = normals[src].copy();
+                dest.normals()[j] = reverse ? normal.negate() : normal;
+            }
+            if (colours != null) dest.colours[j] = colours[src];
+            if (sides != null) dest.sides[j] = reverse ? sides[src] ^ 1 : sides[src];
+            if (lightCoords != null && lightCoords[src] != null) {
+                dest.lightCoords[j] = reverse ? new LC().compute(dest.verts[j].vec, dest.sides[j]) : lightCoords[src].copy();
             }
         }
-        return m;
     }
 
     public CCModel apply(Transformation t) {
@@ -145,7 +179,8 @@ public class CCModel implements CCRenderState.IVertexSource {
     public CCModel computeNormals(int start, int length) {
         Vector3[] n = normals();
         for (int p = start; p + vp <= start + length; p += vp) {
-            Vector3 normal = verts[p + 1].vec.copy().sub(verts[p].vec).crossProduct(verts[p + 2].vec.copy().sub(verts[p + 1].vec)).normalize();
+            Vector3 normal = verts[p + 1].vec.copy().sub(verts[p].vec)
+                    .crossProduct(verts[p + vp - 1].vec.copy().sub(verts[p].vec)).normalize();
             for (int j = 0; j < vp; j++) n[p + j] = normal.copy();
         }
         return this;
@@ -262,7 +297,6 @@ public class CCModel implements CCRenderState.IVertexSource {
         List<Vector3> positions = new ArrayList<>();
         List<double[]> uvs = new ArrayList<>();
         List<Vector3> norms = new ArrayList<>();
-        Map<String, List<int[]>> groups = new HashMap<>();
         java.util.LinkedHashMap<String, List<int[]>> ordered = new java.util.LinkedHashMap<>();
         String group = "default";
         try (BufferedReader r = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
@@ -283,7 +317,8 @@ public class CCModel implements CCRenderState.IVertexSource {
                         if (coordSystem != null) coordSystem.applyN(n);
                         norms.add(n);
                     }
-                    case "g", "o" -> group = t.length > 1 ? t[1] : "default";
+                    // CCL keys the model by the complete group label, including secondary part names.
+                    case "g", "o" -> group = t.length > 1 ? line.substring(1).trim() : "default";
                     case "f" -> {
                         List<int[]> faces = ordered.computeIfAbsent(group, g -> new ArrayList<>());
                         int[][] corners = new int[t.length - 1][3];
@@ -293,20 +328,19 @@ public class CCModel implements CCRenderState.IVertexSource {
                             corners[i - 1][1] = idx.length > 1 && !idx[1].isEmpty() ? Integer.parseInt(idx[1]) - 1 : -1;
                             corners[i - 1][2] = idx.length > 2 && !idx[2].isEmpty() ? Integer.parseInt(idx[2]) - 1 : -1;
                         }
-                        int per = vertexMode == 7 ? 4 : 3;
-                        if (corners.length == per) {
-                            for (int[] c : corners) faces.add(c);
-                        } else if (per == 3) {
-                            for (int i = 1; i + 1 < corners.length; i++) {
+                        // CodeChickenLib imports OBJ faces in reverse winding, anchored at the first vertex.
+                        if (vertexMode == 7 && corners.length == 4) {
+                            faces.add(corners[0]);
+                            faces.add(corners[3]);
+                            faces.add(corners[2]);
+                            faces.add(corners[1]);
+                        } else {
+                            for (int i = 2; i < corners.length; i++) {
                                 faces.add(corners[0]);
                                 faces.add(corners[i]);
-                                faces.add(corners[i + 1]);
+                                faces.add(corners[i - 1]);
+                                if (vertexMode == 7) faces.add(corners[i - 1]);
                             }
-                        } else if (corners.length == 3) {
-                            faces.add(corners[0]);
-                            faces.add(corners[1]);
-                            faces.add(corners[2]);
-                            faces.add(corners[2]);
                         }
                     }
                     default -> {
@@ -331,7 +365,6 @@ public class CCModel implements CCRenderState.IVertexSource {
             if (!hasNormals) m.normals = null;
             models.put(e.getKey(), m);
         }
-        groups.clear();
         return models;
     }
 }

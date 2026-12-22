@@ -307,6 +307,10 @@ public class Item {
         // vanilla wrappers have no legacy lang entries: their name is the modern item's (Thaumonomicon recipe tooltips)
         if (mcc$vanilla != null && stack != null) {
             net.minecraft.world.item.ItemStack modern = mcc$shellModern(stack);
+            // Legacy name probes use zero-count stacks. Keep their metadata without reviving the caller's stack.
+            if (modern.isEmpty() && stack.getItem() == this && stack.mcc$count() == 0) {
+                modern = ItemBridge.toModern(this, 1, stack.getItemDamage());
+            }
             // 1.7.10 has an ItemBlock for water, lava and fire; the modern ones have no item and the empty stack's name is "Air"
             if (modern.isEmpty() && this instanceof ItemBlock ib && ib.mcc$block() != null) {
                 net.minecraft.world.level.block.Block block = dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(ib.mcc$block(), 0).getBlock();
