@@ -94,16 +94,10 @@ public final class Dimensions1122 {
     /** The legacy mod whose classes include the provider (same module, or same class loader outside modules). */
     private static dev.modding.legacyconnector.core.LegacyModRecord owner(Class<?> provider) {
         try {
-            for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
-                Class<?> main = record.mainClass;
-                if (main == null) continue;
-                boolean same = provider.getModule().isNamed() ? main.getModule() == provider.getModule() : main.getClassLoader() == provider.getClassLoader();
-                if (same) return record;
-            }
+            return dev.modding.legacyconnector.v1_7_10.dimension.DimensionIds.ownerRecord(provider);
         } catch (RuntimeException | LinkageError e) {
-            // no records
+            return null; // no records
         }
-        return null;
     }
 
     public static ResourceKey<Level> levelKey(int dimension) {
@@ -356,11 +350,7 @@ public final class Dimensions1122 {
     private static void contributeReplacedEnd(Map<String, Supplier<byte[]>> out) {
         Class<?> provider = replacedEnd();
         if (provider == null) return;
-        byte[] type = ("{\"ultrawarm\":false,\"natural\":false,\"coordinate_scale\":1.0,\"has_skylight\":false,\"has_ceiling\":false,\"ambient_light\":0.0,"
-                + "\"fixed_time\":6000,\"monster_spawn_light_level\":{\"type\":\"minecraft:uniform\",\"min_inclusive\":0,\"max_inclusive\":7},"
-                + "\"monster_spawn_block_light_limit\":0,\"piglin_safe\":false,\"bed_works\":false,\"respawn_anchor_works\":false,\"has_raids\":true,"
-                + "\"logical_height\":256,\"min_y\":0,\"height\":256,\"infiniburn\":\"#minecraft:infiniburn_end\",\"effects\":\"minecraft:the_end\"}")
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] type = dev.modding.legacyconnector.v1_7_10.dimension.ReplacedEnd.TYPE_JSON.getBytes(StandardCharsets.UTF_8);
         out.put("data/" + NAMESPACE + "/dimension_type/replaced_end_1122.json", () -> type);
         JsonObject biomeSource = new JsonObject();
         biomeSource.addProperty("type", NAMESPACE + ":legacy_1122");

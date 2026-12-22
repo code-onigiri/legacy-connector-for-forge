@@ -69,6 +69,10 @@ final class BundledLibraries {
             // Forge 1.20.1 does not bundle MixinExtras; provide it automatically unless another mod already ships it.
             new Group("mixinextras", "MixinExtras", List.of("mixinextras-"), List.of("com/llamalad7/mixinextras/"), true, true),
             new Group("activation", "javax.activation", List.of("jakarta.activation-"), List.of("javax/activation/"), false, true),
+            // Part of Java up to 10: GT New Horizons' core mod, Enhanced Loot Bags and Too Much Loot read their XML configs with it. The patterns leave out
+            // javax.xml.bind.DatatypeConverter and HexBinaryAdapter, which LegacyRemapper replaces.
+            new Group("jaxb", "JAXB (javax.xml.bind, part of Java 8)", List.of("jakarta.xml.bind-api-", "jaxb-impl-"),
+                    List.of("javax/xml/bind/JAXB", "javax/xml/bind/annotation/Xml", "com/sun/xml/bind/"), false, true),
             new Group("lzma", "lzma (LZMA.LzmaInputStream, a Forge 1.7.10 library)", List.of("lzma-"), List.of("LZMA/"), false, true),
             new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true),
             // The 1.7.10 / 1.12.2 dedicated servers had commons-codec as well as the clients; the 1.21.1 client still does, its dedicated
@@ -80,8 +84,13 @@ final class BundledLibraries {
                     List.of("io/netty/handler/codec/http/"), false, true));
 
     /** What was decided, for the log and the report. */
-    record Result(Map<LegacyJar, String> unsupported, List<String> notes) {
+    record Result(Map<LegacyJar, String> unsupported, List<String> notes, List<Path> extended) {
         static final Result NONE = new Result(Map.of(), List.of());
+
+        /** {@code extended}: packages of a library a mod adds classes to, as jars to be merged with the mods' ({@link SplitPackageResolver}). */
+        Result(Map<LegacyJar, String> unsupported, List<String> notes) {
+            this(unsupported, notes, List.of());
+        }
     }
 
     private BundledLibraries() {}
@@ -154,7 +163,7 @@ final class BundledLibraries {
             Map<LegacyJar, String> keys = new java.util.HashMap<>();
             for (LegacyJar jar : legacy) {
                 Path p = jar.existing();
-                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own2");
+                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own3");
             }
             Map<LegacyJar, Set<String>> scanned = new java.util.concurrent.ConcurrentHashMap<>();
             legacy.parallelStream().filter(jar -> cache.getProperty(keys.get(jar)) == null).forEach(jar -> scanned.put(jar, scanUsage(jar.existing())));
@@ -215,6 +224,8 @@ final class BundledLibraries {
             List<String> notes = new ArrayList<>();
             Path libDir = cacheDir.resolve("libs-" + java.util.HexFormat.of().formatHex(loaderDigest.length > 8 ? java.util.Arrays.copyOf(loaderDigest, 8) : loaderDigest));
             Set<String> provided = new HashSet<>();
+            List<Path> extended = new ArrayList<>();
+            if (needed.contains("jaxb")) needed.add("activation"); // JAXB's own classes use javax.activation
             for (Group g : byGroup.keySet()) {
                 // akka reads typesafe config: it comes along with Scala
                 if (g.id.equals("config") && provided.contains("scala")) needed.add("config");
@@ -268,9 +279,18 @@ final class BundledLibraries {
                         // a copy without the carried packages gets a name of its own (what it leaves out decides its contents)
                         Path target = libDir.resolve(carried.isEmpty() ? f
                                 : f.substring(0, f.length() - 4) + "-without-" + Integer.toHexString(new TreeSet<>(carried.keySet()).hashCode()) + ".jar");
-                        if (!Files.exists(target)) writeLibrary(read(f), target, carried.keySet());
+                        if (!Files.exists(target)) writeLibrary(read(f), target, carried.keySet(), g.id.equals("jaxb"));
                         keep.add(target);
                         registerPath.accept(target);
+                        Set<String> added = new TreeSet<>();
+                        for (var c : carried.entrySet()) if (onlyAdds(read(f), carrierPaths.get(c.getValue()), c.getKey())) added.add(c.getKey());
+                        if (added.isEmpty()) continue;
+                        Path rest = libDir.resolve(f.substring(0, f.length() - 4) + "-extended-" + Integer.toHexString(added.hashCode()) + ".jar");
+                        if (!Files.exists(rest)) writePackages(read(f), rest, added);
+                        keep.add(rest);
+                        extended.add(rest);
+                        LOG.info("Legacy Connector: {} only add classes of their own to {} packages {}; the library's classes are merged with them",
+                                new TreeSet<>(carried.values()), g.description, added);
                     }
                     provided.add(g.id);
                     notes.add(g.description + ": loaded from Legacy Connector (" + String.join(", ", byGroup.get(g)) + ")");
@@ -298,7 +318,7 @@ final class BundledLibraries {
                         usage.entrySet().stream().filter(e -> e.getValue().contains(g.id)).map(e -> e.getKey().fileName()).toList());
                 for (var e : usage.entrySet()) if (e.getValue().contains(g.id)) unsupported.put(e.getKey(), reason);
             }
-            return new Result(unsupported, notes);
+            return new Result(unsupported, notes, extended);
         } catch (IOException | RuntimeException e) {
             LOG.error("Legacy Connector: could not set up the bundled libraries", e);
             return Result.NONE;
@@ -374,8 +394,64 @@ final class BundledLibraries {
         return "(version unknown: no version file in the jar)";
     }
 
+    /**
+     * True when {@code carrier} has classes in the library's package {@code pkg}, but none of the library's: it carries no copy, it adds its own
+     * (OpenComputers puts one class into {@code com/typesafe/config/impl} for package-private access). Leaving the package to it left the game
+     * without the library's hundred classes.
+     */
+    static boolean onlyAdds(byte[] library, Path carrier, String pkg) throws IOException {
+        if (carrier == null) return false;
+        Set<String> theirs = new HashSet<>();
+        try (ZipFile zip = new ZipFile(carrier.toFile())) {
+            zip.stream().map(ZipEntry::getName).filter(n -> inPackage(n, pkg)).forEach(theirs::add);
+        }
+        boolean has = false;
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(library))) {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                if (!inPackage(e.getName(), pkg)) continue;
+                if (theirs.contains(e.getName())) return false;
+                has = true;
+            }
+        }
+        return has && !theirs.isEmpty();
+    }
+
+    private static boolean inPackage(String entry, String pkg) {
+        return entry.endsWith(".class") && entry.lastIndexOf('/') == pkg.length() && entry.startsWith(pkg);
+    }
+
+    /** Writes the classes of {@code packages} only. */
+    static void writePackages(byte[] jar, Path target, Set<String> packages) throws IOException {
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        Manifest m = new Manifest();
+        m.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        m.getMainAttributes().putValue("FMLModType", "GAMELIBRARY");
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); JarOutputStream out = new JarOutputStream(Files.newOutputStream(tmp), m)) {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                String n = e.getName();
+                if (packages.stream().noneMatch(p -> inPackage(n, p))) continue;
+                ZipEntry z = new ZipEntry(n);
+                z.setTime(0);
+                out.putNextEntry(z);
+                out.write(in.readAllBytes());
+                out.closeEntry();
+            }
+        }
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
     /** Writes the library, leaving out the classes of {@code without} (packages, internal names). */
     static void writeLibrary(byte[] jar, Path target, Set<String> without) throws IOException {
+        writeLibrary(jar, target, without, false);
+    }
+
+    /**
+     * @param automatic leaves the module descriptors out, so that the library is an automatic module: JAXB's name the module of their
+     *     javax.activation, and a pack whose activation comes from a jar with another module name would not start
+     */
+    static void writeLibrary(byte[] jar, Path target, Set<String> without, boolean automatic) throws IOException {
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); OutputStream os = Files.newOutputStream(tmp)) {
             Manifest m = new Manifest();
@@ -389,6 +465,7 @@ final class BundledLibraries {
                     continue;
                 }
                 if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC"))) continue;
+                if (automatic && n.endsWith("module-info.class")) continue;
                 int slash = n.lastIndexOf('/');
                 if (slash > 0 && n.endsWith(".class") && without.contains(n.substring(0, slash))) continue;
                 entries.put(n, in.readAllBytes());
@@ -501,7 +578,11 @@ final class BundledLibraries {
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                // the translation drops a jar's copy of a platform library (UniMixins' MixinExtras): that copy provides nothing, and
+                // counting it would leave the game without the library on Forge 1.20.1, which does not ship MixinExtras
+                boolean dropped = dev.modding.legacyconnector.loader.transform.LegacyJarTransformer.isPlatformLibrary(n);
                 for (Group g : own) {
+                    if (dropped) break;
                     int slash = n.lastIndexOf('/');
                     if (slash > 0 && g.usage.stream().anyMatch(n::startsWith)) out.add(OWN + g.id + ":" + n.substring(0, slash));
                 }

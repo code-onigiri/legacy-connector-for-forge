@@ -13,7 +13,7 @@ public final class TestWindow {
 
     /** A test client that must stay out of the user's way. */
     public static boolean hidden() {
-        if (Flags.SCREENSHOT_TEST.get() == null && Flags.CLIENT_SELF_TEST.get() == null) return false;
+        if (Flags.SCREENSHOT_TEST.get() == null && Flags.CLIENT_SELF_TEST.get() == null && Flags.REMOTE_CONTROL.get() == null) return false;
         return !"visible".equalsIgnoreCase(Flags.TEST_WINDOW.get("hidden"));
     }
 

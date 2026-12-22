@@ -65,6 +65,7 @@ public class LegacyBlockEntityRenderer implements BlockEntityRenderer<LegacyBloc
             y = m.m31();
             z = m.m32();
         }
+        int program = dev.modding.legacyconnector.core.glsl.LegacyPrograms.currentId();
         RenderContext.beginWorld(pose, buffers, light, overlay);
         boolean pushed = false;
         try {
@@ -74,6 +75,7 @@ public class LegacyBlockEntityRenderer implements BlockEntityRenderer<LegacyBloc
             renderPasses(te, renderer, x, y, z, partialTick);
             if (FAILURES.containsKey(renderer.getClass())) FAILURES.remove(renderer.getClass());
         } catch (RuntimeException | LinkageError e) {
+            dev.modding.legacyconnector.core.glsl.LegacyPrograms.restoreAfterFailure(program);
             int n = FAILURES.merge(renderer.getClass(), 1, Integer::sum);
             RETRY_AT.put(be, System.nanoTime() + RETRY_NANOS);
             int total = TOTAL.merge(renderer.getClass(), 1, Integer::sum);

@@ -246,8 +246,10 @@ public final class LegacyCoreModTransformers {
             LegacyVersion renameVersion = api == LegacyVersion.V1_6_4 ? coremods.get(0).version : null;
             lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> {
                 byte[] transformed = CoremodPresenceProbe.rewrite(forwardRenames(modernizeApi(DependencyLoaderStubs.applyToBytes(b)), renameVersion));
-                return captureMixinRequests && captureClass.test(new ClassReader(transformed).getClassName())
-                        ? StagedMixinRegistrations.redirect(transformed) : transformed;
+                // 1.7.10 plugins see the host's Mixin here (it is isolated for 1.12.2 only): a config they register while staged would be
+                // the untranslated original, so outside capture the request is dropped; the runtime injectData registers what was translated
+                boolean redirect = captureMixinRequests ? captureClass.test(new ClassReader(transformed).getClassName()) : api == LegacyVersion.V1_7_10;
+                return redirect ? StagedMixinRegistrations.redirect(transformed) : transformed;
             });
             Class<?> lclImpl = api == LegacyVersion.V1_6_4 ? apiLoader.loadClass("cpw.mods.fml.relauncher.RelaunchClassLoader") : lclClass;
             URLClassLoader lcl = (URLClassLoader) lclImpl.getConstructor(URL[].class, ClassLoader.class)

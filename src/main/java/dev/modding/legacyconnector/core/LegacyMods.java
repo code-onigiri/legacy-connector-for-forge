@@ -363,14 +363,14 @@ public final class LegacyMods {
 
     /** The ids {@link #presentOnDisk} answers true for, as the loader spelled them. */
     public static List<String> presentIdsOnDisk(String version) {
-        List<String> out = new ArrayList<>();
+        var out = new java.util.LinkedHashSet<String>();
         for (String entry : dev.modding.legacyconnector.core.flags.Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
             if (entry.isEmpty()) continue;
             int colon = entry.indexOf(':');
             String entryId = colon < 0 ? entry : entry.substring(colon + 1);
-            if (presentOnDisk(entryId, version) && !out.contains(entryId)) out.add(entryId);
+            if (!out.contains(entryId) && presentOnDisk(entryId, version)) out.add(entryId);
         }
-        return out;
+        return new ArrayList<>(out);
     }
 
     public static boolean crossVersionLinkable(String id, String version) {

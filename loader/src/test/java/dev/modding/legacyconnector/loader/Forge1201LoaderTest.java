@@ -142,6 +142,74 @@ class Forge1201LoaderTest {
         assertNull(LegacyJarInspector.inspect(fabricJar), "Fabric mod jar must be ignored");
     }
 
+    // GTNH's late mixins: the config lists none, the mod's code does
+    @Test
+    void theTranslatedJarHoldsOnlyTheInterfacePartOfACodeListedMixin() throws IOException {
+        Path plain = tempDir.resolve("plain.jar");
+        writeModJar(plain, "com/example/hover/HoverMod", "Lcpw/mods/fml/common/Mod;", "Lcpw/mods/fml/common/Mod$EventHandler;",
+                "cpw/mods/fml/common/event/FMLInitializationEvent", "hover", "Hover", "1.0", "1.7.10");
+        Path legacyJar = tempDir.resolve("Hover-1.0.jar");
+        try (JarFile in = new JarFile(plain.toFile()); JarOutputStream jos = new JarOutputStream(Files.newOutputStream(legacyJar))) {
+            for (JarEntry e : java.util.Collections.list(in.entries())) {
+                jos.putNextEntry(new JarEntry(e.getName()));
+                jos.write(readBytes(in, e));
+                jos.closeEntry();
+            }
+            Map<String, byte[]> added = Map.of(
+                    "mixins.hover.late.json", "{\"package\":\"com.example.hover.mixins\",\"mixins\":[]}".getBytes(StandardCharsets.UTF_8),
+                    "com/example/hover/Hover.class", hoverClass("com/example/hover/Hover", Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT, false),
+                    "com/example/hover/Browser.class", hoverClass("com/example/hover/Browser", Opcodes.ACC_SUPER, false),
+                    "com/example/hover/mixins/MixinBrowser.class", hoverClass("com/example/hover/mixins/MixinBrowser", Opcodes.ACC_SUPER, true));
+            for (var e : added.entrySet()) {
+                jos.putNextEntry(new JarEntry(e.getKey()));
+                jos.write(e.getValue());
+                jos.closeEntry();
+            }
+        }
+
+        Path outputJar = tempDir.resolve("translated-hover.jar");
+        new LegacyJarTransformer(ShimIndex.empty(), getClass().getClassLoader()).transform(LegacyJarInspector.inspect(legacyJar), outputJar);
+
+        try (JarFile jf = new JarFile(outputJar.toFile())) {
+            var mixin = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(readBytes(jf, jf.getJarEntry("com/example/hover/mixins/MixinBrowser.class"))).accept(mixin, 0);
+            assertEquals(java.util.Set.of("<init>", "hovered"), mixin.methods.stream().map(m -> m.name).collect(java.util.stream.Collectors.toSet()));
+        }
+    }
+
+    /** The interface with {@code hovered()}, the class a mixin adds it to, or that mixin with a patch beside it. */
+    private static byte[] hoverClass(String name, int access, boolean mixin) {
+        boolean itf = (access & Opcodes.ACC_INTERFACE) != 0;
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | access, name, null, "java/lang/Object", mixin ? new String[] {"com/example/hover/Hover"} : null);
+        if (mixin) {
+            AnnotationVisitor targets = cw.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false).visitArray("value");
+            targets.visit(null, org.objectweb.asm.Type.getObjectType("com/example/hover/Browser"));
+            targets.visitEnd();
+            MethodVisitor patch = cw.visitMethod(Opcodes.ACC_PRIVATE, "extendTooltip", "(Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;)V", null, null);
+            patch.visitAnnotation("Lorg/spongepowered/asm/mixin/injection/ModifyArgs;", true).visitEnd();
+            patch.visitInsn(Opcodes.RETURN);
+            patch.visitMaxs(0, 0);
+        }
+        if (!itf) {
+            MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+            init.visitVarInsn(Opcodes.ALOAD, 0);
+            init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+            init.visitInsn(Opcodes.RETURN);
+            init.visitMaxs(0, 0);
+        }
+        if (itf || mixin) {
+            MethodVisitor m = cw.visitMethod(Opcodes.ACC_PUBLIC | (itf ? Opcodes.ACC_ABSTRACT : 0), "hovered", "()Z", null, null);
+            if (mixin) {
+                m.visitInsn(Opcodes.ICONST_1);
+                m.visitInsn(Opcodes.IRETURN);
+                m.visitMaxs(0, 0);
+            }
+        }
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
     private static void writeModJar(
             Path path,
             String internalClassName,

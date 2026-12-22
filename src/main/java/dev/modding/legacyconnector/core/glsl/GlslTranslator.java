@@ -597,12 +597,28 @@ public final class GlslTranslator {
             String p = part.strip();
             int eq = p.indexOf('=');
             if (eq >= 0) p = p.substring(0, eq).strip();
-            Matcher nm = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[\\s*(\\d+)\\s*\\])?$").matcher(p);
+            Matcher nm = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\[([^\\]]*)\\])?$").matcher(p);
             if (nm.matches()) {
-                in.uniforms.add(new UniformDecl(type, nm.group(1).startsWith(RENAMED) ? nm.group(1).substring(RENAMED.length()) : nm.group(1), nm.group(2) == null ? 0 : Integer.parseInt(nm.group(2))));
+                in.uniforms.add(new UniformDecl(type, nm.group(1).startsWith(RENAMED) ? nm.group(1).substring(RENAMED.length()) : nm.group(1), nm.group(2) == null ? 0 : arraySize(toks, nm.group(2).strip())));
                 in.declared.add(nm.group(1));
             }
         }
+    }
+
+    /**
+     * An array's declared size: a number, or the name of a {@code const int} or {@code #define} of the same source (Avaritia's universium shader:
+     * {@code uniform vec2 cosmicuvs[cosmiccount]}). 1 for any other expression: the uniform still exists, only its size is unknown.
+     */
+    private static int arraySize(List<Tok> toks, String size) {
+        if (!size.matches("\\d{1,9}")) {
+            if (!size.matches("[A-Za-z_][A-Za-z0-9_]*")) return 1;
+            StringBuilder source = new StringBuilder();
+            for (Tok t : toks) source.append(t.type == T.COMMENT ? " " : t.text);
+            Matcher m = Pattern.compile("(?:\\bconst\\s+int\\s+" + size + "\\s*=|#\\s*define\\s+" + size + "\\s)\\s*(\\d{1,9})\\b").matcher(source);
+            if (!m.find()) return 1;
+            size = m.group(1);
+        }
+        return Integer.parseInt(size);
     }
 
     // ------------------------------------------------------------------ link

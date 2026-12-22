@@ -68,6 +68,8 @@ public final class ItemBridge {
     private static volatile Map<net.minecraft.world.item.Item, Object[]> vanillaReverse;
     private static final List<Item> MOD_ITEMS = new ArrayList<>();
     private static final Map<String, ItemStack> CUSTOM_STACKS = new HashMap<>();
+    /** The same stacks by lower-case name: GregTech looks up names nobody registered for every tooltip, and there are thousands of stacks. */
+    private static final Map<String, ItemStack> CUSTOM_STACKS_ANY_CASE = new HashMap<>();
     private static int nextId = FIRST_MOD_ID;
     /** Item whose subtypes are being discovered; its stacks carry metadata in a placeholder. */
     private static Item discovering;
@@ -447,6 +449,8 @@ public final class ItemBridge {
     }
 
     public static void register(Item item, String name, String modId) {
+        // Forge ignores the id: the name is the active mod's (GTNHCoreMod registers GTNHBioItems with BartWorks' id and looks it up under its own)
+        if (LegacyModContainer1710.active() != null) modId = null;
         registerLocked(item, name, modId);
     }
 
@@ -1922,21 +1926,15 @@ public final class ItemBridge {
     /** Stacks mods publish by name (FML's customItemStacks table), keyed "modid:name". */
     public static synchronized void registerCustomStack(String name, ItemStack stack) {
         var owner = dev.modding.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        CUSTOM_STACKS.put((owner != null ? owner.getModId() : "minecraft") + ":" + name, stack);
+        String key = (owner != null ? owner.getModId() : "minecraft") + ":" + name;
+        CUSTOM_STACKS.put(key, stack);
+        CUSTOM_STACKS_ANY_CASE.put(key.toLowerCase(java.util.Locale.ROOT), stack);
         if (name != null && stack != null) legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameData.mcc$customItemStack(owner != null ? owner.getModId() : "minecraft", name, stack);
     }
 
     public static synchronized ItemStack customStack(String modId, String name, int size) {
         ItemStack found = CUSTOM_STACKS.get(modId + ":" + name);
-        if (found == null) {
-            String wanted = (modId + ":" + name).toLowerCase(java.util.Locale.ROOT);
-            for (var e : CUSTOM_STACKS.entrySet()) {
-                if (e.getKey().toLowerCase(java.util.Locale.ROOT).equals(wanted)) {
-                    found = e.getValue();
-                    break;
-                }
-            }
-        }
+        if (found == null) found = CUSTOM_STACKS_ANY_CASE.get((modId + ":" + name).toLowerCase(java.util.Locale.ROOT));
         if (found == null) return null;
         ItemStack copy = found.copy();
         copy.mcc$setCount(size);

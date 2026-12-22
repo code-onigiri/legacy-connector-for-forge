@@ -189,24 +189,31 @@ public final class TileEntityBridge {
         }
         // A tile entity invalidated while the server saves and stops (Galacticraft's wire network splitting) asks for its neighbours: the chunk
         // system no longer runs its load tasks then, and a blocking getChunk would never return (the server hung in "Saving worlds").
-        if (level instanceof net.minecraft.server.level.ServerLevel server && !server.getServer().isRunning()) {
+        // The same holds inside a chunk's load event: a neighbour that is not loaded yet cannot finish before the handler returns.
+        if (level instanceof net.minecraft.server.level.ServerLevel server && mustNotWait(server)) {
             var loaded = server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return loaded == null ? null : loaded.getBlockEntity(pos);
         }
         return level.getBlockEntity(pos);
     }
 
+    /** Whether a chunk that is not loaded right now can never load while the caller waits for it. */
+    private static boolean mustNotWait(net.minecraft.server.level.ServerLevel server) {
+        return !server.getServer().isRunning() || legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.get();
+    }
+
     public static TileEntity legacyAt(World world, BlockPos pos) {
         var level = world.mcc$level();
         // Level.getBlockEntity returns null off the server thread, even for a live tile. Never let a
         // renderer inspecting the integrated server (e.g. BuildCraft) replace it with an empty one.
-        if (level instanceof net.minecraft.server.level.ServerLevel server && !server.getServer().isSameThread()) {
-            var chunk = dev.modding.legacyconnector.core.ReadyChunks.now(server, pos.getX() >> 4, pos.getZ() >> 4);
+        if (level instanceof net.minecraft.server.level.ServerLevel live && !live.getServer().isSameThread()) {
+            var chunk = dev.modding.legacyconnector.core.ReadyChunks.now(live, pos.getX() >> 4, pos.getZ() >> 4);
             return chunk != null && chunk.getBlockEntities().get(pos) instanceof LegacyBlockEntity host
                     ? host.existingLegacy() : null;
         }
         var be = blockEntityAt(level, pos);
-        if (be == null && level instanceof net.minecraft.server.level.ServerLevel stopping && !stopping.getServer().isRunning()) return null;
+        if (be == null && level instanceof net.minecraft.server.level.ServerLevel server
+                && (!server.getServer().isRunning() || mustNotWait(server) && server.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null)) return null;
         if (be == null && level instanceof net.minecraft.world.level.Level live) {
             // 1.7.10's Chunk.func_150806_e creates the tile entity of a block that has one on the first request: a block's onBlockAdded asks for it
             // (ReactorCraft's steam line, many pipes) before the modern chunk has made the block entity

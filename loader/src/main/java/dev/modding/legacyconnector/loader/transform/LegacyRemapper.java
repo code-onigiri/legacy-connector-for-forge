@@ -54,6 +54,11 @@ public final class LegacyRemapper extends Remapper {
             // log4j's string helpers moved to the API jar (JourneyMap's version check)
             Map.entry("org/apache/logging/log4j/core/helpers/Strings", "org/apache/logging/log4j/util/Strings"),
             Map.entry("org/apache/logging/log4j/core/util/Strings", "org/apache/logging/log4j/util/Strings"),
+            Map.entry("org/apache/logging/log4j/spi/AbstractLoggerWrapper", "dev/modding/legacyconnector/compat/jdk/AbstractLoggerWrapper"),
+            // fastutil 8.5.13+ (GT New Horizons): the game's 8.5.12 lacks them; the forEach calls taking them go to FastutilCompat (JavaCompatRedirects)
+            Map.entry("it/unimi/dsi/fastutil/longs/LongObjectBiConsumer", "dev/modding/legacyconnector/compat/fastutil/LongObjectBiConsumer"),
+            Map.entry("it/unimi/dsi/fastutil/objects/ObjectLongBiConsumer", "dev/modding/legacyconnector/compat/fastutil/ObjectLongBiConsumer"),
+            Map.entry("it/unimi/dsi/fastutil/objects/ObjectBooleanBiConsumer", "dev/modding/legacyconnector/compat/fastutil/ObjectBooleanBiConsumer"),
             // Netty 4.1.9 (1.12.2) shaded JCTools' linked MPSC queues; Netty 4.1.97+ dropped both (ModularMachinery's task queues)
             Map.entry("io/netty/util/internal/shaded/org/jctools/queues/MpscLinkedQueue", "dev/modding/legacyconnector/compat/jdk/MpscLinkedQueue"),
             Map.entry("io/netty/util/internal/shaded/org/jctools/queues/atomic/MpscLinkedAtomicQueue", "dev/modding/legacyconnector/compat/jdk/MpscLinkedQueue"),

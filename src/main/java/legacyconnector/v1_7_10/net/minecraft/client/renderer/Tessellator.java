@@ -14,6 +14,9 @@ public class Tessellator {
     public static final Tessellator instance = new Tessellator();
     // Forge shared the native staging buffer. Mods using direct tessellation also read its identity and capacity.
     public static final java.nio.ByteBuffer byteBuffer = GLAllocation.createDirectByteBuffer(0x200000 * Integer.BYTES);
+    public static final java.nio.IntBuffer intBuffer = byteBuffer.asIntBuffer();
+    public static final java.nio.FloatBuffer floatBuffer = byteBuffer.asFloatBuffer();
+    public static final java.nio.ShortBuffer shortBuffer = byteBuffer.asShortBuffer();
     private static final ThreadLocal<Tessellator> LOCAL = new ThreadLocal<>();
 
     /** {@code Tessellator.instance} as legacy code reads it: this thread's own Tessellator once it has one, else the render thread's. */
@@ -43,7 +46,6 @@ public class Tessellator {
     public int color = 0xFFFFFFFF;
     public int brightness;
     private final LegacyVertices vertices = new LegacyVertices();
-
     /**
      * 1.7.10's raw buffer view of the draw: 8 ints per vertex (x, y, z, u, v as float bits, colour ABGR, normal, brightness). Mods take
      * {@code rawBufferIndex}, let a block render, then rewrite the new vertices in place (Thermal Dynamics clamps a block into a cover's

@@ -2,7 +2,7 @@ package dev.modding.legacyconnector.v1_7_10.client;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import legacyconnector.v1_7_10.net.minecraft.block.Block;
+import dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
 import legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition;
 import legacyconnector.v1_7_10.net.minecraft.util.Vec3;
@@ -21,23 +21,28 @@ import org.slf4j.LoggerFactory;
  * Forge's {@code Block.addDestroyEffects} and {@code addHitEffects}: a block whose look comes from its tile entity (cables, facades,
  * multiparts) spawns its own breaking and digging particles there and returns true; otherwise the game spawns the usual ones.
  */
-final class LegacyBlockEffects implements IClientBlockExtensions {
+public final class LegacyBlockEffects implements IClientBlockExtensions {
     private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();
 
-    private final Block block;
+    /** The block asks for this in its constructor, before it knows its legacy block. */
+    private final LegacyBlockAdapter host;
 
-    private LegacyBlockEffects(Block block) {
-        this.block = block;
+    private LegacyBlockEffects(LegacyBlockAdapter host) {
+        this.host = host;
     }
 
-    public static IClientBlockExtensions of(Block block) {
-        return new LegacyBlockEffects(block);
+    public static IClientBlockExtensions of(LegacyBlockAdapter host) {
+        return new LegacyBlockEffects(host);
+    }
+
+    private legacyconnector.v1_7_10.net.minecraft.block.Block block() {
+        return (legacyconnector.v1_7_10.net.minecraft.block.Block) host.mcc$core().legacy();
     }
 
     @Override
     public boolean addDestroyEffects(BlockState state, Level level, BlockPos pos, ParticleEngine manager) {
         try {
-            return block.addDestroyEffects(World.mcc$wrap(level), pos.getX(), pos.getY(), pos.getZ(), BlockBridge.legacyMeta(state),
+            return block().addDestroyEffects(World.mcc$wrap(level), pos.getX(), pos.getY(), pos.getZ(), BlockBridge.legacyMeta(state),
                     Minecraft.getMinecraft().effectRenderer);
         } catch (RuntimeException | LinkageError e) {
             failed(e);
@@ -51,7 +56,7 @@ final class LegacyBlockEffects implements IClientBlockExtensions {
         try {
             BlockPos pos = hit.getBlockPos();
             var at = hit.getLocation();
-            return block.addHitEffects(World.mcc$wrap(level), new MovingObjectPosition(pos.getX(), pos.getY(), pos.getZ(),
+            return block().addHitEffects(World.mcc$wrap(level), new MovingObjectPosition(pos.getX(), pos.getY(), pos.getZ(),
                     hit.getDirection().get3DDataValue(), Vec3.createVectorHelper(at.x, at.y, at.z)), Minecraft.getMinecraft().effectRenderer);
         } catch (RuntimeException | LinkageError e) {
             failed(e);
@@ -60,8 +65,8 @@ final class LegacyBlockEffects implements IClientBlockExtensions {
     }
 
     private void failed(Throwable e) {
-        if (FAILED.add(block.getClass().getName())) {
-            LoggerFactory.getLogger("LegacyConnector/Client").warn("Block particles of {} failed, drawing the usual ones: {}", block.getClass().getName(), e.toString(), e);
+        if (FAILED.add(block().getClass().getName())) {
+            LoggerFactory.getLogger("LegacyConnector/Client").warn("Block particles of {} failed, drawing the usual ones: {}", block().getClass().getName(), e.toString(), e);
         }
     }
 }

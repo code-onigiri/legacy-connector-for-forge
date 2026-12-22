@@ -18,6 +18,7 @@
     "AdvancementReloadHook1122Mixin",
     "FunctionReloadHook1122Mixin",
     "DimensionStorageFolderMixin",
+    "SavedDimensionsMixin",
     "StructureManagerLevelAccess",
     "PlayerJumpTriggerAccess",
     "MobEffectDurationAccess",
@@ -155,6 +156,8 @@
     "LargeCollisionShapeHookMixin",
     "EntityLightProbeHookMixin",
     "UnloadedChunkSlowFallHookMixin",
+    "ChunkHolderLoadingAccess",
+    "ServerChunkCacheLoadingChunkMixin",
     "EntityMovementHookMixin",
     "NearestTargetPlayerHookMixin",
     "FurnaceTakenOverHookMixin",
@@ -474,7 +477,8 @@
     "BlockExpressionModelMixin",
     "SoundEngineWrappedSoundMixin",
     "RenderChunkRegionHeldFluidHook1122r9DMixin",
-    "VanillaSwapAnimate1122Mixin"
+    "VanillaSwapAnimate1122Mixin",
+    "IdSearchTreeTagsMixin"
   ],
   "legacyconnector_guarded": [
     "ConfigValueUnloadedMixin",

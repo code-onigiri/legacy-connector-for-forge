@@ -64,6 +64,7 @@ public final class Client1710 {
         LegacyParticles.register();
         LegacyMusic.register();
         ClientSelfTest.register();
+        RemoteControl.register();
         if (dev.modding.legacyconnector.v1_7_10.bridge.CoremodSites.any()) { // development aid: the hook mixins inject with require = 0, so a miss is silent
             int[] ticks = {0};
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent e) -> {

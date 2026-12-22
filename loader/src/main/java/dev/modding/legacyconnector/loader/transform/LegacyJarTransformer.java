@@ -218,7 +218,7 @@ public final class LegacyJarTransformer {
         }
         // the mod's calls of its own accessor/invoker mixin interfaces on vanilla classes access the vanilla class directly
         if (LegacyMixinConfigs.handles(jar.version)) c.notes.addAll(AccessorCalls.rewrite(c.classes, c.other));
-        if (jar.version == LegacyVersion.V1_12_2) c.notes.addAll(LegacyMixinConfigs.retargetShadowFields(c.classes));
+        if (LegacyMixinConfigs.handles(jar.version)) c.notes.addAll(LegacyMixinConfigs.retargetShadowFields(c.classes));
         return c;
     }
 
@@ -963,8 +963,14 @@ public final class LegacyJarTransformer {
         if (LegacyMixinConfigs.handles(version) && jar.hasMods()) {
             jar.mixinConfigResources.clear();
             java.util.Set<String> droppedMixins = new java.util.HashSet<>();
+            List<ClassNode> rewritten = new ArrayList<>();
             result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map,
-                    id -> presentMods.contains(id.toLowerCase(java.util.Locale.ROOT))));
+                    id -> presentMods.contains(id.toLowerCase(java.util.Locale.ROOT)), rewritten::add));
+            for (ClassNode node : rewritten) {
+                ClassWriter writer = new ClassWriter(0);
+                node.accept(writer);
+                outClasses.put(node.name + ".class", writer.toByteArray());
+            }
             // a mixin that is not applied is never loaded: what it references of the legacy API is not a placeholder in use
             result.links.forgetReferencesFrom(droppedMixins);
         }
@@ -1081,7 +1087,7 @@ public final class LegacyJarTransformer {
             // the client ships JOrbis/JOgg (sound); mods that bundle them for their own sound code (MTS) would split the package
             "com/jcraft/jorbis/", "com/jcraft/jogg/");
 
-    static boolean isPlatformLibrary(String className) {
+    public static boolean isPlatformLibrary(String className) {
         for (String prefix : PLATFORM_LIBRARIES) {
             if (className.startsWith(prefix)) return true;
         }

@@ -41,14 +41,27 @@ public final class BlockTagMirror {
         return out;
     }
 
-    /** The ids of the mods' blocks all of whose items are in {@code itemIds}. */
-    static Set<String> blocksOf(Set<String> itemIds) {
-        Set<String> out = new LinkedHashSet<>();
-        if (itemIds.isEmpty()) return out;
-        for (var e : itemsByBlock().entrySet()) {
-            if (itemIds.containsAll(e.getValue())) out.add(BuiltInRegistries.BLOCK.getKey(e.getKey()).toString());
+    /**
+     * The items of every mod block, looked up from the item. Made once per tag generation: reading the whole item registry again for each tag took
+     * over a minute with GT New Horizons (its ore names give thousands of tags).
+     */
+    static final class Index {
+        private final Map<Block, List<String>> itemsByBlock = itemsByBlock();
+        private final Map<String, Block> blockOfItem = new HashMap<>();
+
+        Index() {
+            itemsByBlock.forEach((block, items) -> items.forEach(id -> blockOfItem.put(id, block)));
         }
-        return out;
+
+        /** The ids of the mods' blocks all of whose items are in {@code itemIds}. */
+        Set<String> blocksOf(Set<String> itemIds) {
+            Set<String> out = new LinkedHashSet<>();
+            for (String id : itemIds) {
+                Block block = blockOfItem.get(id);
+                if (block != null && itemIds.containsAll(itemsByBlock.get(block))) out.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+            }
+            return out;
+        }
     }
 
     static Set<String> itemsOf(Set<String> blockIds) {

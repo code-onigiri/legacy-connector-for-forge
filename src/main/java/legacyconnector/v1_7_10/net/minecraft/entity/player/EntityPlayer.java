@@ -619,7 +619,14 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
 
     /** Bit {@code bit} of 1.7.10's hidden-parts byte; only bit 1 (the cape) existed, read from the modern model-part settings. */
     protected boolean getHideCape(int bit) {
-        return bit == 1 && mcc$entity != null && !mcc$player().isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.CAPE);
+        return (mcc$hiddenParts & 1 << bit) != 0 || bit == 1 && mcc$entity != null && !mcc$player().isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.CAPE);
+    }
+
+    private int mcc$hiddenParts;
+
+    /** What a mod hides (Et Futurum hides the cape under an elytra), beside the player's own settings. */
+    protected void setHideCape(int bit, boolean hide) {
+        mcc$hiddenParts = hide ? mcc$hiddenParts | 1 << bit : mcc$hiddenParts & ~(1 << bit);
     }
 
     /** Players wait 80 ticks in a portal before travelling, or none when they cannot take damage (creative). */

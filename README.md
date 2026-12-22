@@ -27,7 +27,7 @@ It preserves the **1.7.10** (including 1.7.2) and **1.12.2** (including 1.11.2) 
 ### Installation
 1. Install **Minecraft 1.20.1** with **Minecraft Forge 47.4.10** (or newer 1.20.1 Forge) and **Java 17+**.
 2. Place `legacyconnector-for-forge-<version>.jar` into your `mods/` folder.
-3. Place your supported **1.7.10** or **1.12.2** Forge mod JARs into the same `mods/` folder.
+3. Place your supported **1.7.10** or **1.12.2** Forge mod JARs into a version folder inside `mods/`: `mods/1.7.10/` or `mods/1.12.2/`. Forge opens every JAR directly in `mods/` before Legacy Connector runs, and some legacy JARs stop the game there (for example a JAR that declares `Multi-Release: true` without `META-INF/versions/`, such as sparkNH in GT New Horizons).
 4. Launch Minecraft. Configuration is generated at `config/legacyconnector.properties` (see [CONFIG.md](CONFIG.md)).
 
 ---
@@ -53,5 +53,5 @@ It preserves the **1.7.10** (including 1.7.2) and **1.12.2** (including 1.11.2) 
 ### 導入方法
 1. **Minecraft 1.20.1** に **Minecraft Forge 47.4.10**（またはそれ以降の 1.20.1 対応版）および **Java 17 以上** を導入します。
 2. `legacyconnector-for-forge-<version>.jar` を `mods/` フォルダに配置します。
-3. 動作させたい **1.7.10** または **1.12.2** 向け Forge MOD の JAR ファイルを同じ `mods/` フォルダに配置します。
+3. 動作させたい **1.7.10** または **1.12.2** 向け Forge MOD の JAR ファイルを、`mods/` の中のバージョン別フォルダ (`mods/1.7.10/` または `mods/1.12.2/`) に配置します。`mods/` の直下に置いた JAR は Legacy Connector が動く前に Forge が開くため、レガシー MOD の JAR によってはそこで起動が止まります (GT New Horizons の sparkNH のように、`Multi-Release: true` を宣言しながら `META-INF/versions/` を持たない JAR など)。
 4. Minecraft を起動します。初回起動時に `config/legacyconnector.properties` が生成されます（詳細は [CONFIG.md](CONFIG.md) を参照してください）。

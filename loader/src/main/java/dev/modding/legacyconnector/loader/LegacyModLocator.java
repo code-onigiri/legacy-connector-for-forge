@@ -543,11 +543,10 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             }
             Set<Path> libraryKeep = new HashSet<>();
             LIBRARY_SKIPS.clear();
+            List<LegacyJar> libraryUsers = legacy.stream()
+                    .filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList();
             BundledLibraries.Result libraries = BundledLibraries.provide(
-                    libPath -> addDiscovered(libPath, discovered, submittedPaths),
-                    cacheDir,
-                    legacy.stream().filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList(),
-                    modDirs, LOADER_DIGEST, libraryKeep);
+                    libPath -> addDiscovered(libPath, discovered, submittedPaths), cacheDir, libraryUsers, modDirs, LOADER_DIGEST, libraryKeep);
             LIBRARY_SKIPS.putAll(libraries.unsupported());
             libraryNotes = libraries.notes();
             liteNotes = liteLoaderNotes(modDirs);
@@ -565,7 +564,8 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
                 }
                 for (String id : j.containerModIds) {
                     present.add(id);
-                    presentTagged.add(prefix + id);
+                    // Player API only patches 1.7.10's own player classes, which does not happen here (CoreModPlugins.WITHOUT_EFFECT)
+                    if (!"api.player.forge.PlayerAPIPlugin".equals(j.coreModClass)) presentTagged.add(prefix + id);
                 }
             }
             for (SideBySide.Unit u : apiUnits) {
@@ -1044,7 +1044,8 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             }
 
             if (runtimeJar != null) addDiscovered(runtimeJar, discovered, submittedPaths);
-            List<Path> splitInputs = translated;
+            List<Path> splitInputs = new ArrayList<>(translated);
+            splitInputs.addAll(libraries.extended());
             SplitPackageResolver.Outcome split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, Set.copyOf(proofScratch.values()));
             if (captureThaumcraftFix && reusedProofOwner != null && coremods.get(LegacyVersion.V1_12_2) == null) {
                 dev.modding.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(reusedProofOwner);
@@ -1356,7 +1357,8 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             md.update(jar.droppedClasses.toString().getBytes(StandardCharsets.UTF_8));
         }
         byte[] shared = (crossVersion.fingerprint() + "|fmlIds=" + new java.util.TreeMap<>(LegacyModDecl.fmlIds()) + "|" + SideBySide.current().fingerprint()
-                + "|modernLibs=" + modernLibs.fingerprint()).getBytes(StandardCharsets.UTF_8);
+                + "|modernLibs=" + modernLibs.fingerprint()
+                + "|containers=" + legacy.stream().flatMap(j -> j.containerModIds.stream()).sorted().toList()).getBytes(StandardCharsets.UTF_8);
         digests.forEach((v, md) -> md.update(shared));
         digests.forEach((v, md) -> md.update(Integer.toString(bundledElsewhere.getOrDefault(v, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8)));
         byte[] bridge = ("|crossVersion=" + !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get()) + "|" + crossFit).getBytes(StandardCharsets.UTF_8);

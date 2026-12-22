@@ -40,6 +40,12 @@ public final class GeneratedPack implements PackResources {
     private final PackType type;
     private final TreeMap<String, Supplier<byte[]>> files = new TagFileMap();
 
+    /** The pack without its files, for reading its metadata. */
+    private GeneratedPack(String id, PackType type) {
+        this.id = id;
+        this.type = type;
+    }
+
     private GeneratedPack(String id, PackType type, boolean recipes) {
         this.id = id;
         this.type = type;
@@ -222,14 +228,18 @@ public final class GeneratedPack implements PackResources {
     }
 
     private static void addPack(AddPackFindersEvent event, String id, String title, PackType type, boolean recipes, Pack.Position position) {
+        // the game opens a found pack for its description only and again for its files; building the files both times cost GT New Horizons
+        // over a minute at the start
+        var described = new java.util.concurrent.atomic.AtomicBoolean();
         Pack pack = Pack.readMetaAndCreate(
                 id,
                 Component.literal(title),
                 true,
-                packId -> new GeneratedPack(packId, type, recipes),
+                packId -> described.get() ? new GeneratedPack(packId, type, recipes) : new GeneratedPack(packId, type),
                 type,
                 position,
                 PackSource.BUILT_IN);
+        described.set(true);
         if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
     }
 

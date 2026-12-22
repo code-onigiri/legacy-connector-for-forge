@@ -12,7 +12,7 @@ import org.objectweb.asm.tree.MethodNode;
  */
 public final class CustomMainMenuVersionFix {
     private static final String CLASS = "lumien/custommainmenu/lib/StringReplacer";
-    private static final String RUNNING = "1.21.1";
+    private static final String RUNNING = "1.20.1";
 
     private CustomMainMenuVersionFix() {}
 

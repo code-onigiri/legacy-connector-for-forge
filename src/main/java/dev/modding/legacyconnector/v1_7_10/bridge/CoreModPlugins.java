@@ -26,6 +26,18 @@ public final class CoreModPlugins {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/CoreMods");
     private static final String RESOURCE = "META-INF/legacyconnector-coremod.txt";
     private static boolean ran;
+    /**
+     * Coremods that are nothing but a patch of 1.7.10's own classes, which does not happen here: their mods count as not installed. Player API
+     * adds its methods to the player classes and throws at the first registration when they are missing, so Galacticraft, which registers only
+     * if {@code isModLoaded("PlayerAPI")}, stopped in preInit, and GregTech and the add-ons that need its items after it.
+     */
+    private static final Set<String> WITHOUT_EFFECT = Set.of("api.player.forge.PlayerAPIPlugin");
+
+    /**
+     * Coremods whose constructor stops on the libraries' versions, or downloads more of them: both are the connector's own business. Their mod
+     * still reads what FML injected (GTNHLib's preInit asks whether the game is obfuscated), so they get that without being constructed.
+     */
+    private static final Set<String> DATA_ONLY = Set.of("com.gtnewhorizon.gtnhlib.core.GTNHLibCore");
 
     private CoreModPlugins() {}
 
@@ -65,6 +77,13 @@ public final class CoreModPlugins {
             timed(name, loader, () -> {
                 legacyconnector.v1_7_10.cpw.mods.fml.relauncher.FMLInjectionData.mcc$setMcVersion(versions.getOrDefault(name, "1.7.10"));
                 Class<?> cls = Class.forName(name, true, loader);
+                if (DATA_ONLY.contains(name)) {
+                    var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+                    unsafe.setAccessible(true);
+                    ((IFMLLoadingPlugin) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(cls)).injectData(baseData(gameDir, cls));
+                    LOG.info("Legacy coremod {} only got FML's data", name);
+                    return;
+                }
                 Object plugin = cls.getDeclaredConstructor().newInstance();
                 var index = cls.getAnnotation(IFMLLoadingPlugin.SortingIndex.class);
                 synchronized (plugins) {
@@ -84,6 +103,22 @@ public final class CoreModPlugins {
                 legacyconnector.v1_7_10.cpw.mods.fml.relauncher.FMLInjectionData.mcc$setMcVersion(versions.getOrDefault(name, "1.7.10"));
                 setUp(name, o[1], loader, gameDir, plugins);
             });
+        }
+        askMixins(ordered, loader);
+    }
+
+    /**
+     * GTNH Mixins asked every early mixin loader for its mixins once the coremods were there, and mods read their configuration in that call
+     * (Et Futurum's {@code getMixins} starts with {@code initConfigs}). The loader layer asks too, but in its own class loader: the game's copy
+     * of the configuration kept its zeros, so Et Futurum took each of its blocks for disabled and registered none, without an error. The
+     * answers are not used here.
+     */
+    private static void askMixins(List<Object[]> ordered, ClassLoader loader) {
+        Set<String> names = new LinkedHashSet<>();
+        for (Object[] o : ordered) names.add((String) o[0]);
+        for (Object[] o : ordered) {
+            if (!(o[1] instanceof legacyconnector.v1_7_10.com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader early)) continue;
+            timed((String) o[0], loader, () -> early.getMixins(new LinkedHashSet<>(names)));
         }
     }
 
@@ -138,7 +173,7 @@ public final class CoreModPlugins {
         p.injectData(data);
         // FML registered the plugin's mod container as a mod: mods check isModLoaded("<its id>").
         String containerClass = p.getModContainerClass();
-        if (containerClass != null && !containerClass.isEmpty()) {
+        if (containerClass != null && !containerClass.isEmpty() && !WITHOUT_EFFECT.contains(name)) {
             Object container = containerClass.equals(cls.getName()) ? plugin
                     : Class.forName(containerClass, true, loader).getDeclaredConstructor().newInstance();
             if (container instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer mc) {

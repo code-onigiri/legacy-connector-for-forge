@@ -29,6 +29,12 @@ public final class Client1122 {
             if (renderer == null) renderer = new LegacyItemStackRenderer1122();
             return renderer;
         }
+
+        /** The font of the item's tooltip and count (Forge's {@code Item.getFontRenderer}). */
+        @Override
+        public net.minecraft.client.gui.Font getFont(net.minecraft.world.item.ItemStack stack, FontContext context) {
+            return LegacyFont1122.forItem(stack);
+        }
     };
 
     public static void register(IEventBus modBus) {

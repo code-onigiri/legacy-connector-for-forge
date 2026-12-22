@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * it through GameRegistry translates the pattern into a data-driven {@code minecraft:crafting_shaped} recipe.
  */
 public class ShapedOreRecipe implements IRecipe {
-    private final ItemStack output;
+    private ItemStack output; // not final, as in Forge: mods' accessors set it
     /** Raw legacy recipe arguments, exactly as passed to the constructor. */
     public final Object[] mcc$args;
     private boolean mirrored = true;

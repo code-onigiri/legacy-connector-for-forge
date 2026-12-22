@@ -91,6 +91,7 @@ public final class ItemStack {
         mcc$deferredBlock = null;
         mcc$item = item;
         mcc$stack = ItemBridge.toModern(item, mcc$deferredCount, Math.max(0, mcc$deferredMeta));
+        mcc$keepCount(mcc$deferredCount, mcc$deferredMeta);
         // a tag set while there was no item yet: Forestry tells its farm blocks of different materials apart by it (#382)
         NBTTagCompound tag = mcc$looseTag;
         if (tag != null) {
@@ -113,6 +114,7 @@ public final class ItemStack {
         // A stack of size 0 is the empty modern stack, which has no damage: mods that name their subtypes build "new ItemStack(block, 0, meta)" keys
         // for LanguageRegistry.addName (Xycraft), and every subtype got the damage 0 name.
         if (count <= 0 && meta > 0) mcc$emptiedMeta = meta;
+        mcc$keepCount(count, meta);
         // the wildcard (OreDictionary.WILDCARD_VALUE) is no brewing value: it stays the wildcard (Thaumcraft's aspect lookup of
         // new ItemStack(potion, 1, 32767) read back another value and recursed until the stack overflowed)
         if (meta >= 0 && meta != Short.MAX_VALUE && mcc$stack.is(net.minecraft.world.item.Items.POTION)) {
@@ -193,11 +195,26 @@ public final class ItemStack {
         s.setTagCompound(tag);
     }
 
+    /**
+     * The count of a stack whose item the modern game has no item for (fire, water and other blocks that were items too in 1.7.10), -1 for any
+     * other stack. Its modern stack is air, which always counts 0, and mods divide by the count they gave (GregTech's recycling recipes).
+     */
+    private int mcc$countWithoutItem = -1;
+
+    private void mcc$keepCount(int count, int meta) {
+        mcc$countWithoutItem = mcc$item != null && count > 0 && mcc$stack.isEmpty() ? count : -1;
+        if (mcc$countWithoutItem >= 0 && meta > 0) mcc$emptiedMeta = meta;
+    }
+
     public int mcc$count() {
-        return mcc$stack.getCount();
+        return mcc$countWithoutItem >= 0 ? mcc$countWithoutItem : mcc$stack.getCount();
     }
 
     public void mcc$setCount(int count) {
+        if (mcc$countWithoutItem >= 0) {
+            mcc$countWithoutItem = Math.max(count, 0);
+            return;
+        }
         if (count <= 0 && mcc$stack.isEmpty()) return;
         if (count <= 0) {
             // A modern stack of 0 reads as empty: no components, no item. 1.7.10 kept the tag and damage of a stack used up
@@ -226,7 +243,9 @@ public final class ItemStack {
     }
 
     public void setItem(Item item) {
-        net.minecraft.world.item.ItemStack replacement = ItemBridge.toModern(item, mcc$count(), getItemDamage());
+        int count = mcc$count();
+        int damage = getItemDamage();
+        net.minecraft.world.item.ItemStack replacement = ItemBridge.toModern(item, count, damage);
         if (!mcc$stack.isEmpty() && !replacement.isEmpty()) {
             Integer meta = dev.modding.legacyconnector.core.data.CompatComponents.getLegacyMeta(replacement);
             if (mcc$stack.hasTag()) replacement.setTag(mcc$stack.getTag().copy());
@@ -241,6 +260,7 @@ public final class ItemStack {
         }
         this.mcc$item = item;
         this.mcc$stack = replacement;
+        mcc$keepCount(count, damage);
     }
 
     /** Inside this stack's own Item damage hook: a hook that reads the stack's damage gets the field (no endless recursion). */
@@ -303,6 +323,12 @@ public final class ItemStack {
                 mcc$deferredMeta = Math.max(0, damage);
                 return;
             }
+        }
+        if (mcc$countWithoutItem >= 0) {
+            mcc$stack = ItemBridge.toModern(mcc$item, mcc$countWithoutItem, Math.max(0, damage)); // another subtype may have a modern item
+            mcc$emptiedMeta = Math.max(0, damage);
+            if (!mcc$stack.isEmpty()) mcc$countWithoutItem = -1;
+            return;
         }
         // Non-consumed recipe catalysts (e.g. programmed circuits) are configured after setting the count to zero.
         if (mcc$item != null && mcc$stack.isEmpty()) {
@@ -454,7 +480,7 @@ public final class ItemStack {
         if (base[0] != null && !java.util.Objects.equals(current, base[0])) {
             raw = mcc$merge(tag, base[0], raw, current, key);
         }
-        mcc$replaceData(raw.copy());
+        mcc$replaceData(raw == null ? null : raw.copy()); // an empty compound stays: mods attach one and read it back at once
         CompoundTag stored = mcc$stack.getTag();
         base[0] = stored == null ? null : stored.copy();
         mcc$tagSource = base[0];
@@ -705,6 +731,10 @@ public final class ItemStack {
             NBTTagCompound tag = getTagCompound();
             if (tag != null) c.setTagCompound((NBTTagCompound) tag.copy());
             c.mcc$setCount(0);
+            if (mcc$countWithoutItem >= 0) {
+                c.mcc$countWithoutItem = mcc$countWithoutItem;
+                c.mcc$emptiedMeta = mcc$emptiedMeta;
+            }
             return c;
         }
         return new ItemStack(ItemBridge.upgradeVariant(mcc$item, mcc$stack.copy()), mcc$item);
@@ -729,6 +759,12 @@ public final class ItemStack {
     }
 
     public ItemStack splitStack(int amount) {
+        if (mcc$countWithoutItem >= 0) {
+            ItemStack part = copy();
+            part.mcc$countWithoutItem = Math.max(0, Math.min(amount, mcc$countWithoutItem));
+            mcc$countWithoutItem -= part.mcc$countWithoutItem;
+            return part;
+        }
         net.minecraft.world.item.ItemStack split = mcc$stack.copyWithCount(Math.min(amount, Math.max(mcc$count(), 0)));
         mcc$setCount(mcc$count() - split.getCount());
         return new ItemStack(split, mcc$item);

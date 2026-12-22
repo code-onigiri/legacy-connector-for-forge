@@ -113,6 +113,10 @@ minecraft {
             property 'mixin.env.refMapRemappingFile', "${project.projectDir}/build/createSrgToMcp/output.srg"
             property 'legacyconnector.shimIndex', shimIndexFile.get().asFile.absolutePath
             property 'legacyconnector.runtimeClasses', widenedClasses.get().asFile.absolutePath
+            // The legacy libraries (Scala, Trove, MixinExtras, ...) are on the dev class path only as `implementation`,
+            // which the mod layer cannot see; hand them over through BundledLibraries as the release jar does. Not minecraftLibrary as well:
+            // a library in two modules stops the game, and so does a mod with classes in a library's package (OpenComputers).
+            property 'legacyconnector.libsDir', layout.buildDirectory.dir('legacy-libs').get().asFile.absolutePath
 
             mods {
                 "${mod_id}" {
@@ -122,8 +126,11 @@ minecraft {
         }
 
         client {
-            jvmArgs '-Xmx6G'
+            // -PclientHeap=10G for a large pack: GT New Horizons' creative search ran out of 6 GB
+            jvmArgs "-Xmx${project.findProperty('clientHeap') ?: '6G'}"
             property 'forge.enabledGameTestNamespaces', mod_id
+            // -PremoteControl=<dir>: a hidden test client driven by command files (RemoteControl)
+            if (project.hasProperty('remoteControl')) property 'legacyconnector.remoteControl', project.findProperty('remoteControl')
         }
 
         server {
@@ -159,8 +166,6 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     annotationProcessor 'io.github.llamalad7:mixinextras-common:0.5.0'
     compileOnly 'io.github.llamalad7:mixinextras-common:0.5.0'
-    // Userdev does not load the libraries embedded in bundleJar.
-    runtimeOnly 'io.github.llamalad7:mixinextras-forge:0.5.0'
 
     // Put loader on runtime classpath for development runs
     runtimeOnly project(':loader')
@@ -188,6 +193,8 @@ dependencies {
             'com.typesafe:config:1.2.1',
             'com.typesafe.akka:akka-actor_2.11:2.3.3',
             'com.sun.activation:jakarta.activation:1.2.2',
+            'jakarta.xml.bind:jakarta.xml.bind-api:2.3.3',
+            'com.sun.xml.bind:jaxb-impl:2.3.9',
             'net.sourceforge.argo:argo:3.5',
             'lzma:lzma:0.0.1',
             'commons-codec:commons-codec:1.16.0',
@@ -198,10 +205,6 @@ dependencies {
         legacyLibs(lib)
         if (project.hasProperty('embeddedLibs')) {
             compileOnly lib
-        } else if (lib.startsWith('net.sf.trove4j:') || lib.startsWith('xyz.wagyourtail.jvmdowngrader:')
-                || lib.startsWith('javax.vecmath:') || lib.startsWith('org.scala-lang') || lib.startsWith('com.typesafe')) {
-            // Translated mods run in the game layer, not on Gradle's application classpath.
-            minecraftLibrary lib
         } else {
             implementation lib
         }
@@ -409,6 +412,10 @@ def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {
         }
         new File(destinationDir, 'index.txt').setText(names.join('\n') + '\n', 'UTF-8')
     }
+}
+
+tasks.matching { it instanceof JavaExec && it.name.startsWith('run') }.configureEach {
+    dependsOn syncLegacyLibs
 }
 
 tasks.named('jar', Jar).configure {

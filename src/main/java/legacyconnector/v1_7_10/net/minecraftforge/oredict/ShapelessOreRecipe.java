@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** Shapeless counterpart of {@link ShapedOreRecipe}; translated to {@code minecraft:crafting_shapeless}. */
 public class ShapelessOreRecipe implements IRecipe {
-    private final ItemStack output;
+    private ItemStack output; // not final, as in Forge: mods' accessors set it
     public final Object[] mcc$args;
 
     // Forge's private field, read reflectively by recipe viewers.

@@ -101,11 +101,11 @@ public final class ModJarFiles {
     // new JarFile(...)
 
     public static JarFile jarFile(String name) throws IOException {
-        return TranslatedJars.openJar(Path.of(name), true);
+        return TranslatedJars.openJar(new File(name).toPath(), true);
     }
 
     public static JarFile jarFile(String name, boolean verify) throws IOException {
-        return TranslatedJars.openJar(Path.of(name), verify);
+        return TranslatedJars.openJar(new File(name).toPath(), verify);
     }
 
     public static JarFile jarFile(File file) throws IOException {

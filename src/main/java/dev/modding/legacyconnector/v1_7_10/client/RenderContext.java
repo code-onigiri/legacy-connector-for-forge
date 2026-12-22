@@ -942,6 +942,8 @@ public final class RenderContext {
         st.texture = rl;
         st.sheet = null;
         if(st.capture!=null)return;
+        // mods bind textures while they load (Mantle's font), before the game has made its texture manager
+        if (Minecraft.getInstance().getTextureManager() == null) return;
         RenderSystem.setShaderTexture(0, rl);
     }
 

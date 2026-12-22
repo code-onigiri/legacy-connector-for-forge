@@ -10,7 +10,7 @@ public class ShapedRecipes implements IRecipe {
     public final int recipeWidth;
     public final int recipeHeight;
     public final ItemStack[] recipeItems;
-    private final ItemStack recipeOutput;
+    private ItemStack recipeOutput; // not final: mods' accessors set it
     private boolean field_92101_f;
 
     public ShapedRecipes(int width, int height, ItemStack[] items, ItemStack output) {

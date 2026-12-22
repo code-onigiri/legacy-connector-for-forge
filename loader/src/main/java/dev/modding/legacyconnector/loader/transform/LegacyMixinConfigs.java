@@ -59,15 +59,17 @@ final class LegacyMixinConfigs {
      */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap) {
-        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, id -> false);
+        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, id -> false, node -> {});
     }
 
     /**
      * As above; {@code modPresent} answers whether a mod id (any case) is in the mod set, for configs a mod switches with annotated config
      * fields ({@link MixinToggleConfigs}): a config those fields turn off is not applied, as the mod's booter would not queue it.
+     * {@code rewritten} gets each mixin class changed here ({@link #keepInterfacePart}): the caller has written the classes already.
      */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
-            java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent) {
+            java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent,
+            java.util.function.Consumer<ClassNode> rewritten) {
         List<String> notes = new ArrayList<>();
         List<MixinToggleConfigs.Group> toggleGroups = MixinToggleConfigs.scan(nodes.values());
         Map<String, Boolean> toggled = toggleGroups.isEmpty() ? Map.of() : MixinToggleConfigs.decide(toggleGroups, modPresent);
@@ -117,18 +119,28 @@ final class LegacyMixinConfigs {
                 boolean shimTargets = jar.version != dev.modding.legacyconnector.loader.LegacyVersion.V1_7_10;
                 int total = 0, kept = 0;
                 List<String> dropped = new ArrayList<>();
+                List<String> interfaceParts = new ArrayList<>();
                 // which mixin classes of the jar apply: a mixin whose superclass is a mixin that does not apply cannot apply either (Mixin
                 // fails the whole target class, and a failed super call is a fatal transformer error)
                 java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>();
+                // mixins of a list the mod's code makes: whether their patches belong in the game is that code's decision, their interface is harmless
+                java.util.Set<String> interfaceOnly = new java.util.HashSet<>();
                 if (cfg.has("plugin")) addPluginMixins(cfg, pkg, nodes);
-                else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes);
+                else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes, interfaceOnly);
                 for (String section : new String[] {"mixins", "client", "server"}) {
                     if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;
                     for (JsonElement m : cfg.getAsJsonArray(section)) {
                         String cls = pkg + m.getAsString().replace('.', '/');
                         mixinClasses.add(cls);
                         ClassNode node = nodes.get(cls);
-                        if (node != null && !missingSpongeListenerType(node, hierarchy) && targetsLegacy(node, nodes, hierarchy, shimTargets)) ok.add(cls);
+                        if (node == null || missingSpongeListenerType(node, hierarchy)) continue;
+                        if (!interfaceOnly.contains(cls) && targetsLegacy(node, nodes, hierarchy, shimTargets)) {
+                            ok.add(cls);
+                        } else if (!shimTargets && keepInterfacePart(node, hierarchy)) {
+                            ok.add(cls);
+                            interfaceParts.add(m.getAsString());
+                            rewritten.accept(node);
+                        }
                     }
                 }
                 for (boolean changed = true; changed; ) {
@@ -200,6 +212,7 @@ final class LegacyMixinConfigs {
                 jar.mixinConfigResources.add(out);
                 notes.add("Mixin config " + name + ": " + kept + " of " + total + " mixin(s) target translated mod classes or legacy API classes that have their members and are applied"
                         + (dropped.isEmpty() ? "" : "; not applied: " + String.join(", ", dropped.subList(0, Math.min(8, dropped.size()))) + (dropped.size() > 8 ? ", ..." : "")));
+                if (!interfaceParts.isEmpty()) notes.add("Mixin config " + name + ": of these only the interface they add is applied, without their patches: " + String.join(", ", interfaceParts));
             } catch (RuntimeException ex) {
                 notes.add("Mixin config " + name + " could not be read: " + ex);
             }
@@ -234,22 +247,26 @@ final class LegacyMixinConfigs {
         return pkg;
     }
 
-    private static boolean listsMixins(JsonObject cfg) {
-        for (String section : new String[] {"mixins", "client", "server"}) if (cfg.has(section) && cfg.get(section).isJsonArray()) return true;
+    /** GregTech's configs have the three lists, all empty: its code fills them. */
+    static boolean listsMixins(JsonObject cfg) {
+        for (String section : new String[] {"mixins", "client", "server"}) {
+            if (cfg.has(section) && cfg.get(section).isJsonArray() && !cfg.getAsJsonArray(section).isEmpty()) return true;
+        }
         return false;
     }
 
     /**
      * A config with neither a mixin list nor a plugin gets its list from the mod's code at launch (GTNH's early and late mixin loaders build
      * it from an enum of mixins, each with the mods it needs). That code is not run here, so only the package's pure accessor and invoker
-     * interfaces join "mixins": they add access and change no behaviour, so applying them needs none of the mod's choices, and mod code that
+     * interfaces, and the classes that only read and write shadowed fields ({@link #fieldAccessOnly}), join "mixins": they add access and change no behaviour, so applying them needs none of the mod's choices, and mod code that
      * casts a class to one (GTNHLib casts FML's {@code ModAnnotation.EnumHolder} to its accessor) fails without them. The target check below
      * still decides whether each applies.
      */
-    private static void addCodeListedAccessors(JsonObject cfg, String pkg, Map<String, ClassNode> nodes) {
+    private static void addCodeListedAccessors(JsonObject cfg, String pkg, Map<String, ClassNode> nodes, java.util.Set<String> interfaceOnly) {
         List<String> added = new ArrayList<>();
         for (ClassNode node : nodes.values()) {
-            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC) || !accessorOnly(node)) continue;
+            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC) || !accessorOnly(node) && !fieldAccessOnly(node) && !addsInterface(node)) continue;
+            if (!accessorOnly(node) && !fieldAccessOnly(node)) interfaceOnly.add(node.name);
             added.add(node.name.substring(pkg.length()).replace('/', '.'));
         }
         if (added.isEmpty()) return;
@@ -325,6 +342,7 @@ final class LegacyMixinConfigs {
     }
 
     static void redirectRegistration(ClassNode node) {
+        redirectReflectiveRegistration(node);
         for (var method : node.methods) {
             for (var insn : method.instructions) {
                 if (insn instanceof MethodInsnNode boot && boot.getOpcode() == Opcodes.INVOKESTATIC
@@ -342,6 +360,30 @@ final class LegacyMixinConfigs {
                 if (call.desc.equals("(" + argument + ")V")
                         || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V")) {
                     call.owner = "dev/modding/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                }
+            }
+        }
+    }
+
+    /**
+     * JourneyMap's coremod registers its config through reflection ({@code Class.forName("org.spongepowered.asm.mixin.Mixins")
+     * .getDeclaredMethod("addConfiguration", String.class)}), which the call redirect above does not see: its vanilla-targeted
+     * mixins then failed to apply on the first load of the shim class, and JourneyMap's error handler looped on the MixinApplyError.
+     * The class name is pointed at the registration bridge, which declares the same methods.
+     */
+    static void redirectReflectiveRegistration(ClassNode node) {
+        boolean names = false;
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc
+                        && ("addConfiguration".equals(ldc.cst) || "addConfigurations".equals(ldc.cst))) names = true;
+            }
+        }
+        if (!names) return;
+        for (var method : node.methods) {
+            for (var insn : method.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc && "org.spongepowered.asm.mixin.Mixins".equals(ldc.cst)) {
+                    ldc.cst = "dev.modding.legacyconnector.mixinplugin.LegacyMixinRegistration";
                 }
             }
         }
@@ -445,6 +487,153 @@ final class LegacyMixinConfigs {
         return any;
     }
 
+    /**
+     * A class mixin that does what an accessor interface does, written out: it implements interfaces with methods that only read or write
+     * its {@code @Shadow} fields (GregTech's {@code ForgeShapedRecipeMixin}; its recipe code casts every ShapedOreRecipe to the interface).
+     */
+    static boolean fieldAccessOnly(ClassNode mixin) {
+        if ((mixin.access & Opcodes.ACC_INTERFACE) != 0 || mixin.interfaces.isEmpty() || mixin.fields.isEmpty() || !"java/lang/Object".equals(mixin.superName)) return false;
+        for (var f : mixin.fields) {
+            if ((f.access & Opcodes.ACC_STATIC) != 0 || !hasAnnotation(anns(f.visibleAnnotations, f.invisibleAnnotations), SHADOW_DESC)) return false;
+        }
+        boolean any = false;
+        for (var m : mixin.methods) {
+            boolean constructor = m.name.equals("<init>");
+            if ((m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0 || !anns(m.visibleAnnotations, m.invisibleAnnotations).isEmpty()) return false;
+            for (var insn : m.instructions) {
+                boolean plain = switch (insn.getType()) {
+                    case org.objectweb.asm.tree.AbstractInsnNode.LABEL, org.objectweb.asm.tree.AbstractInsnNode.LINE, org.objectweb.asm.tree.AbstractInsnNode.FRAME,
+                            org.objectweb.asm.tree.AbstractInsnNode.INSN, org.objectweb.asm.tree.AbstractInsnNode.VAR_INSN,
+                            org.objectweb.asm.tree.AbstractInsnNode.JUMP_INSN -> true;
+                    case org.objectweb.asm.tree.AbstractInsnNode.TYPE_INSN -> insn.getOpcode() == Opcodes.CHECKCAST;
+                    case org.objectweb.asm.tree.AbstractInsnNode.FIELD_INSN -> !constructor && ((org.objectweb.asm.tree.FieldInsnNode) insn).owner.equals(mixin.name);
+                    case org.objectweb.asm.tree.AbstractInsnNode.METHOD_INSN -> constructor && ((org.objectweb.asm.tree.MethodInsnNode) insn).owner.equals("java/lang/Object");
+                    default -> false;
+                };
+                if (!plain) return false;
+            }
+            any |= !constructor;
+        }
+        return any;
+    }
+
+    /**
+     * The layer's class has the very fields a {@link #fieldAccessOnly} mixin shadows (a wrong type fails the whole class), holds their values
+     * itself (no {@code mcc$get$} bridge to a modern object), lets the mixin write the ones it writes, and has none of its methods yet.
+     */
+    static boolean fieldAccessFits(ClassNode mixin, dev.modding.legacyconnector.loader.shim.ClassInfo target) {
+        if (target == null) return false;
+        for (var f : mixin.fields) {
+            if (!target.hasField(f.name, f.desc) || target.methods.keySet().stream().anyMatch(k -> k.startsWith("mcc$get$" + f.name + "("))) return false;
+        }
+        for (var m : mixin.methods) {
+            if (m.name.equals("<init>")) continue;
+            if (target.hasMethod(m.name, m.desc)) return false;
+            for (var insn : m.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f && f.getOpcode() == Opcodes.PUTFIELD
+                        && (target.fields.getOrDefault(f.name + ":" + f.desc, Opcodes.ACC_FINAL) & Opcodes.ACC_FINAL) != 0) return false;
+            }
+        }
+        return true;
+    }
+
+    /** A class mixin that makes its target implement an interface of the mod's. */
+    static boolean addsInterface(ClassNode mixin) {
+        return (mixin.access & Opcodes.ACC_INTERFACE) == 0 && !mixin.interfaces.isEmpty();
+    }
+
+    /**
+     * Mods cast 1.7.10's classes to interfaces their own mixins add (Backhand's {@code IOffhandInventory} on InventoryPlayer, GTNHLib's
+     * {@code ITessellatorInstance}, which every GregTech block is drawn through). The patches of such a mixin aim at 1.7.10's method bodies and
+     * have nothing to apply to, but the interface and the methods that implement it do not depend on them. Cuts {@code mixin} down to that part
+     * when the target classes have all it uses, else leaves it as it is and answers false.
+     */
+    static boolean keepInterfacePart(ClassNode mixin, Hierarchy hierarchy) {
+        if (!addsInterface(mixin) || hasAnnotation(anns(mixin.visibleAnnotations, mixin.invisibleAnnotations), "Lorg/spongepowered/asm/mixin/Implements;")) return false;
+        for (String i : mixin.interfaces) if (hierarchy.find(i) == null) return false;
+        List<String> targets = targets(mixin);
+        if (targets.isEmpty()) return false;
+        for (String t : targets) {
+            if (!hierarchy.isShim(t) && !hierarchy.isPeer(t) && !hierarchy.isLocal(t) || hierarchy.find(t) == null || (hierarchy.find(t).access & Opcodes.ACC_INTERFACE) != 0) return false;
+            if (!"java/lang/Object".equals(mixin.superName) && !hierarchy.isSubclassOf(t, mixin.superName)) return false;
+        }
+        Map<String, org.objectweb.asm.tree.MethodNode> own = new java.util.HashMap<>();
+        for (var m : mixin.methods) own.put(m.name + m.desc, m);
+        java.util.Set<String> methods = new java.util.HashSet<>(), fields = new java.util.HashSet<>();
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>();
+        for (var m : mixin.methods) {
+            boolean initializer = m.name.equals("<init>") || m.name.equals("<clinit>");
+            if (initializer || mixin.interfaces.stream().anyMatch(i -> hierarchy.resolveMethod(i, m.name, m.desc) == Hierarchy.Lookup.FOUND)
+                    // a method the layer's class has already is its answer to the interface
+                    && targets.stream().noneMatch(t -> hierarchy.resolveMethod(t, m.name, m.desc) == Hierarchy.Lookup.FOUND)) todo.add(m.name + m.desc);
+        }
+        while (!todo.isEmpty()) {
+            String key = todo.poll();
+            if (!methods.add(key)) continue;
+            var m = own.get(key);
+            var annotations = anns(m.visibleAnnotations, m.invisibleAnnotations);
+            if (hasAnnotation(annotations, SHADOW_DESC)) {
+                for (String t : targets) if (hierarchy.resolveMethod(t, m.name, m.desc) != Hierarchy.Lookup.FOUND) return false;
+                continue;
+            }
+            for (AnnotationNode a : annotations) {
+                if (a.desc.startsWith("Lorg/spongepowered/asm/mixin/") && !a.desc.equals("Lorg/spongepowered/asm/mixin/Unique;") || a.desc.startsWith("Lcom/llamalad7/mixinextras/")) return false;
+            }
+            for (var insn : m.instructions) {
+                if (insn instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode d) {
+                    for (Object arg : d.bsmArgs) {
+                        if (arg instanceof org.objectweb.asm.Handle h && h.getOwner().equals(mixin.name)) {
+                            if (!own.containsKey(h.getName() + h.getDesc())) return false;
+                            todo.add(h.getName() + h.getDesc());
+                        }
+                    }
+                }
+                String owner = insn instanceof org.objectweb.asm.tree.MethodInsnNode i ? i.owner : insn instanceof org.objectweb.asm.tree.FieldInsnNode i ? i.owner
+                        : insn instanceof org.objectweb.asm.tree.TypeInsnNode i ? i.desc : null;
+                if (owner == null) continue;
+                if (owner.startsWith(mixin.name + "$")) return false; // a mixin's inner class cannot be loaded
+                if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && owner.equals(mixin.name)) {
+                    if (own.containsKey(call.name + call.desc)) {
+                        todo.add(call.name + call.desc);
+                    } else {
+                        for (String t : targets) if (hierarchy.resolveMethod(t, call.name, call.desc) != Hierarchy.Lookup.FOUND) return false;
+                    }
+                }
+                if (!(insn instanceof org.objectweb.asm.tree.FieldInsnNode f)) continue;
+                boolean mine = owner.equals(mixin.name);
+                var declared = mine ? mixin.fields.stream().filter(x -> x.name.equals(f.name) && x.desc.equals(f.desc)).findFirst().orElse(null) : null;
+                if (declared != null) fields.add(f.name + ":" + f.desc);
+                boolean shadow = declared != null && hasAnnotation(anns(declared.visibleAnnotations, declared.invisibleAnnotations), SHADOW_DESC);
+                if (!(shadow || mine && declared == null || targets.contains(owner))) continue;
+                boolean isStatic = f.getOpcode() == Opcodes.GETSTATIC || f.getOpcode() == Opcodes.PUTSTATIC;
+                boolean writes = f.getOpcode() == Opcodes.PUTFIELD || f.getOpcode() == Opcodes.PUTSTATIC;
+                for (String t : targets) {
+                    if (hierarchy.resolveField(t, f.name, f.desc) != Hierarchy.Lookup.FOUND || hierarchy.findVirtualFieldOwner(t, f.name, f.desc, isStatic) != null) return false;
+                    if (writes && (hierarchy.find(t).fields.getOrDefault(f.name + ":" + f.desc, 0) & Opcodes.ACC_FINAL) != 0) return false;
+                }
+            }
+        }
+        mixin.methods.removeIf(m -> !methods.contains(m.name + m.desc));
+        mixin.fields.removeIf(f -> !fields.contains(f.name + ":" + f.desc));
+        return true;
+    }
+
+    /** The classes the {@code @Mixin} annotation names. */
+    private static List<String> targets(ClassNode mixin) {
+        List<String> out = new ArrayList<>();
+        for (AnnotationNode a : anns(mixin.visibleAnnotations, mixin.invisibleAnnotations)) {
+            if (!MIXIN_DESC.equals(a.desc) || a.values == null) continue;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                if (!(a.values.get(i + 1) instanceof List<?> list)) continue;
+                for (Object o : list) {
+                    if (o instanceof Type t) out.add(t.getInternalName());
+                    else if ("targets".equals(a.values.get(i))) out.add(String.valueOf(o).replace('.', '/'));
+                }
+            }
+        }
+        return out;
+    }
+
     private static boolean targetsLegacy(ClassNode mixin, Map<String, ClassNode> nodes, Hierarchy hierarchy, boolean shimTargets) {
         List<AnnotationNode> annotations = mixin.invisibleAnnotations;
         if (annotations == null) return false;
@@ -463,6 +652,7 @@ final class LegacyMixinConfigs {
                     // 1.7.10 jars: only pure accessor/invoker interfaces (they change no body; GTNHLib casts FML's EnumHolder to one)
                     if ((shimTargets || accessorOnly(mixin)) && hierarchy.isShim(target) && shadowsExist(mixin, target, hierarchy)
                             && injectorsResolve(mixin, target, hierarchy)) return true;
+                    if (fieldAccessOnly(mixin) && hierarchy.isShim(target) && fieldAccessFits(mixin, hierarchy.find(target))) return true;
                 }
             }
         }

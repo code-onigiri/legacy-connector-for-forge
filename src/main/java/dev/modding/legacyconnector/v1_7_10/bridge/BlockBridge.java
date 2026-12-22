@@ -487,6 +487,8 @@ public final class BlockBridge {
     }
 
     public static void register(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
+        // Forge ignores the id: the name is the active mod's, see ItemBridge.register
+        if (LegacyModContainer1710.active() != null) modId = null;
         registerLocked(block, itemClass, name, modId, itemArgs);
     }
 

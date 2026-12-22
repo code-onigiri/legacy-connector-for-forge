@@ -843,4 +843,9 @@ public class Legacy1122PlainBlock extends net.minecraft.world.level.block.Block 
     public int mcc$super$getExpDrop(BlockState state, LevelReader level, RandomSource randomSource, BlockPos pos, int fortuneLevel, int silkTouchLevel) {
         return super.getExpDrop(state, level, randomSource, pos, fortuneLevel, silkTouchLevel);
     }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientBlockExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_12_2.client.BlockEffects1122.of(this));
+    }
 }

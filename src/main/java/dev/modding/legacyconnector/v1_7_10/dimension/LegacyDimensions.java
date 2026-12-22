@@ -196,6 +196,13 @@ public final class LegacyDimensions {
                 new ResourceLocation(NAMESPACE, PREFIX + id), id(id)}) {
             if (!k.equals(current) && !out.contains(k)) out.add(k);
         }
+        // a dimension of a jar with several mods was named after whichever of them loaded first (kubatech:mod for toxiceverglades:mod)
+        Class<?> provider = DimensionManager.mcc$modDimensions().get(id);
+        if (provider != null) for (var mod : DimensionIds.jarMods(provider)) {
+            if (!ResourceLocation.isValidNamespace(mod.modernId)) continue;
+            ResourceLocation k = new ResourceLocation(mod.modernId, current.getPath());
+            if (!k.equals(current) && !out.contains(k) && !IDS.containsKey(k)) out.add(k);
+        }
         return out;
     }
 

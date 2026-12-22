@@ -24,6 +24,8 @@ public final class RawGlTextures {
     /** The location drawing with the given GL texture (render thread). */
     public static ResourceLocation location(int glId) {
         ResourceLocation known = BY_ID.get(glId);
+        // a mod making its textures while it loads (OpenComputers' font): registered by the first bind after the game has its texture manager
+        if (Minecraft.getInstance().getTextureManager() == null) return known != null ? known : new ResourceLocation("legacyconnector", "gl/" + glId);
         // GL reuses freed ids: the font sheet's id, freed by a resource reload, came back as DragonAPI's ChromatiCraft Lexicon
         // background and the remembered location drew the font atlas over the book. A location counts only while its texture
         // still has this id.
