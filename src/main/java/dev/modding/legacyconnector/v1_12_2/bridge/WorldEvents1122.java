@@ -57,6 +57,25 @@ public final class WorldEvents1122 {
         return legacy != null ? legacy : Vanilla1122.airState();
     }
 
+    /** Native placement, removal and explicit legacy notifications all reach Level.sendBlockUpdated. */
+    public static void blockUpdated(Level level, net.minecraft.core.BlockPos at, net.minecraft.world.level.block.state.BlockState before,
+            net.minecraft.world.level.block.state.BlockState after, int flags) {
+        if (!World.mcc$anyListener) return;
+        World view = WorldBridge1122.wrap(level);
+        var listeners = view.mcc$listeners();
+        if (listeners.isEmpty()) return;
+        var position = pos(at);
+        var oldState = state(before);
+        var newState = before == after ? oldState : state(after);
+        for (var listener : listeners) {
+            try {
+                listener.notifyBlockUpdate(view, position, oldState, newState, flags);
+            } catch (RuntimeException | LinkageError e) {
+                dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 block update listener", listener, e);
+            }
+        }
+    }
+
     private static legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player(net.minecraft.world.entity.Entity e) {
         return e instanceof net.minecraft.world.entity.player.Player p && EntityBridge1122.wrap(p) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer l
                 ? l : null;

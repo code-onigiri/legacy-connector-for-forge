@@ -113,7 +113,10 @@ public final class EventBridge1122 {
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) -> {
             if (wants(PlayerEvent.ItemCraftedEvent.class) && player(e.getEntity()) != null) {
-                post(new PlayerEvent.ItemCraftedEvent(player(e.getEntity()), Stacks1122.fromModern(e.getCrafting()), null));
+                var matrix = e.getInventory() instanceof net.minecraft.world.inventory.CraftingContainer grid
+                        ? dev.modding.legacyconnector.v1_12_2.adapter.LegacyRecipes1122.craftMatrix(grid)
+                        : new dev.modding.legacyconnector.v1_12_2.gui.ModernInventory1122(e.getInventory());
+                post(new PlayerEvent.ItemCraftedEvent(player(e.getEntity()), Stacks1122.fromModern(e.getCrafting()), matrix));
             }
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent e) -> {

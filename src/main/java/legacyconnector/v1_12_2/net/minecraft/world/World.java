@@ -944,8 +944,12 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
 
     public boolean isBlockLoaded(BlockPos pos, boolean allowEmpty) {
         if (acc() == null || isOutsideBuildHeight(pos)) return false;
-        if (acc() instanceof ServerLevel sl) return sl.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
-        return acc().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return mcc$loaded(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private boolean mcc$loaded(int x, int z) {
+        // getChunkNow alone always returns null on a mod's worker thread, even for the chunk it just read.
+        return acc() instanceof ServerLevel sl ? dev.modding.legacyconnector.core.ReadyChunks.ready(sl, x, z) : acc().hasChunk(x, z);
     }
 
     public boolean isAreaLoaded(BlockPos center, int radius) {
@@ -977,8 +981,7 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
         if (acc() == null || y2 < acc().getMinBuildHeight() || y1 >= acc().getMaxBuildHeight()) return false;
         for (int cx = x1 >> 4; cx <= x2 >> 4; cx++) {
             for (int cz = z1 >> 4; cz <= z2 >> 4; cz++) {
-                boolean has = acc() instanceof ServerLevel sl ? sl.getChunkSource().getChunkNow(cx, cz) != null : acc().hasChunk(cx, cz);
-                if (!has) return false;
+                if (!mcc$loaded(cx, cz)) return false;
             }
         }
         return true;
@@ -1470,10 +1473,11 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
     // ------------------------------------------------------------------ updates and redstone
 
     public void notifyBlockUpdate(BlockPos pos, IBlockState oldState, IBlockState newState, int flags) {
-        for (IWorldEventListener l : mcc$listeners()) l.notifyBlockUpdate(this, pos, oldState, newState, flags);
         Level live = mcc$liveLevel();
-        if (live == null) return;
-        if (live instanceof ServerLevel sl && !sl.getServer().isSameThread()) return;
+        if (live == null || live instanceof ServerLevel sl && !sl.getServer().isSameThread()) {
+            for (IWorldEventListener l : mcc$listeners()) l.notifyBlockUpdate(this, pos, oldState, newState, flags);
+            return;
+        }
         live.sendBlockUpdated(modern(pos), StatesBridge1122.toModern(oldState), StatesBridge1122.toModern(newState), flags);
     }
 

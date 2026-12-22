@@ -179,7 +179,6 @@ public final class DeferredGenWrites {
         try{
         Object made = factory.apply(state);
         if (made == null){if(reserved)COUNT.decrementAndGet();return null;}
-        LOG.info("Stand-in tile entity {} made for the deferred block {} at {}", made.getClass().getName(), state.getBlock(), key);
         long durable = 0L;
         Object raced = tiles.putIfAbsent(key, made);
         if (raced != null){if(reserved){COUNT.decrementAndGet();}return raced;}
@@ -361,6 +360,10 @@ public final class DeferredGenWrites {
                     Map<BlockPos, BlockState> states = STATES.get(level);
                     if (states != null) states.remove(write.pos, write.state);
                 }
+                if (write.attach != null && !replaced(level, write)) {
+                    Map<BlockPos, Object> tiles = TILES.get(level);
+                    if (tiles != null) tiles.remove(write.pos);
+                }
                 return;
             }
         }
@@ -404,8 +407,8 @@ public final class DeferredGenWrites {
     /**
      * Keeps the pending writes of each level in a file of its own ({@code data/legacyconnector_deferred.nbt} in the dimension's folder):
      * saved with the level, restored when it loads. Without it a tree or a building that reached into a chunk nobody had generated yet was
-     * cut off for good once the server restarted before that chunk came. Only plain block and metadata writes are kept (no tile entity
-     * attachments, Beta interception writes keep their own store); the pending count bound applies when they are restored.
+     * cut off for good once the server restarted before that chunk came. 1.7.10 mod blocks may also need a tile to identify
+     * what was placed (GregTech ore species, for example). Beta interception writes keep their own store.
      */
     public static synchronized void install() {
         if (installed) return;
@@ -433,12 +436,27 @@ public final class DeferredGenWrites {
             var f = file(level);
             var palette = new java.util.LinkedHashMap<BlockState, Integer>();
             var data = new java.util.ArrayList<int[]>();
+            var tiles = new net.minecraft.nbt.ListTag();
             if (byChunk != null) {
                 for (Queue<Write> q : byChunk.values()) {
                     for (Write w : q) {
                         if (w.attach != null || w.durable != 0 || w.intercepted || w.meta == REDSTONE_UPDATE || (w.state == null && w.meta < 0)) continue;
                         int v = w.state != null ? palette.computeIfAbsent(w.state, k -> palette.size()) : -1 - w.meta;
                         data.add(new int[] {w.pos.getX(), w.pos.getY(), w.pos.getZ(), v});
+                        if (w.state != null && w.state.getBlock() instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyEntityHost
+                                && pendingState(level, w.pos) == w.state
+                                && standIn(level, w.pos) instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity tile) {
+                            var saved = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
+                            try {
+                                tile.writeToNBT(saved);
+                                saved.setInteger("x", w.pos.getX());
+                                saved.setInteger("y", w.pos.getY());
+                                saved.setInteger("z", w.pos.getZ());
+                                tiles.add(saved.mcc$modern());
+                            } catch (RuntimeException | LinkageError e) {
+                                LOG.warn("Could not save deferred tile at {}", w.pos, e);
+                            }
+                        }
                     }
                 }
             }
@@ -451,6 +469,7 @@ public final class DeferredGenWrites {
             var list = new net.minecraft.nbt.ListTag();
             for (BlockState st : palette.keySet()) list.add(net.minecraft.nbt.NbtUtils.writeBlockState(st));
             tag.put("palette", list);
+            if (!tiles.isEmpty()) tag.put("tiles", tiles);
             int[] flat = new int[data.size() * 4];
             for (int i = 0; i < data.size(); i++) System.arraycopy(data.get(i), 0, flat, i * 4, 4);
             tag.putIntArray("writes", flat);
@@ -480,8 +499,24 @@ public final class DeferredGenWrites {
                 Write w = v >= 0 ? (v < palette.length ? new Write(pos, palette[v], -1, null, false, 0L, "restored") : null)
                         : new Write(pos, null, -1 - v, null, false, 0L, "restored");
                 if (w == null) continue;
+                if (w.state != null) STATES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(pos, w.state);
+                else forget(level, pos);
                 queue(level, w, key(pos));
                 n++;
+            }
+            for (var entry : tag.getList("tiles", 10)) {
+                var saved = (net.minecraft.nbt.CompoundTag) entry;
+                var pos = new BlockPos(saved.getInt("x"), saved.getInt("y"), saved.getInt("z"));
+                if (pendingState(level, pos) == null) continue;
+                tile(level, pos, state -> {
+                    var te = TileEntityBridge.createAndLoad(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(saved));
+                    if (te != null) te.worldObj = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+                    return te;
+                }, be -> {
+                    if (be instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockEntity host
+                            && standIn(level, pos) instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity te)
+                        host.replaceLegacy(te);
+                });
             }
             SAVED.put(level, VERSION.get());
             LOG.info("Restored {} pending legacy generation writes of {}", n, level.dimension().location());

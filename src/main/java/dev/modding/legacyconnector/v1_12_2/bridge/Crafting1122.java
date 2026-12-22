@@ -21,6 +21,11 @@ import net.minecraft.world.item.crafting.RecipeType;
 public final class Crafting1122 {
     private Crafting1122() {}
 
+    /** Implemented by the native crafting table menu. Player and automation grids are not workbenches. */
+    public interface Workbench {
+        InventoryCrafting legacyconnector$workbenchGrid();
+    }
+
     private record Match(CraftingRecipe recipe, CraftingContainer container) {}
 
     private static final AbstractContainerMenu DUMMY_MENU = new AbstractContainerMenu(null, -1) {

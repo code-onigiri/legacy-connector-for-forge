@@ -149,6 +149,12 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
     }
 
     private void attach(TileEntity te, CompoundTag saved) {
+        // IC2 saves physical slots with a nine-column stride. Once attached, InvSlotReactor interprets
+        // those indices as the visible chamber layout instead. Restore before setWorldObj as in 1.7.10.
+        if (saved != null && te.getClass().getName().equals("ic2.core.block.reactor.tileentity.TileEntityNuclearReactorElectric")) {
+            te.readFromNBT(new NBTTagCompound(saved));
+            saved = null;
+        }
         te.mcc$host = this;
         te.xCoord = worldPosition.getX();
         te.yCoord = worldPosition.getY();

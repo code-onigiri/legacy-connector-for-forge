@@ -15,5 +15,6 @@ public abstract class ClientLevelBlockUpdate1710Mixin {
     @Inject(method = "sendBlockUpdated", at = @At("HEAD"))
     private void legacyconnector$blockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
         World.mcc$blockUpdated((Level) (Object) this, pos);
+        dev.modding.legacyconnector.v1_12_2.bridge.WorldEvents1122.blockUpdated((Level) (Object) this, pos, oldState, newState, flags);
     }
 }
