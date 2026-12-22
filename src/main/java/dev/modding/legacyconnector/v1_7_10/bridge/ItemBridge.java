@@ -1457,8 +1457,7 @@ public final class ItemBridge {
 
     public static void adoptInPlace(net.minecraft.world.item.ItemStack target, net.minecraft.world.item.ItemStack source) {
         if (target == source || target.isEmpty() || source.isEmpty()) return;
-        var access = (dev.modding.legacyconnector.mixin.ItemStackItemAccess) (Object) target;
-        access.legacyconnector$setItem(source.getItem());
+        CompatComponents.switchVariant(target, source.getItem());
         target.setTag(source.hasTag() ? source.getTag().copy() : null);
     }
 

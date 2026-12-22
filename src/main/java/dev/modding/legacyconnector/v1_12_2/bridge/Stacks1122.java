@@ -268,8 +268,7 @@ public final class Stacks1122 {
         CompatComponents.removeLegacyMeta(backing);
         net.minecraft.world.item.Item variant = ItemBridge1122.modern(item, meta);
         if (variant == null || variant == backing.getItem()) return;
-        var access = (dev.modding.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
-        access.legacyconnector$setItem(variant);
+        CompatComponents.switchVariant(backing, variant);
     }
 
     public static void touched(ItemStack view) {

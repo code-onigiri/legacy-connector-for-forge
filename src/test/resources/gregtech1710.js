@@ -1,5 +1,28 @@
 // Run via serverDevScript twice on a disposable GT5U 5.09.31 world. Stop the server between runs.
 (function () {
+    var utility = Java.type('gregtech.api.util.GT_Utility');
+    for (var mode = 0; mode <= 24; mode++) {
+        var circuit = utility.getIntegratedCircuit(mode);
+        var displayed = circuit.copy();
+        displayed.mcc$setCount(1);
+        if (circuit.mcc$count() !== 0 || circuit.getItemDamage() !== mode || displayed.getItemDamage() !== mode)
+            throw Error('lost circuit selector ' + mode);
+        displayed.mcc$setCount(0);
+        displayed.setItemDamage(24 - mode);
+        displayed.mcc$setCount(1);
+        if (displayed.getItemDamage() !== 24 - mode) throw Error('lost reprogrammed circuit ' + mode);
+    }
+    print('GregTech circuit selectors: OK');
+    var Items = Java.type('net.minecraft.world.item.Items');
+    var live = new (Java.type('net.minecraft.world.item.ItemStack'))(Items.OAK_LOG);
+    var view = Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack').mcc$wrap(live);
+    view.setItemDamage(2);
+    if (live.getItem() !== Items.BIRCH_LOG || view.getItemDamage() !== 2) throw Error('live log subtype did not change');
+    view.mcc$setCount(0);
+    view.setItemDamage(1);
+    view.mcc$setCount(1);
+    if (live.getItem() !== Items.SPRUCE_LOG || view.getItemDamage() !== 1) throw Error('revived log subtype did not change');
+    print('Live stack variants: OK');
     var level = server.overworld(), pos = new (Java.type('net.minecraft.core.BlockPos'))(1608, 220, 1608);
     var writes = Java.type('dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites');
     var World = Java.type('legacyconnector.v1_7_10.net.minecraft.world.World'), world = World.mcc$wrap(level);

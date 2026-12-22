@@ -212,10 +212,16 @@ public final class ItemStack {
             mcc$looseTag = getTagCompound();
             mcc$emptiedMeta = getItemDamage();
         }
+        boolean revive = count > 0 && mcc$stack.isEmpty() && mcc$emptiedMeta >= 0;
         mcc$stack.setCount(count);
+        if (revive && !mcc$stack.isEmpty()) {
+            int meta = mcc$emptiedMeta;
+            mcc$emptiedMeta = -1;
+            if (getItemDamage() != meta) mcc$setLegacyDamage(meta);
+        }
     }
 
-    /** The damage this view had when legacy code took its count to 0 (see {@link #mcc$setCount}); -1 otherwise. */
+    /** The damage retained or assigned at count zero (see {@link #mcc$setCount}); -1 otherwise. */
     private int mcc$emptiedMeta = -1;
 
     // ------------------------------------------------------------------ identity
@@ -303,6 +309,11 @@ public final class ItemStack {
                 mcc$deferredMeta = Math.max(0, damage);
                 return;
             }
+        }
+        // Non-consumed recipe catalysts (e.g. programmed circuits) are configured after setting the count to zero.
+        if (mcc$item != null && mcc$stack.isEmpty()) {
+            mcc$emptiedMeta = Math.max(0, damage);
+            return;
         }
         net.minecraft.world.item.ItemStack result = ItemBridge.withLegacyDamage(mcc$item, mcc$stack, Math.max(0, damage));
         if (mcc$wrapped && result != mcc$stack && !mcc$stack.isEmpty() && !result.isEmpty()) {
