@@ -92,7 +92,7 @@ public class WorldInfo {
         if (dev.modding.legacyconnector.v1_7_10.bridge.LegacyWorldPresets.hasOwnGenerator(mcc$overworldType)
                 && level.dimension() != Level.NETHER && level.dimension() != Level.END
                 && legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$registered(
-                        legacyconnector.v1_7_10.net.minecraft.world.WorldProvider.dimensionId(level.dimension()))) return mcc$overworldType;
+                        legacyconnector.v1_7_10.net.minecraft.world.WorldProvider.mcc$internalId(level.dimension()))) return mcc$overworldType;
         return WorldType.DEFAULT;
     }
 
