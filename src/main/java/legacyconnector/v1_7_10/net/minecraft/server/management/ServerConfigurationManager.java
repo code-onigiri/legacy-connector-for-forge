@@ -79,6 +79,7 @@ public class ServerConfigurationManager {
         var target = dev.modding.legacyconnector.v1_7_10.bridge.DimensionBridge.level(mcc$server.mcc$modern(), dimension);
         if (target == null) return;
         var sp = player.mcc$serverPlayer();
+        if (mcc$afterJoining(sp, () -> transferPlayerToDimension(player, dimension, teleporter))) return;
         var from = sp.serverLevel();
         double x = sp.getX(), z = sp.getZ();
         // 1.7.10 had no positions below 0, and teleporters search a mod dimension's column for ground without a lower bound
@@ -103,6 +104,25 @@ public class ServerConfigurationManager {
 
     /** Set while a legacy transfer runs: the dimension change events wait there until the player was placed. */
     public static final ThreadLocal<java.util.List<Runnable>> MCC_HELD_EVENTS = new ThreadLocal<>();
+
+    /** The player whose join event is being handled: it is not in the world's lists yet. */
+    public static final ThreadLocal<net.minecraft.server.level.ServerPlayer> MCC_JOINING = new ThreadLocal<>();
+
+    /**
+     * Puts {@code transfer} off until the player has joined the world, when a handler of the join event asks for it (Witchery sends players
+     * who are not spirit walking back out of its dream world). Done at once, the join that goes on after the event left the player in the
+     * lists of both worlds: the client got the chunks of the other one and the server crashed on leaving. Dropped if the player has moved on
+     * by then (handlers often ask again when the dimension change is over). False when the player is not joining.
+     */
+    public static boolean mcc$afterJoining(net.minecraft.server.level.ServerPlayer sp, Runnable transfer) {
+        if (MCC_JOINING.get() != sp) return false;
+        var level = sp.serverLevel();
+        var server = level.getServer();
+        server.tell(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
+            if (!sp.isRemoved() && sp.serverLevel() == level) transfer.run();
+        }));
+        return true;
+    }
 
     private static void mcc$placeAndSync(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
             net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel from, double x, double y, double z, float yaw) {

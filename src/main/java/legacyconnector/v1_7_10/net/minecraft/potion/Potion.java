@@ -63,8 +63,10 @@ public class Potion {
     protected Potion(int id, boolean isBadEffect, int liquidColor) {
         if (id >= 0 && id < potionTypes.length && potionTypes[id] != null) {
             // 1.7.10 let the later mod overwrite the slot (and checkers such as DragonAPI's then aborted the game); a free id keeps both
+            // from the end (an effect is saved with a byte id): the low ids are the ones other mods' configs name and Thaumcraft searches
+            // upwards for its own, which ended on Gadomancy's
             int free = Math.max(potionTypes.length, 32);
-            for (int i = 32; i < potionTypes.length; i++) {
+            for (int i = Math.min(potionTypes.length, 256) - 1; i >= 32; i--) {
                 if (potionTypes[i] == null) {
                     free = i;
                     break;

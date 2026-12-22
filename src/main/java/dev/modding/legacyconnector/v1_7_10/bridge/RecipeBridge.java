@@ -174,8 +174,24 @@ public final class RecipeBridge {
         if (recipe instanceof ShapedOreRecipe s) {
             addShapedSpec(s, s.getRecipeOutput(), s.mcc$args, overridesLogic(s, ShapedOreRecipe.class));
         } else if (recipe instanceof ShapelessOreRecipe s) {
-            if (s.getRecipeOutput() != null && java.util.Arrays.stream(s.mcc$args).noneMatch(java.util.Objects::isNull)) {
-                RECIPES.add(new Shapeless(owner(), s, s.getRecipeOutput().copy(), new ArrayList<>(List.of(s.mcc$args))));
+            if (s.getRecipeOutput() != null && s.mcc$ingredients().stream().noneMatch(java.util.Objects::isNull)) {
+                // read when the recipe is written: mods still change the ingredients of a recipe they have registered
+                RECIPES.add(new Shapeless(owner(), s, s.getRecipeOutput().copy(), new java.util.AbstractList<>() {
+                    @Override
+                    public java.util.Iterator<Object> iterator() {
+                        return s.mcc$ingredients().iterator();
+                    }
+
+                    @Override
+                    public Object get(int index) {
+                        return s.mcc$ingredients().get(index);
+                    }
+
+                    @Override
+                    public int size() {
+                        return s.mcc$ingredients().size();
+                    }
+                }));
             }
         } else if (recipe instanceof ShapedRecipes s) {
             int live = overridesLogic(s, ShapedRecipes.class) ? addCustom(s) : -1;

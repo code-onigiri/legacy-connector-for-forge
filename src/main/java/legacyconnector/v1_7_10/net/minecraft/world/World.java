@@ -1645,7 +1645,7 @@ public class World implements IBlockAccess {
     }
 
     public void notifyBlocksOfNeighborChange(int x, int y, int z, Block block) {
-        lvl().blockUpdated(pos(x, y, z), BlockBridge.modernBlock(block));
+        if (lvl() != null) lvl().blockUpdated(pos(x, y, z), BlockBridge.modernBlock(block));
     }
 
     public void notifyBlocksOfNeighborChange(int x, int y, int z, Block block, int skipSide) {
@@ -1670,6 +1670,7 @@ public class World implements IBlockAccess {
     }
 
     public void scheduleBlockUpdate(int x, int y, int z, Block block, int delay) {
+        if (lvl() == null) return;
         var modern = BlockBridge.modernBlock(block);
         lvl().scheduleTick(pos(x, y, z), modern, delay);
         // A vanilla plant's growth is its random tick now, which a scheduled tick does not run: legacy code scheduling one to
@@ -2297,6 +2298,7 @@ public class World implements IBlockAccess {
 
     public List selectEntitiesWithinAABB(Class type, AxisAlignedBB box, legacyconnector.v1_7_10.net.minecraft.command.IEntitySelector selector) {
         List<Entity> out = new ArrayList<>();
+        if (lvl() == null) return out;
         AABB modern = box.mcc$modern();
         for (var e : lvl().getEntities((net.minecraft.world.entity.Entity) null, modern, World::visibleToLegacy)) {
             if (e instanceof dev.modding.legacyconnector.core.host.LegacyPartEntity) continue; // only the query below knew the parts of multi-part entities
@@ -2308,6 +2310,7 @@ public class World implements IBlockAccess {
 
     public List getEntitiesWithinAABBExcludingEntity(Entity except, AxisAlignedBB box) {
         List<Entity> out = new ArrayList<>();
+        if (lvl() == null) return out;
         var exceptModern = except == null ? null : except.mcc$entity();
         for (var e : lvl().getEntities(exceptModern, box.mcc$modern(), World::visibleToLegacy)) {
             if (e instanceof dev.modding.legacyconnector.core.host.LegacyPartEntity part && (part.getParent() == exceptModern || part.legacy() == except || !part.stands())) continue;
@@ -2358,6 +2361,7 @@ public class World implements IBlockAccess {
     }
 
     public boolean checkNoEntityCollision(AxisAlignedBB box, Entity except) {
+        if (lvl() == null) return true; // a mod's own world without a level holds no modern entities (BlockRenderer6343 places machines in one)
         var exceptModern = except == null ? null : except.mcc$entity();
         return lvl().isUnobstructed(exceptModern, net.minecraft.world.phys.shapes.Shapes.create(box.mcc$modern()));
     }
@@ -2450,13 +2454,13 @@ public class World implements IBlockAccess {
     public long getTotalWorldTime() {
         var info = mcc$modInfo();
         if (info != null) return info.getWorldTotalTime();
-        return lvl().getLevelData().getGameTime();
+        return lvl() == null ? 0 : lvl().getLevelData().getGameTime();
     }
 
     public long getWorldTime() {
         var info = mcc$modInfo();
         if (info != null) return info.getWorldTime();
-        return lvl().getLevelData().getDayTime();
+        return lvl() == null ? 0 : lvl().getLevelData().getDayTime();
     }
 
     public void setWorldTime(long time) {
@@ -3119,7 +3123,8 @@ public class World implements IBlockAccess {
     // ------------------------------------------------------------------ helpers used by other shims
 
     public int mcc$maxBuildHeight() {
-        return lvl().getMaxBuildHeight();
+        LevelAccessor level = lvl();
+        return level == null ? mcc$buildTop() : level.getMaxBuildHeight(); // a mod's own world (BlockRenderer6343's previews) has no level
     }
 
     public void mcc$playPlaceSound(Block block, int x, int y, int z) {

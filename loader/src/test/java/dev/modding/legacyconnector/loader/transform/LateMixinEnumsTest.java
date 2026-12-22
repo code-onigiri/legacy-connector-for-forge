@@ -50,6 +50,41 @@ class LateMixinEnumsTest {
         assertEquals(Set.of("MixinBOPBlocks", "bop.Second"), LateMixinEnums.unconditional(List.of(mixins())));
     }
 
+    /** Gadomancy's getMixins: a mod check around a client check and two mixins for both sides. */
+    private static ClassNode loader(int modJump) {
+        ClassNode node = new ClassNode();
+        node.name = "example/LateMixins";
+        node.superName = "java/lang/Object";
+        node.interfaces.add("legacyconnector/v1_7_10/com/gtnewhorizon/gtnhmixins/ILateMixinLoader");
+        MethodNode get = new MethodNode(Opcodes.ACC_PUBLIC, "getMixins", "(Ljava/util/Set;)Ljava/util/List;", null, null);
+        var end = new org.objectweb.asm.Label();
+        var common = new org.objectweb.asm.Label();
+        get.visitLdcInsn("Thaumcraft");
+        get.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/Set", "contains", "(Ljava/lang/Object;)Z", true);
+        get.visitJumpInsn(modJump, end);
+        get.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "legacyconnector/v1_7_10/cpw/mods/fml/relauncher/Side", "isClient", "()Z", false);
+        get.visitJumpInsn(Opcodes.IFEQ, common);
+        add(get, "MixinRenderer");
+        get.visitLabel(common);
+        add(get, "MixinConfigBlocks");
+        add(get, "MixinEnumGolemType");
+        get.visitLabel(end);
+        get.visitInsn(Opcodes.ARETURN);
+        node.methods.add(get);
+        return node;
+    }
+
+    private static void add(MethodNode method, String mixin) {
+        method.visitLdcInsn(mixin);
+        method.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/List", "add", "(Ljava/lang/Object;)Z", true);
+    }
+
+    @Test
+    void aListBuiltInCodeIsReadWhenOnlyModsAndTheSideDecide() {
+        assertEquals(Set.of("MixinConfigBlocks", "MixinEnumGolemType"), LateMixinEnums.unconditional(List.of(loader(Opcodes.IFEQ))));
+        assertEquals(Set.of(), LateMixinEnums.unconditional(List.of(loader(Opcodes.IFNE))));
+    }
+
     @Test
     void theyJoinTheConfigOfTheirOwnPackage() {
         ClassNode mixin = new ClassNode();

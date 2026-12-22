@@ -13,9 +13,10 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 /**
- * GTNH's mods list their late mixins (those on other mods' classes) in an enum of {@code MixinBuilder}s instead of the config's json. The enum
- * is read here, not run: an entry whose builder only names mixins, required mods and the late phase applies whenever those mods are there, so its
- * mixins can join the config. GT New Horizons' core mod registers Biomes O' Plenty's fences this way and its recipes stop without them.
+ * GTNH's mods list their late mixins (those on other mods' classes) in an enum of {@code MixinBuilder}s, or build the list in
+ * {@code ILateMixinLoader.getMixins}, instead of the config's json. Both are read here, not run: an entry that only names mixins, required
+ * mods and the late phase applies whenever those mods are there, so its mixins can join the config. GT New Horizons' core mod registers
+ * Biomes O' Plenty's fences this way and its recipes stop without them.
  */
 final class LateMixinEnums {
     private static final String BUILDERS = "com/gtnewhorizon/gtnhmixins/builders/";
@@ -29,9 +30,50 @@ final class LateMixinEnums {
     static Set<String> unconditional(Collection<ClassNode> classes) {
         Set<String> out = new HashSet<>();
         for (ClassNode node : classes) {
+            for (var method : node.methods) {
+                if (node.interfaces.stream().anyMatch(i -> i.endsWith("com/gtnewhorizon/gtnhmixins/ILateMixinLoader"))
+                        && method.name.equals("getMixins") && method.desc.equals("(Ljava/util/Set;)Ljava/util/List;")) out.addAll(readList(method));
+            }
             if (!"java/lang/Enum".equals(node.superName)) continue;
             for (var method : node.methods) {
                 if (method.name.equals("<clinit>")) read(node, method, out);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * {@code getMixins} as a list filled by {@code add("name")} calls (Gadomancy's, which adds a golem type to Thaumcraft's enum). Only the
+     * questions whether a mod is there and whether this is the client may decide what is added; anything else leaves the whole list out.
+     */
+    private static List<String> readList(org.objectweb.asm.tree.MethodNode method) {
+        List<String> out = new ArrayList<>();
+        Set<org.objectweb.asm.tree.LabelNode> client = new HashSet<>();
+        String constant = null, question = null;
+        for (var insn : method.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.LabelNode label) {
+                client.remove(label);
+            } else if (insn instanceof LdcInsnNode ldc) {
+                constant = ldc.cst instanceof String s ? s : null;
+            } else if (insn instanceof MethodInsnNode call) {
+                String name = call.owner.substring(call.owner.lastIndexOf('/') + 1) + "." + call.name;
+                switch (name) {
+                    case "List.add", "ArrayList.add" -> {
+                        if (constant == null) return List.of();
+                        if (client.isEmpty()) out.add(constant);
+                    }
+                    case "Set.contains", "Side.isClient" -> question = name;
+                    case "ArrayList.<init>", "FMLLaunchHandler.side" -> {}
+                    default -> {
+                        return List.of();
+                    }
+                }
+                constant = null;
+            } else if (insn instanceof org.objectweb.asm.tree.JumpInsnNode jump) {
+                // "if (question) { ... }" and nothing else: no negation, no else, no loop
+                if (jump.getOpcode() != Opcodes.IFEQ || question == null || method.instructions.indexOf(jump.label) < method.instructions.indexOf(jump)) return List.of();
+                if (question.equals("Side.isClient")) client.add(jump.label);
+                question = null;
             }
         }
         return out;

@@ -13,6 +13,14 @@ import dev.modding.legacyconnector.v1_7_10.client.ClientGui;
 public class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
 
+    /** Phantom: the game's render thread (profilers sample it: sparkNH). */
+    @Deprecated
+    private Thread mcThread;
+
+    public static Thread mcc$get$mcThread(Minecraft m) {
+        return ((dev.modding.legacyconnector.mixin.MinecraftThreadAccess) mc()).legacyconnector$gameThread();
+    }
+
     @Deprecated
     public WorldClient theWorld;
     @Deprecated

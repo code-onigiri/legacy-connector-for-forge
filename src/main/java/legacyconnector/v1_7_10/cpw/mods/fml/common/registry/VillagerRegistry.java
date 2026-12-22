@@ -77,7 +77,11 @@ public class VillagerRegistry {
         VillagerBridge.registerCreationHandler(handler);
     }
 
+    /** Forge's private map of the registered handlers, which mods read through an accessor (MobsInfo lists the mods that add trades). */
+    private final com.google.common.collect.Multimap<Integer, IVillageTradeHandler> tradeHandlers = com.google.common.collect.ArrayListMultimap.create();
+
     public void registerVillageTradeHandler(int villagerId, IVillageTradeHandler handler) {
+        tradeHandlers.put(villagerId, handler);
         VillagerBridge.registerTradeHandler(villagerId, handler);
     }
 

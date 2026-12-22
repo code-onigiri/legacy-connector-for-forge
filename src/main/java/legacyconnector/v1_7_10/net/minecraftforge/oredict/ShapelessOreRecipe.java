@@ -33,10 +33,60 @@ public class ShapelessOreRecipe implements IRecipe {
         }
     }
 
+    /**
+     * Forge handed out its own list, and mods add and remove ingredients in it (Avaritia's catalyst, whose singularities Eternal Singularity
+     * takes over). Ore names are resolved for each caller, so the list is a copy that becomes the recipe's own once it is changed.
+     */
     public java.util.ArrayList<Object> getInput() {
-        java.util.ArrayList<Object> out = new java.util.ArrayList<>();
-        for (Object o : input) out.add(o instanceof String name ? OreDictionary.getOres(name) : o);
+        java.util.ArrayList<Object> changed = mcc$changed;
+        if (changed != null) return changed;
+        java.util.ArrayList<Object> resolved = new java.util.ArrayList<>(input.size());
+        for (Object o : input) resolved.add(o instanceof String name ? OreDictionary.getOres(name) : o);
+        return new Ingredients(resolved);
+    }
+
+    private Ingredients mcc$changed;
+
+    /**
+     * The ingredients as they are now, ore names as names: what the recipe is translated from. A subclass that hands this class none and keeps
+     * its own answers with {@link #getInput()} (GT New Horizons' core mod registers over a thousand recipes that way).
+     */
+    public java.util.List<Object> mcc$ingredients() {
+        java.util.List<Object> current = mcc$changed;
+        if (current == null && mcc$args.length == 0) current = getInput();
+        if (current == null) return java.util.Arrays.asList(mcc$args);
+        java.util.List<Object> out = new java.util.ArrayList<>(current.size());
+        for (Object o : current) {
+            String name = OreDictionary.oreNameOf(o);
+            out.add(name != null ? name : o);
+        }
         return out;
+    }
+
+    /** Every way to change it is overridden ({@code removeIf}, {@code replaceAll} and {@code sort} do not go through the others). */
+    private final class Ingredients extends java.util.ArrayList<Object> {
+        Ingredients(java.util.Collection<Object> resolved) {
+            super(resolved);
+        }
+
+        private void changed() {
+            mcc$changed = this;
+            mcc$resolved = null;
+        }
+
+        @Override public boolean add(Object o) { changed(); return super.add(o); }
+        @Override public void add(int index, Object o) { changed(); super.add(index, o); }
+        @Override public boolean addAll(java.util.Collection<?> c) { changed(); return super.addAll(c); }
+        @Override public boolean addAll(int index, java.util.Collection<?> c) { changed(); return super.addAll(index, c); }
+        @Override public Object set(int index, Object o) { changed(); return super.set(index, o); }
+        @Override public Object remove(int index) { changed(); return super.remove(index); }
+        @Override public boolean remove(Object o) { changed(); return super.remove(o); }
+        @Override public boolean removeAll(java.util.Collection<?> c) { changed(); return super.removeAll(c); }
+        @Override public boolean retainAll(java.util.Collection<?> c) { changed(); return super.retainAll(c); }
+        @Override public boolean removeIf(java.util.function.Predicate<? super Object> p) { changed(); return super.removeIf(p); }
+        @Override public void replaceAll(java.util.function.UnaryOperator<Object> op) { changed(); super.replaceAll(op); }
+        @Override public void sort(java.util.Comparator<? super Object> c) { changed(); super.sort(c); }
+        @Override public void clear() { changed(); super.clear(); }
     }
 
     @Override
@@ -46,7 +96,7 @@ public class ShapelessOreRecipe implements IRecipe {
 
     @Override
     public int getRecipeSize() {
-        return mcc$args.length;
+        return mcc$changed != null ? mcc$changed.size() : mcc$args.length;
     }
 
     @Override
@@ -62,7 +112,8 @@ public class ShapelessOreRecipe implements IRecipe {
         long stamp = OreDictionary.mcc$stamp();
         java.util.List<Object> list = mcc$resolved;
         if (list == null || mcc$resolvedAt != stamp) {
-            list = java.util.Collections.unmodifiableList(getInput());
+            list = new java.util.ArrayList<>(getInput());
+            list.replaceAll(o -> OreDictionary.oreNameOf(o) != null ? OreDictionary.getOres(OreDictionary.oreNameOf(o)) : o);
             mcc$resolved = list;
             mcc$resolvedAt = stamp;
         }
