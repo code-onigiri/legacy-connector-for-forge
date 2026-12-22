@@ -50,7 +50,7 @@ public final class Hierarchy {
     private static final String[] RUNTIME_LIBRARIES = {"java/", "javax/", "jdk/", "sun/", "com/google/", "io/netty/", "org/apache/",
             "com/mojang/", "org/lwjgl/", "gnu/trove/", "it/unimi/", "org/slf4j/", "com/typesafe/", "org/objectweb/", "net/minecraft/",
             "net/minecraftforge/", "net/neoforged/", "org/joml/", "paulscode/", "com/ibm/icu/", "org/openjdk/nashorn/", "oshi/", "dev/modding/legacyconnector/",
-            "scala/", "akka/", "javax/vecmath/", "LZMA/", "argo/"};
+            "scala/", "akka/", "javax/vecmath/", "LZMA/", "argo/", "xyz/wagyourtail/jvmdg/"};
 
     /**
      * True only for a class that cannot exist at runtime: not in any legacy jar, the shim, the synthesized API or a
@@ -61,21 +61,9 @@ public final class Hierarchy {
         // Bundled copies are removed because NeoForge provides them in another module layer.
         if (LegacyJarTransformer.isPlatformLibrary(name)) return false;
         for (String p : RUNTIME_LIBRARIES) if (name.startsWith(p)) return false;
-        if (nestedLibraryClasses.contains(name)) return false;
         // classes of addons that patch legacy classes (LegacyClassPatcher): the patched code calls them, and the addon is a loaded mod
         if (AddonClassPatchers.providesClass(name)) return false;
         return find(name) == null;
-    }
-
-    private static volatile java.util.Set<String> nestedLibraryClasses = java.util.Set.of();
-
-    /** Classes of a library that a legacy jar nests and the loader hands to the game (JVM Downgrader's runtime); set before the translation. */
-    public static void nestedLibraryClasses(java.util.Set<String> names) {
-        nestedLibraryClasses = java.util.Set.copyOf(names);
-    }
-
-    public static java.util.Set<String> nestedLibraryClasses() {
-        return nestedLibraryClasses;
     }
 
     private java.util.Set<String> bundledElsewhere = java.util.Set.of();

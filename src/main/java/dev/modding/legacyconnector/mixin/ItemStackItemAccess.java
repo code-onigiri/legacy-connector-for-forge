@@ -1,5 +1,6 @@
 package dev.modding.legacyconnector.mixin;
 
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,4 +13,8 @@ public interface ItemStackItemAccess {
     @Mutable
     @Accessor("item")
     void legacyconnector$setItem(Item item);
+
+    @Mutable
+    @Accessor(value = "delegate", remap = false)
+    void legacyconnector$setDelegate(Holder.Reference<Item> delegate);
 }

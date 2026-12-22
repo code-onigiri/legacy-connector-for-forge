@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
+import legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidContainerRegistry.FluidContainerData;
 import legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry;
 import legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidTankInfo;
 import legacyconnector.v1_7_10.net.minecraftforge.fluids.IFluidContainerItem;
@@ -32,7 +33,6 @@ import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidType;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
-import net.minecraftforge.fluids.capability.templates.FluidHandlerItemStack;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import dev.modding.legacyconnector.core.Ids;
 import dev.modding.legacyconnector.core.registry.LegacyRegistrar;
@@ -63,6 +63,12 @@ public final class FluidBridge {
     /** The legacy name of each modern fluid in {@link #MODERN} (the first one registered under it). */
     private static final Map<Fluid, String> NAMES = new java.util.IdentityHashMap<>();
 
+    // Bucket capability lookups can precede register(). Never create a second legacy water or lava mirror.
+    static {
+        MODERN.put("water", net.minecraft.world.level.material.Fluids.WATER);
+        MODERN.put("lava", net.minecraft.world.level.material.Fluids.LAVA);
+    }
+
     private FluidBridge() {}
 
     /** The modern fluid of every registered legacy fluid, by legacy name (a copy). */
@@ -74,14 +80,6 @@ public final class FluidBridge {
     public static synchronized void register() {
         for (var e : FluidRegistry.getRegisteredFluids().entrySet()) {
             String name = e.getKey();
-            if (name.equals("water")) {
-                MODERN.put(name, net.minecraft.world.level.material.Fluids.WATER);
-                continue;
-            }
-            if (name.equals("lava")) {
-                MODERN.put(name, net.minecraft.world.level.material.Fluids.LAVA);
-                continue;
-            }
             if (MODERN.containsKey(name)) continue;
             try {
                 var legacy = e.getValue();
@@ -93,6 +91,8 @@ public final class FluidBridge {
                 Fluid modern = new LegacyModernFluid(type);
                 LegacyRegistrar.register(BuiltInRegistries.FLUID, id, modern);
                 MODERN.put(name, modern);
+                // Keep the old registry ID readable in saves, but exchange native milk with buckets.
+                if ("milk".equals(name) && ForgeMod.MILK.isPresent()) MODERN.put(name, ForgeMod.MILK.get());
             } catch (RuntimeException | LinkageError ex) {
                 LOG.warn("Could not register the modern fluid of {}", name, ex);
             }
@@ -111,7 +111,8 @@ public final class FluidBridge {
     public static synchronized FluidStack toModern(legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack stack) {
         if (stack == null || stack.amount <= 0 || stack.getFluid() == null) return FluidStack.EMPTY;
         Fluid fluid = MODERN.get(stack.getFluid().getName());
-        return fluid == null ? FluidStack.EMPTY : new FluidStack(fluid, stack.amount);
+        if (fluid == null) return FluidStack.EMPTY;
+        return stack.tag == null ? new FluidStack(fluid, stack.amount) : new FluidStack(fluid, stack.amount, stack.tag.mcc$modern());
     }
 
     /**
@@ -121,7 +122,10 @@ public final class FluidBridge {
     public static legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack fromModern(FluidStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         var legacy = legacyFor(stack.getFluid());
-        return legacy == null ? null : new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount());
+        if (legacy == null) return null;
+        var tag = stack.getTag();
+        return new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount(),
+                tag == null ? null : new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(tag));
     }
 
     /**
@@ -279,7 +283,8 @@ public final class FluidBridge {
         if (container == null || container.getItem() == null || container.getItem() instanceof IFluidContainerItem) return null;
         var modern = container.mcc$modern();
         if (modern == null || modern.isEmpty()) return null;
-        return modern.copyWithCount(1).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null);
+        var handler = modern.copyWithCount(1).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null);
+        return handler instanceof ItemHandler ? null : handler;
     }
 
     /** The fluid a modern filled container holds (one tank), as a legacy stack, or null. */
@@ -325,29 +330,34 @@ public final class FluidBridge {
 
     // ------------------------------------------------------------------ capabilities
 
-    public static void registerCapabilities(net.minecraftforge.eventbus.api.IEventBus gameBus) {
-        gameBus.addGenericListener(net.minecraft.world.level.block.entity.BlockEntity.class, (AttachCapabilitiesEvent<net.minecraft.world.level.block.entity.BlockEntity> event) -> {
-            if (!(event.getObject() instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockEntity be)) return;
-            event.addCapability(new ResourceLocation("legacyconnector", "fluid_1710"), new ICapabilityProvider() {
-                @Override
-                public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, Direction side) {
-                    if (cap != ForgeCapabilities.FLUID_HANDLER) return LazyOptional.empty();
-                    var handler = forTile(be.legacy(), side);
-                    return handler == null ? LazyOptional.empty() : LazyOptional.of(() -> handler).cast();
-                }
-            });
-        });
-        gameBus.addGenericListener(ItemStack.class, (AttachCapabilitiesEvent<ItemStack> event) -> {
-            ItemStack stack = event.getObject();
-            if (!(stack.getItem() instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyItemHolder holder)) return;
-            if (!(holder.legacyItem() instanceof IFluidContainerItem container)) return;
-            event.addCapability(new ResourceLocation("legacyconnector", "fluid_item_1710"), new ICapabilityProvider() {
-                @Override
-                public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, Direction side) {
-                    if (cap != ForgeCapabilities.FLUID_HANDLER_ITEM) return LazyOptional.empty();
-                    return LazyOptional.of(() -> new ItemHandler(container, stack)).cast();
-                }
-            });
+    // Registry-only cells change item or metadata as a unit. Index both ends without
+    // calling the registry's modern fallback from inside the capability.
+    private static final Map<Object, java.util.Collection<FluidContainerData>> CONTAINERS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final ResourceLocation ITEM_CAP = new ResourceLocation("legacyconnector", "fluid_item_1710");
+
+    public static void registerContainer(FluidContainerData data) {
+        var filled = data.filledContainer.getItem();
+        if (filled == null) return;
+        CONTAINERS.computeIfAbsent(filled, k -> new java.util.concurrent.ConcurrentLinkedQueue<>()).add(data);
+        var empty = data.emptyContainer == null ? null : data.emptyContainer.getItem();
+        if (empty != null && empty != filled)
+            CONTAINERS.computeIfAbsent(empty, k -> new java.util.concurrent.ConcurrentLinkedQueue<>()).add(data);
+    }
+
+    public static void onAttachItemCapabilities(AttachCapabilitiesEvent<ItemStack> event) {
+        var stack = event.getObject();
+        // A native bottle's potion data isn't present until after capability attachment.
+        if (stack.getItem() instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyItemHolder holder) {
+            var item = holder.legacyItem();
+            if (item == null || !(item instanceof IFluidContainerItem) && !CONTAINERS.containsKey(item)) return;
+        }
+        event.addCapability(ITEM_CAP, new ICapabilityProvider() {
+            @Override
+            public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, Direction side) {
+                if (cap != ForgeCapabilities.FLUID_HANDLER_ITEM || stack.isEmpty()) return LazyOptional.empty();
+                var handler = new ItemHandler(stack);
+                return handler.getTankCapacity(0) > 0 ? LazyOptional.of(() -> handler).cast() : LazyOptional.empty();
+            }
         });
     }
 
@@ -391,13 +401,13 @@ public final class FluidBridge {
         @Override
         public FluidStack drain(FluidStack resource, FluidAction action) {
             var current = tank.getFluid();
-            if (current == null || current.amount <= 0 || toModern(current).getFluid() != resource.getFluid()) return FluidStack.EMPTY;
+            if (resource.isEmpty() || current == null || current.amount <= 0 || !toModern(current).isFluidEqual(resource)) return FluidStack.EMPTY;
             return toModern(tank.drain(resource.getAmount(), action.execute()));
         }
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            return toModern(tank.drain(maxDrain, action.execute()));
+            return maxDrain <= 0 ? FluidStack.EMPTY : toModern(tank.drain(maxDrain, action.execute()));
         }
     }
 
@@ -442,6 +452,7 @@ public final class FluidBridge {
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
+            if (maxDrain <= 0) return FluidStack.EMPTY;
             FluidTankInfo[] info = tile.getTankInfo(from);
             if (info != null) {
                 for (FluidTankInfo i : info) {
@@ -454,7 +465,34 @@ public final class FluidBridge {
         }
     }
 
-    private record ItemHandler(IFluidContainerItem item, ItemStack stack) implements IFluidHandlerItem {
+    private static final class ItemHandler implements IFluidHandlerItem {
+        private ItemStack stack;
+        private IFluidContainerItem item;
+        private FluidContainerData registered;
+
+        ItemHandler(ItemStack stack) {
+            setContainer(stack);
+        }
+
+        private void setContainer(ItemStack value) {
+            stack = value;
+            registered = null;
+            item = null;
+            if (stack.isEmpty()) return;
+            var view = legacy();
+            var type = view.getItem();
+            if (type instanceof IFluidContainerItem dynamic && dynamic.getCapacity(view) > 0) {
+                item = dynamic;
+                return;
+            }
+            for (var data : CONTAINERS.getOrDefault(type, java.util.List.of())) {
+                if (data.fluid.amount > 0 && (data.filledContainer.isItemEqual(view) || view.isItemEqual(data.emptyContainer))) {
+                    registered = data;
+                    break;
+                }
+            }
+        }
+
         private legacyconnector.v1_7_10.net.minecraft.item.ItemStack legacy() {
             return legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack);
         }
@@ -471,26 +509,45 @@ public final class FluidBridge {
 
         @Override
         public FluidStack getFluidInTank(int tank) {
-            return toModern(item.getFluid(legacy()));
+            if (stack.isEmpty()) return FluidStack.EMPTY;
+            if (item != null) return toModern(item.getFluid(legacy().copy()));
+            return registered != null && registered.filledContainer.isItemEqual(legacy()) ? toModern(registered.fluid) : FluidStack.EMPTY;
         }
 
         @Override
         public int getTankCapacity(int tank) {
-            return item.getCapacity(legacy());
+            if (stack.isEmpty()) return 0;
+            return item != null ? item.getCapacity(legacy()) : registered == null ? 0 : registered.fluid.amount;
         }
 
         @Override
         public boolean isFluidValid(int tank, FluidStack s) {
-            return true;
+            if (s.isEmpty() || stack.isEmpty()) return false;
+            if (item != null) return fill(s, FluidAction.SIMULATE) > 0 || getFluidInTank(tank).isFluidEqual(s);
+            return entryFor(s) != null || getFluidInTank(tank).isFluidEqual(s);
+        }
+
+        private FluidContainerData entryFor(FluidStack resource) {
+            var view = legacy();
+            for (var data : CONTAINERS.getOrDefault(view.getItem(), java.util.List.of())) {
+                if (data.fluid.amount > 0 && view.isItemEqual(data.emptyContainer) && toModern(data.fluid).isFluidEqual(resource)) return data;
+            }
+            return null;
         }
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
-            var legacy = fromModern(resource);
-            if (legacy == null) return 0;
-            var l = legacy();
-            int filled = item.fill(l, legacy, action.execute());
-            return filled;
+            if (stack.getCount() != 1 || resource.isEmpty()) return 0;
+            if (item != null) {
+                var fluid = fromModern(resource);
+                if (fluid == null) return 0;
+                // Some legacy containers write NBT or swap items even when doFill is false.
+                return item.fill(action.execute() ? legacy() : legacy().copy(), fluid, action.execute());
+            }
+            var data = entryFor(resource);
+            if (data == null || resource.getAmount() < data.fluid.amount) return 0;
+            if (action.execute()) setContainer(data.filledContainer.copy().mcc$modern());
+            return data.fluid.amount;
         }
 
         @Override
@@ -502,9 +559,12 @@ public final class FluidBridge {
 
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
-            var l = legacy();
-            var drained = item.drain(l, maxDrain, action.execute());
-            return toModern(drained);
+            if (stack.getCount() != 1 || maxDrain <= 0) return FluidStack.EMPTY;
+            if (item != null) return toModern(item.drain(action.execute() ? legacy() : legacy().copy(), maxDrain, action.execute()));
+            var held = getFluidInTank(0);
+            if (held.isEmpty() || maxDrain < held.getAmount()) return FluidStack.EMPTY;
+            if (action.execute()) setContainer(registered.emptyContainer == null ? ItemStack.EMPTY : registered.emptyContainer.copy().mcc$modern());
+            return held;
         }
     }
 

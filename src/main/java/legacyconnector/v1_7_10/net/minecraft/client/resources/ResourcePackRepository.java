@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.DynamicTexture;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager;
+import legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.server.packs.repository.Pack;
 import dev.modding.legacyconnector.v1_7_10.client.LegacyResourcePacks;
@@ -22,10 +23,7 @@ import dev.modding.legacyconnector.v1_7_10.client.LegacyResourcePacks;
  */
 public class ResourcePackRepository {
     public static final ResourcePackRepository INSTANCE = new ResourcePackRepository();
-
-    /** The game's .mcmeta reader, the one {@code Minecraft.metadataSerializer_} holds too (GregTech registers its section types through this field). */
-    public final legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer rprMetadataSerializer =
-            new legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer();
+    public final IMetadataSerializer rprMetadataSerializer = IMetadataSerializer.mcc$CLIENT;
 
     private List repositoryEntriesAll = new ArrayList();
     private List repositoryEntries = new ArrayList();

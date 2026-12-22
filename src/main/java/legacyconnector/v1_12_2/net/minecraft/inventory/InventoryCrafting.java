@@ -55,6 +55,16 @@ public class InventoryCrafting implements IInventory {
         return ItemStackHelper.getAndRemove(stackList, index);
     }
 
+    /** Refresh a recipe view without notifying its container and recursively looking up the same recipe. */
+    public void mcc$read(net.minecraft.world.inventory.CraftingContainer input) {
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                stackList.set(x + y * inventoryWidth, dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(
+                        input.getItem(x + y * input.getWidth())));
+            }
+        }
+    }
+
     @Override
     public void setInventorySlotContents(int index, ItemStack stack) {
         stackList.set(index, stack);

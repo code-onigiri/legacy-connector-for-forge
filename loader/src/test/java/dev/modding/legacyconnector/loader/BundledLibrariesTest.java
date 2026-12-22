@@ -2,8 +2,6 @@ package dev.modding.legacyconnector.loader;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.modding.legacyconnector.loader.transform.Hierarchy;
-import dev.modding.legacyconnector.loader.shim.ShimIndex;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -18,38 +16,6 @@ class BundledLibrariesTest {
 
     @TempDir
     Path tempDir;
-
-    // GTNHextLib nests both builds
-    @Test
-    void picksTheJava17BuildOfANestedJvmDowngraderRuntime() throws IOException {
-        String dir = "META-INF/falsepatternlib_repo/xyz/wagyourtail/jvmdowngrader/jvmdowngrader-java-api/2.0.1/";
-        Path jar = tempDir.resolve("gtnhextlib-like.jar");
-        try (JarOutputStream zip = new JarOutputStream(Files.newOutputStream(jar))) {
-            for (String v : new String[] {"8", "17"}) {
-                zip.putNextEntry(new ZipEntry(dir + "jvmdowngrader-java-api-2.0.1-downgraded-" + v + ".jar"));
-                zip.closeEntry();
-            }
-        }
-
-        try (var zip = new java.util.zip.ZipFile(jar.toFile())) {
-            assertEquals(dir + "jvmdowngrader-java-api-2.0.1-downgraded-17.jar", BundledLibraries.jvmDowngraderRuntime(zip));
-        }
-    }
-
-    // a class taken for absent is translated into a throw of NoClassDefFoundError, although its jar is loaded
-    @Test
-    void classesOfANestedLibraryAreNotAbsent() {
-        String record = "xyz/wagyourtail/jvmdg/j16/stub/java_base/J_L_Record";
-        var hierarchy = new Hierarchy(ShimIndex.empty(), getClass().getClassLoader());
-        assertTrue(hierarchy.isAbsent(record));
-
-        Hierarchy.nestedLibraryClasses(Set.of(record));
-        try {
-            assertFalse(hierarchy.isAbsent(record));
-        } finally {
-            Hierarchy.nestedLibraryClasses(Set.of());
-        }
-    }
 
     private static byte[] jarOf(String... names) throws IOException {
         var bytes = new java.io.ByteArrayOutputStream();

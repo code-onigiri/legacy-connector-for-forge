@@ -317,6 +317,19 @@ public final class CoremodSitesGame1122 {
     /** EnchantmentHelper.removeIncompatible: the hook removes the entries that cannot go with the chosen one. Values: the list, the chosen entry. */
     public static final Site REMOVE_INCOMPATIBLE = CoremodSites.site("incompatible enchantments removed", new Class<?>[] {List.class, ENCHANTMENT_DATA},
             HELPER + "func_185282_a(Ljava/util/List;Lnet/minecraft/enchantment/EnchantmentData;)V#replace:next()Ljava/lang/Object;").returns(void.class);
+    private static final String READ_ENCHANTMENTS = "#after:invokevirtual net/minecraft/item/ItemStack.func_77986_q()Lnet/minecraft/nbt/NBTTagList;";
+    public static final Site TOOLTIP_ENCHANTMENTS = CoremodSites.site("tooltip enchantments", new Class<?>[] {NBT_LIST, ITEM_STACK},
+            MC + "item/ItemStack.func_82840_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/client/util/ITooltipFlag;)Ljava/util/List;"
+                    + READ_ENCHANTMENTS).returns(NBT_LIST);
+    public static final Site ITERATED_ENCHANTMENTS = CoremodSites.site("enchantments applied to an entity", new Class<?>[] {NBT_LIST, ITEM_STACK},
+            HELPER + "func_77518_a(Lnet/minecraft/enchantment/EnchantmentHelper$IModifier;Lnet/minecraft/item/ItemStack;)V"
+                    + READ_ENCHANTMENTS).returns(NBT_LIST);
+    public static final Site ENCHANTMENT_LEVEL = CoremodSites.site("effective enchantment level on a stack",
+            new Class<?>[] {int.class, ENCHANTMENT, ITEM_STACK},
+            HELPER + "func_77506_a(Lnet/minecraft/enchantment/Enchantment;Lnet/minecraft/item/ItemStack;)I#tail").returns(int.class);
+    public static final Site ENCHANTMENT_MAP = CoremodSites.site("effective enchantments on a stack",
+            new Class<?>[] {java.util.Map.class, ITEM_STACK},
+            HELPER + "func_82781_a(Lnet/minecraft/item/ItemStack;)Ljava/util/Map;#tail").returns(java.util.Map.class);
     /** EnchantmentHelper.getEnchantments, the stack's enchantment list as read: the hook answers the list. Values: the list, the stack. */
     public static final Site ENCHANTMENT_LIST = CoremodSites.site("enchantment list of a stack", new Class<?>[] {NBT_LIST, ITEM_STACK},
             HELPER + "func_82781_a(Lnet/minecraft/item/ItemStack;)Ljava/util/Map;#after:invokevirtual net/minecraft/item/ItemStack.func_77986_q()"

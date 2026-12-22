@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.Mod;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.SidedProxy;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLEvent;
@@ -42,7 +42,7 @@ public final class Platform1710 implements LegacyPlatform {
     @Override
     public void construct(LegacyModRecord mod) throws Exception {
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$setState(legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.CONSTRUCTING);
-        injectBundledLanguages();
+        prepareContainers();
         // the untracked host types of entities no mod registered (client-only effect entities: Morph's acquisition, iChunUtil's trails)
         // exist from the start; they could not be registered once the registries are frozen, so a pack without a registering mod had none
         dev.modding.legacyconnector.v1_7_10.entity.LegacyHosts.registerFallbacks();
@@ -64,8 +64,7 @@ public final class Platform1710 implements LegacyPlatform {
         }
         mod.mainClass = scalaModule != null ? scalaModule : Class.forName(mod.mainClassName, true, loader);
         dev.modding.legacyconnector.v1_7_10.bridge.CoremodHooks.afterConstruct(loader);
-        LegacyModContainer1710 container = new LegacyModContainer1710(mod);
-        mod.platformData = container;
+        LegacyModContainer1710 container = (LegacyModContainer1710) mod.platformData;
         LegacyModContainer1710.setActive(container);
         try {
             // @Mod(modLanguageAdapter): the adapter constructs the mod and sets its proxies (Kotlin objects), as FML's FMLModContainer did
@@ -93,17 +92,19 @@ public final class Platform1710 implements LegacyPlatform {
         if (FMLEnvironment.dist.isClient()) dev.modding.legacyconnector.v1_7_10.client.LegacyConfigScreens.register(mod);
     }
 
-    private static boolean languagesInjected;
+    private static boolean containersPrepared;
 
     /**
      * FML read every mod's bundled en_US lang into the server translation table before constructing the mods (see
      * {@code LanguageRegistry.mcc$loadLanguagesFor}); done for all 1.7.10 mods before the first one is constructed.
      */
-    private static void injectBundledLanguages() {
-        if (languagesInjected) return;
-        languagesInjected = true;
+    private static void prepareContainers() {
+        if (containersPrepared) return;
+        containersPrepared = true;
         for (LegacyModRecord m : LegacyMods.ordered()) {
             if (!LegacyMods.family(m.version).equals("1.7.10")) continue;
+            // Coremods query annotation owners before any @Mod constructor runs.
+            m.platformData = new LegacyModContainer1710(m);
             try {
                 legacyconnector.v1_7_10.cpw.mods.fml.common.registry.LanguageRegistry.mcc$loadLanguagesFor(m.originalFile());
             } catch (RuntimeException e) {
@@ -341,11 +342,12 @@ public final class Platform1710 implements LegacyPlatform {
     }
 
     /** Dispatches a server lifecycle event to every 1.7.10 mod. */
-    public static void dispatchAll(Function<LegacyModRecord, FMLEvent> factory) {
+    public static void dispatchAll(Supplier<FMLEvent> factory) {
+        legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$postToCoreModBuses(factory.get());
         for (LegacyModRecord mod : LegacyMods.ordered()) {
             if (!LegacyMods.family(mod.version).equals("1.7.10") || mod.instance == null || dev.modding.legacyconnector.core.LegacyLifecycle.hasFailed(mod)) continue;
             try {
-                dispatch(mod, factory.apply(mod));
+                dispatch(mod, factory.get());
             } catch (Exception | LinkageError e) {
                 // A mod that failed to link (a missing optional API such as ComputerCraft's turtle API) must not end the server.
                 LOG.error("{} failed handling a server lifecycle event", mod.legacyId, e);
@@ -365,6 +367,7 @@ public final class Platform1710 implements LegacyPlatform {
             case "construct" -> new legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLConstructionEvent();
             case "preInit" -> new FMLPreInitializationEvent(null);
             case "init" -> new FMLInitializationEvent();
+            case "loadComplete" -> new FMLLoadCompleteEvent();
             default -> new FMLPostInitializationEvent();
         });
         // every mod's init is done: the blocks whose mods gave them an item but never registered them become real now (see registerImplicitDeclared)
@@ -474,6 +477,7 @@ public final class Platform1710 implements LegacyPlatform {
         dev.modding.legacyconnector.core.RecipeSyncGuard.register();
         dev.modding.legacyconnector.core.ArrivalUnstick.register();
         dev.modding.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
+        dev.modding.legacyconnector.v1_7_10.bridge.ExtraUtilitiesSigil1710.register();
         dev.modding.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();
         LOG.info("1.7.10: {} block(s), {} item(s), {} recipe(s) translated", adapters.size(),
                 dev.modding.legacyconnector.v1_7_10.bridge.ItemBridge.modItems().size(), dev.modding.legacyconnector.v1_7_10.bridge.RecipeBridge.count());

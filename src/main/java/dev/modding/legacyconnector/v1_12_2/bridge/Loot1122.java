@@ -146,11 +146,10 @@ public final class Loot1122 {
         return b.build();
     }
 
-    @SuppressWarnings("unchecked")
     private static List<LootPoolEntryContainer> entries(net.minecraft.world.level.storage.loot.LootPool pool) throws ReflectiveOperationException {
         var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootPool.class, "entries");
         f.setAccessible(true);
-        return (List<LootPoolEntryContainer>) f.get(pool);
+        return java.util.Arrays.asList((LootPoolEntryContainer[]) f.get(pool));
     }
 
     /**
@@ -254,15 +253,7 @@ public final class Loot1122 {
     private static void setEntries(net.minecraft.world.level.storage.loot.LootPool pool, List<LootPoolEntryContainer> entries) throws ReflectiveOperationException {
         var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootPool.class, "entries");
         f.setAccessible(true);
-        try {
-            f.set(pool, entries);
-        } catch (IllegalAccessException e) {
-            // final field: through Unsafe
-            var u = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            u.setAccessible(true);
-            var unsafe = (sun.misc.Unsafe) u.get(null);
-            unsafe.putObject(pool, unsafe.objectFieldOffset(f), entries);
-        }
+        f.set(pool, entries.toArray(LootPoolEntryContainer[]::new));
     }
 
     /** Adds a legacy entry to a modern pool (a mod editing a vanilla or data pack table in the load event). */
@@ -270,7 +261,7 @@ public final class Loot1122 {
         try {
             List<LootPoolEntryContainer> list = new ArrayList<>(entries(pool));
             list.add(entry instanceof OpaqueNativeLootEntry nativeEntry ? nativeEntry.mcc$nativeEntry() : LegacyEntry.builder(entry).build());
-            setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
+            setEntries(pool, list);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new IllegalStateException("Cannot add legacy loot entry to native pool", e);
         }
@@ -282,7 +273,7 @@ public final class Loot1122 {
             if (!list.removeIf(e -> e instanceof LegacyEntry l && l.legacy == entry
                     || entry instanceof OpaqueNativeLootEntry nativeEntry && e == nativeEntry.mcc$nativeEntry()))
                 throw new IllegalStateException("Native loot entry is no longer present");
-            setEntries(pool, com.google.common.collect.ImmutableList.copyOf(list));
+            setEntries(pool, list);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new IllegalStateException("Cannot remove legacy loot entry from native pool", e);
         }

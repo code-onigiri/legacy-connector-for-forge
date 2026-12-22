@@ -14,7 +14,17 @@ public class Timer {
         this.ticksPerSecond = ticksPerSecond;
     }
 
+    private long lastUpdate = System.nanoTime();
+
     public void updateTimer() {
+        long now = System.nanoTime();
+        double seconds = Math.min(1.0, (now - lastUpdate) * 1e-9);
+        lastUpdate = now;
+        elapsedPartialTicks += (float) (seconds * ticksPerSecond * timerSpeed);
+        elapsedTicks = (int) elapsedPartialTicks;
+        elapsedPartialTicks -= elapsedTicks;
+        elapsedTicks = Math.min(10, elapsedTicks);
+        renderPartialTicks = elapsedPartialTicks;
     }
 
     /** Called by the layer with the partial tick of the frame being drawn. */

@@ -54,7 +54,7 @@ public class Minecraft {
             legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE;
     /** The game's .mcmeta reader (mods read it reflectively to build resources of their own). */
     private final legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer metadataSerializer_ =
-            legacyconnector.v1_7_10.net.minecraft.client.resources.ResourcePackRepository.INSTANCE.rprMetadataSerializer;
+            legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer.mcc$CLIENT;
 
     /** Environment facts of the machine and the game (no usage data is sent). */
     public legacyconnector.v1_7_10.net.minecraft.profiler.PlayerUsageSnooper getPlayerUsageSnooper() {

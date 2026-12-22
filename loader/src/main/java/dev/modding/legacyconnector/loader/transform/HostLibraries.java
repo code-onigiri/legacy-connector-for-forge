@@ -33,7 +33,8 @@ final class HostLibraries {
     static URL classFile(String path) {
         if (!path.endsWith(".class") || hidden(path)) return null;
         Library library = index().get(path);
-        byte[] bytes = library == null ? null : library.read(path);
+        if (library == null) return null;
+        byte[] bytes = library.read(path);
         return bytes == null ? null : url("legacyconnector-host:/" + path, bytes);
     }
 

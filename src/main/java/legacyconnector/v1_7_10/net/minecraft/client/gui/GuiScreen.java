@@ -7,6 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.audio.SoundHandler;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItem;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import dev.modding.legacyconnector.v1_7_10.client.RenderContext;
+import dev.modding.legacyconnector.v1_7_10.compat.ModularUiInput;
 
 /**
  * 1.7.10 screen. Shown inside a modern screen ({@code LegacyScreen}/{@code LegacyContainerScreen}) that forwards
@@ -213,7 +214,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     private static int mcc$frameWheel;
 
     /** Runs {@link #handleMouseInput} with the LWJGL 2 event state of one modern mouse event. */
-    private void mcc$dispatchMouse(int x, int y, int button, boolean pressed, int wheel) {
+    private boolean mcc$dispatchMouse(int x, int y, int button, boolean pressed, int wheel) {
         boolean outer = mcc$dispatching;
         int ox = mcc$eventX;
         int oy = mcc$eventY;
@@ -223,7 +224,14 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(button, pressed);
         legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(wheel, true);
         try {
+            if (ModularUiInput.MOUSE_PRE.post(this)) {
+                // ModularUI cancels its event even when delegating a slot pickup to vanilla.
+                return !(this instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui
+                        && gui.mcc$hostOwnsSelectedSlot());
+            }
             handleMouseInput();
+            if (this == Minecraft.mcc$get$currentScreen(mc)) ModularUiInput.MOUSE_POST.post(this);
+            return false;
         } finally {
             if (!outer && (button >= 0 || wheel != 0)) legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$holdEvent(button, pressed, wheel);
             mcc$dispatching = outer;
@@ -234,12 +242,12 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         }
     }
 
-    public void mcc$mouseClicked(int x, int y, int button) {
-        mcc$dispatchMouse(x, y, button, true, 0);
+    public boolean mcc$mouseClicked(int x, int y, int button) {
+        return mcc$dispatchMouse(x, y, button, true, 0);
     }
 
-    public void mcc$mouseReleased(int x, int y, int button) {
-        mcc$dispatchMouse(x, y, button, false, 0);
+    public boolean mcc$mouseReleased(int x, int y, int button) {
+        return mcc$dispatchMouse(x, y, button, false, 0);
     }
 
     /** A movement with no button held: 1.7.10 to 1.12 sent it through handleMouseInput too (CoFH GUIs take their tooltip position from it). */
@@ -285,7 +293,9 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     private boolean mcc$dispatchKey(char c, int legacyKeyCode, boolean pressed) {
         legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.mcc$setEvent(legacyKeyCode, pressed, c);
         try {
+            if (ModularUiInput.KEY_PRE.post(this)) return true;
             handleKeyboardInput();
+            if (this == Minecraft.mcc$get$currentScreen(mc)) ModularUiInput.KEY_POST.post(this);
             return legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.mcc$isTextInput();
         } finally {
             legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.mcc$setEvent(0, false, '\0');

@@ -25,9 +25,40 @@ public final class LegacyBootstrap {
 
     private LegacyBootstrap() {}
 
+    private static final java.util.Map<String, String> INJECTED = injectedDependencies();
+
+    /** FML's pack-supplied ordering constraints supplement @Mod without changing the jar. */
+    private static java.util.Map<String, String> injectedDependencies() {
+        Path file = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("injectedDependencies.json");
+        if (!Files.isRegularFile(file)) return java.util.Map.of();
+        var result = new java.util.HashMap<String, String>();
+        try (var reader = Files.newBufferedReader(file)) {
+            for (var entry : JsonParser.parseReader(reader).getAsJsonArray()) {
+                var mod = entry.getAsJsonObject();
+                String id = mod.get("modId").getAsString();
+                for (var dep : mod.getAsJsonArray("deps")) {
+                    var rule = dep.getAsJsonObject();
+                    String type = rule.get("type").getAsString();
+                    String target = rule.get("target").getAsString();
+                    if (!(type.equals("before") || type.equals("after")) || target.isBlank() || target.contains(";"))
+                        throw new IllegalArgumentException("Invalid dependency for " + id + ": " + rule);
+                    result.merge(id, ";" + type + ":" + target, String::concat);
+                }
+            }
+            return result;
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.error("Skipping invalid injected dependencies in {}", file, e);
+            return java.util.Map.of();
+        }
+    }
+
     public static void construct(String version, String legacyId, String mainClass, IEventBus modBus, ModContainer container) {
         JsonObject meta = readMetadata(container, legacyId);
         LegacyModRecord record = new LegacyModRecord(version, legacyId, mainClass, container, modBus, meta);
+        if (meta != null && LegacyMods.family(version).equals("1.7.10") && INJECTED.containsKey(legacyId))
+            meta.addProperty("dependencies", record.dependencies() + INJECTED.get(legacyId));
+        // Forge's vanilla milk bucket only exposes fluid if requested before the registry events.
+        if (LegacyMods.family(version).equals("1.7.10")) net.minecraftforge.common.ForgeMod.enableMilkFluid();
         LegacyMods.add(record);
         LOG.info("Discovered legacy {} mod {} ({}) as {}", record.displayVersion(), legacyId, mainClass, record.modernId);
     }

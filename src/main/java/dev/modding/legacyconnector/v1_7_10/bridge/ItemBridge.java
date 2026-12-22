@@ -894,9 +894,9 @@ public final class ItemBridge {
      * them to give their tools and weapons damage); falls back to the item's own damage field.
      */
     @SuppressWarnings("rawtypes")
-    private static float attackDamageFromModifiers(Item item, float fallback) {
+    private static float attackDamageFromModifiers(Item item, net.minecraft.world.item.ItemStack stack, float fallback) {
         try {
-            com.google.common.collect.Multimap map = item.getAttributeModifiers(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, 0));
+            com.google.common.collect.Multimap map = item.getAttributeModifiers(ItemStack.mcc$wrap(stack));
             if (map == null) return fallback;
             String key = legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName();
             java.util.Collection values = map.get(key);
@@ -966,7 +966,7 @@ public final class ItemBridge {
     @SuppressWarnings("rawtypes")
     private static void addArmorAttributeModifiers(Item item, int armorType, net.minecraftforge.event.ItemAttributeModifierEvent event) {
         try {
-            com.google.common.collect.Multimap map = item.getAttributeModifiers(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, 0));
+            com.google.common.collect.Multimap map = item.getAttributeModifiers(ItemStack.mcc$wrap(event.getItemStack()));
             if (map == null || map.isEmpty()) return;
             var attributes = new java.util.LinkedHashMap<String, net.minecraft.world.entity.ai.attributes.Attribute>();
             attributes.put("generic.movementSpeed", net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
@@ -1208,6 +1208,10 @@ public final class ItemBridge {
             }
             net.minecraft.world.item.Item fixed = fixedModern(info, meta);
             net.minecraft.world.item.Item modern = fixed != null ? fixed : vanillaItem(info.legacyName(), item.getHasSubtypes() ? meta : 0);
+            // Some 1.7 ItemBlocks (lit_furnace, double slabs) survived flattening only as block states.
+            if (modern == Items.AIR && item instanceof ItemBlock ib && ib.mcc$block() != null) {
+                modern = BlockBridge.toModern(ib.mcc$block(), meta).getBlock().asItem();
+            }
             var stack = new net.minecraft.world.item.ItemStack(modern, count);
             if (modern instanceof net.minecraft.world.item.MapItem) {
                 if (meta == Short.MAX_VALUE) CompatComponents.setLegacyMeta(stack, meta);
@@ -1262,6 +1266,8 @@ public final class ItemBridge {
      * (The cache is declared next to BY_NAME.)
      */
     private static Item legacyOfModern(net.minecraft.world.item.Item modern) {
+        // Splash was the high damage bit of the same potion item, not a separate registry entry.
+        if (modern == Items.SPLASH_POTION) modern = Items.POTION;
         if (!dev.modding.legacyconnector.core.perf.Perf.ITEM_LOOKUP_CACHE) {
             Item known = LEGACY_OF_MODERN.get(modern);
             if (known != null) return known;
@@ -1457,8 +1463,7 @@ public final class ItemBridge {
 
     public static void adoptInPlace(net.minecraft.world.item.ItemStack target, net.minecraft.world.item.ItemStack source) {
         if (target == source || target.isEmpty() || source.isEmpty()) return;
-        var access = (dev.modding.legacyconnector.mixin.ItemStackItemAccess) (Object) target;
-        access.legacyconnector$setItem(source.getItem());
+        CompatComponents.switchVariant(target, source.getItem());
         target.setTag(source.hasTag() ? source.getTag().copy() : null);
     }
 
@@ -1889,7 +1894,7 @@ public final class ItemBridge {
             } catch (RuntimeException e) {
                 damage = 0;
             }
-            damage = attackDamageFromModifiers(item, damage);
+            damage = attackDamageFromModifiers(item, stack, damage);
             if (damage > 0) {
                 double speed = registeredAttackSpeed(item, dev.modding.legacyconnector.core.LegacyConfig.modernWeaponCombat(),
                         dev.modding.legacyconnector.core.LegacyConfig.legacyAttacks());

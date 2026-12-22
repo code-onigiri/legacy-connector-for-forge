@@ -8,6 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemDisplayContext;
+import dev.modding.legacyconnector.v1_7_10.client.DisplayLists;
 import dev.modding.legacyconnector.v1_7_10.client.RenderContext;
 
 /** Item rendering through the modern item renderer, into the active render context. */
@@ -31,17 +32,28 @@ public class RenderItem extends Render {
 
     private void mcc$renderItem(EntityItem entity, double x, double y, double z, float partialTicks, boolean preview) {
         ItemStack stack = entity.getEntityItem();
-        var pose = RenderContext.pose();
-        if (stack == null || pose == null) return;
+        if (stack == null) return;
         var modern = stack.mcc$modern();
         if (modern.isEmpty()) return;
+        double bob = !renderInFrame && shouldBob()
+                ? Math.sin(((entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + partialTicks) / 10.0F) * 0.1F + 0.1F : 0;
+        if (DisplayLists.recording()) {
+            // Pipe renderers reuse one EntityItem. Capture its contents, not the mutable entity or the current buffers.
+            var snapshot = modern.copy();
+            if (DisplayLists.record(() -> drawItem(snapshot, x, y + bob, z, preview))) return;
+        }
+        drawItem(modern, x, y + bob, z, preview);
+    }
+
+    private static void drawItem(net.minecraft.world.item.ItemStack modern, double x, double y, double z, boolean preview) {
+        var pose = RenderContext.pose();
+        if (pose == null) return;
         var mc = Minecraft.getInstance();
         var renderer = mc.getItemRenderer();
         var model = renderer.getModel(modern, (net.minecraft.world.level.Level) (Object) mc.level, null, 0);
         pose.pushPose();
         try {
             pose.translate(x, y, z);
-            if (!renderInFrame && shouldBob()) pose.translate(0, Math.sin(((entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + partialTicks) / 10.0F) * 0.1F + 0.1F, 0);
             if (preview && !model.isGui3d()) pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
             // The GROUND transform supplies the dropped size for both items and blocks.
             renderer.render(modern, ItemDisplayContext.GROUND, false, pose, RenderContext.buffers(), RenderContext.light(), RenderContext.overlay(), model);

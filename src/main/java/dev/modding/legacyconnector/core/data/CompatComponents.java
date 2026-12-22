@@ -1,8 +1,11 @@
 package dev.modding.legacyconnector.core.data;
 
+import dev.modding.legacyconnector.mixin.ItemStackItemAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Carries legacy item state on Forge 1.20.1 {@link ItemStack} NBT tags.
@@ -14,6 +17,14 @@ public final class CompatComponents {
     public static final String LEGACY_META_KEY = "legacyconnector:legacy_meta";
 
     private CompatComponents() {}
+
+    /** Forge reads the registry delegate, not the vanilla item field, when a live stack changes subtype. */
+    public static void switchVariant(ItemStack stack, Item variant) {
+        var delegate = ForgeRegistries.ITEMS.getDelegateOrThrow(variant);
+        var access = (ItemStackItemAccess) (Object) stack;
+        access.legacyconnector$setItem(variant);
+        access.legacyconnector$setDelegate(delegate);
+    }
 
     public static Integer getLegacyMeta(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;

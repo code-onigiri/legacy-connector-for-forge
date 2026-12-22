@@ -1,8 +1,9 @@
-package dev.modding.legacyconnector.compat.fastutil;
+package dev.modding.legacyconnector.compat.jdk;
 
+import java.util.Objects;
 import java.util.function.BiConsumer;
 
-/** fastutil 8.5.18's {@code IntObjectBiConsumer}, see {@link FastutilCompat}. */
+/** Primitive lambda target for mods built against newer fastutil than Forge ships. */
 @FunctionalInterface
 public interface IntObjectBiConsumer<V> extends BiConsumer<Integer, V> {
     void accept(int key, V value);
@@ -12,10 +13,11 @@ public interface IntObjectBiConsumer<V> extends BiConsumer<Integer, V> {
         accept(key.intValue(), value);
     }
 
-    default IntObjectBiConsumer<V> andThen(IntObjectBiConsumer<V> next) {
+    default IntObjectBiConsumer<V> andThen(IntObjectBiConsumer<? super V> after) {
+        Objects.requireNonNull(after);
         return (key, value) -> {
             accept(key, value);
-            next.accept(key, value);
+            after.accept(key, value);
         };
     }
 }

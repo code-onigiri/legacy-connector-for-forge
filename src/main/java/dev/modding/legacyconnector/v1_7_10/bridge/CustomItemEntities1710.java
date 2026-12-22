@@ -1,6 +1,9 @@
 package dev.modding.legacyconnector.v1_7_10.bridge;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.EntityList;
+import legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
@@ -47,9 +50,36 @@ public final class CustomItemEntities1710 {
         bus.addListener(EventPriority.HIGH, CustomItemEntities1710::onJoin);
     }
 
+    /** Explicitly spawned EntityItem subclasses already have a vanilla item entity as their backing object. */
+    public static EntityItem customDrop(ItemEntity item) {
+        return EntityBridge.knownView(item) instanceof EntityItem drop && drop.getClass() != EntityItem.class ? drop : null;
+    }
+
+    public static void save(ItemEntity item, net.minecraft.nbt.CompoundTag tag) {
+        EntityItem drop = customDrop(item);
+        if (drop == null) return;
+        String id = EntityList.classToStringMapping.get(drop.getClass());
+        if (id == null) return;
+        NBTTagCompound data = new NBTTagCompound();
+        drop.mcc$writeEntityToNBT(data);
+        tag.putString("legacyconnector:drop1710", id);
+        if (!data.mcc$modern().isEmpty()) tag.put("legacyconnector:dropData1710", data.mcc$modern());
+    }
+
+    public static void load(ItemEntity item, net.minecraft.nbt.CompoundTag tag) {
+        if (!tag.contains("legacyconnector:drop1710", 8)) return;
+        String id = tag.getString("legacyconnector:drop1710");
+        Class<?> type = EntityList.stringToClassMapping.get(id);
+        if (type == null || !EntityItem.class.isAssignableFrom(type) || type == EntityItem.class) return;
+        if (EntityList.createEntityByName(id, World.mcc$wrap(item.level())) instanceof EntityItem drop) {
+            EntityBridge.bind(drop, item);
+            drop.mcc$readEntityFromNBT(new NBTTagCompound(tag.getCompound("legacyconnector:dropData1710")));
+        }
+    }
+
     private static void onJoin(EntityJoinLevelEvent e) {
         if (e.isCanceled() || SPAWNING.get() || !(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ItemEntity item)
-                || item.getClass() != ItemEntity.class) return;
+                || item.getClass() != ItemEntity.class || customDrop(item) != null) return;
         var stack = item.getItem();
         if (stack.isEmpty() || !(stack.getItem() instanceof LegacyItemHolder holder) || !(holder.legacyItem() instanceof Item legacy)
                 || !CUSTOM.get(legacy.getClass())) return;

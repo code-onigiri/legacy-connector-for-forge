@@ -609,6 +609,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 String name = nameOf(icon);
                 if (!name.contains("missing_icon_block_") && !name.contains("missing_icon_item_")) return name;
             }
+            // Invisible air markers (e.g. Extra Utilities' palette data) have no surface or break particles.
+            if (b.getRenderType() == -1 && b.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.air) {
+                return nameOf(blockAtlas.registerIcon("legacyconnector:transparent"));
+            }
             if (meta == 0 && ICON_FAILURES.add(b.getClass().getName())) {
                 LOG.warn("getIcon({}, 0) of {} returned null; its model uses the missing texture", side, b.getClass().getName());
             }

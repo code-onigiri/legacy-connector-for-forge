@@ -830,7 +830,8 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected float getWaterSlowDown() {
-        return 0.8F;
+        var hook = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.WATER_DRAG;
+        return hook.active() ? (float) hook.modify(0, 0.8F, this) : 0.8F;
     }
 
     public boolean attackEntityAsMob(Entity target) {
@@ -894,8 +895,17 @@ public abstract class EntityLivingBase extends Entity {
             var map = new legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeMap();
             map.mcc$bind(this::mcc$living);
             mcc$attributeMap = map;
+            if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.ATTRIBUTE_VALUE.active()) {
+                // Bind existing native attributes without reapplying legacy constructor defaults.
+                for (var attribute : SharedMonsterAttributes.mcc$vanilla) map.getAttributeInstance(attribute);
+                if (this instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer) {
+                    map.getAttributeInstance(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.REACH_DISTANCE);
+                }
+            }
         }
-        return mcc$attributeMap;
+        var hook = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.ENTITY_ATTRIBUTES;
+        if (!hook.active()) return mcc$attributeMap;
+        return (legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap) hook.modify(0, mcc$attributeMap, this);
     }
 
     public legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.IAttributeInstance getEntityAttribute(

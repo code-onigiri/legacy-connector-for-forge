@@ -67,6 +67,16 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
         }
     }
 
+    /** A legacy handler can lay out the entire container in InitGuiEvent.Post or take over drawing in DrawScreenEvent.Pre. */
+    void syncLayout() {
+        if (legacy == null) return;
+        leftPos = legacy.mcc$left();
+        topPos = legacy.mcc$top();
+        imageWidth = legacy.mcc$xSize();
+        imageHeight = legacy.mcc$ySize();
+        syncSlotPositions();
+    }
+
     /** Legacy GUIs move their slots at run time (CoFH's tabs slide the augment slots in and out): the modern slot only copied the position at creation. */
     private void syncSlotPositions() {
         for (var slot : menu.slots) {
@@ -247,7 +257,7 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
                 }
                 // on a button the host never clicks a slot (see below)
                 HostSlotClicks.during(menu.containerId, onButton[0] ? HostSlotClicks.none() : clickedSlot(x, y, button),
-                        () -> legacy.mcc$mouseClicked((int) x, (int) y, button));
+                        () -> onButton[0] |= legacy.mcc$mouseClicked((int) x, (int) y, button));
             });
             if (onButton[0]) return true;
         }
@@ -278,8 +288,12 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        if (legacy != null && !failed) failed = !ScreenGuard.run(this, () -> HostSlotClicks.during(menu.containerId,
-                clickedSlot(x, y, button), () -> legacy.mcc$mouseReleased((int) x, (int) y, button)));
+        if (legacy != null && !failed) {
+            boolean[] consumed = {false};
+            failed = !ScreenGuard.run(this, () -> HostSlotClicks.during(menu.containerId,
+                    clickedSlot(x, y, button), () -> consumed[0] = legacy.mcc$mouseReleased((int) x, (int) y, button)));
+            if (consumed[0]) return true;
+        }
         return super.mouseReleased(x, y, button);
     }
 

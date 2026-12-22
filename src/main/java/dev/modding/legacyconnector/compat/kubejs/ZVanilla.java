@@ -11,7 +11,7 @@ final class ZVanilla implements ZenObject {
     static final ZVanilla INSTANCE = new ZVanilla();
 
     /** The modern tables of 1.7.10's tall grass (grass and fern, both heights). */
-    static final List<String> GRASS = List.of("minecraft:blocks/short_grass", "minecraft:blocks/tall_grass", "minecraft:blocks/fern",
+    static final List<String> GRASS = List.of("minecraft:blocks/grass", "minecraft:blocks/tall_grass", "minecraft:blocks/fern",
             "minecraft:blocks/large_fern");
     /** 1.7.10 dropped a seed from 1 in 8 grass blocks, picked by weight among the seeds (wheat seeds: 10). */
     private static final double SEED_CHANCE = 1.0 / 8.0;

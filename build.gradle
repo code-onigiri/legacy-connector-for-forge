@@ -1,3 +1,6 @@
+import java.nio.file.Files
+import java.time.Duration
+
 buildscript {
     repositories {
         maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
@@ -41,6 +44,11 @@ java {
 
 tasks.withType(JavaExec).configureEach {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.matching { it.name == 'runClient' }.configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    def glfw = System.getenv('GLFW_LIBRARY')
+    if (glfw) systemProperty 'org.lwjgl.glfw.libname', glfw
 }
 tasks.withType(Test).configureEach {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
@@ -133,7 +141,6 @@ minecraft {
         serverTest {
             parent runs.server
             workingDirectory project.file('run-servertest')
-            args '--nogui'
             property 'legacytest.autostop', 'true'
             property 'legacyconnector.entitySelfTest', 'true'
         }
@@ -156,8 +163,10 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'
-    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.5.0'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.0'
+    // Userdev does not load the libraries embedded in bundleJar.
+    runtimeOnly 'io.github.llamalad7:mixinextras-forge:0.5.0'
 
     // Put loader on runtime classpath for development runs
     runtimeOnly project(':loader')
@@ -191,11 +200,16 @@ dependencies {
             'lzma:lzma:0.0.1',
             'commons-codec:commons-codec:1.16.0',
             'io.netty:netty-codec-http:4.1.82.Final',
-            'io.github.llamalad7:mixinextras-common:0.4.1'
+            'xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:2.0.1:downgraded-8',
+            'io.github.llamalad7:mixinextras-common:0.5.0'
     ]) {
         legacyLibs(lib)
         if (project.hasProperty('embeddedLibs')) {
             compileOnly lib
+        } else if (lib.startsWith('net.sf.trove4j:') || lib.startsWith('xyz.wagyourtail.jvmdowngrader:')
+                || lib.startsWith('javax.vecmath:') || lib.startsWith('org.scala-lang') || lib.startsWith('com.typesafe')) {
+            // Translated mods run in the game layer, not on Gradle's application classpath.
+            minecraftLibrary lib
         } else {
             implementation lib
         }
@@ -354,11 +368,42 @@ tasks.register('apiJar', Jar) {
 }
 
 if (findProject(':testmods') != null) {
+    def legacyTestJar = project(':testmods').layout.buildDirectory.file('libs/LegacyTest-1.0-1.7.10.jar')
     tasks.register('installTestMods', Copy) {
-        dependsOn ':testmods:assemble'
-        from project(':testmods').layout.buildDirectory.dir('libs')
-        include 'LegacyTest-*.jar'
-        into layout.projectDirectory.dir('run/mods')
+        dependsOn ':testmods:legacy1710Jar'
+        from legacyTestJar
+        into 'run/mods/1.7.10'
+    }
+
+    tasks.register('installServerTestMods', Copy) {
+        dependsOn ':testmods:legacy1710Jar'
+        from legacyTestJar
+        into 'run-servertest/mods/1.7.10'
+    }
+}
+
+tasks.matching { it.name == 'runServerTest' }.configureEach {
+    if (findProject(':testmods') == null) {
+        doFirst { throw new GradleException('Copy upstream testmods/src/legacy1710 into testmods/src/ before running LegacyTest.') }
+        return
+    }
+    dependsOn 'installServerTestMods'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    timeout = Duration.ofMinutes(5)
+    doFirst {
+        // OreGenerator.placed counts newly generated chunks, not previously saved ore.
+        def universe = Files.createTempDirectory(temporaryDir.toPath(), 'legacytest-')
+        args '--universe', universe.toString(), '--port', '0'
+    }
+    doLast {
+        def log = file('run-servertest/logs/latest.log').readLines('UTF-8')
+        ['LegacyTest SUMMARY', 'LegacyTestSwap SUMMARY', 'SILENT FAILURE CHECKS'].each { label ->
+            def results = log.findAll { it.contains("${label}:") }
+            if (results.size() != 1 || !(results.first() =~ /: [1-9]\d* passed, 0 failed$/)) {
+                throw new GradleException("Missing or failed ${label}: ${results}")
+            }
+            logger.lifecycle(results.first())
+        }
     }
 }
 

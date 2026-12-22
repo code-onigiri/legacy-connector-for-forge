@@ -61,8 +61,24 @@ public class AttributeModifier {
     public net.minecraft.world.entity.ai.attributes.AttributeModifier mcc$modern() {
         if (mcc$origin != null) return mcc$origin;
         var op = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.values()[operation];
-        return new net.minecraft.world.entity.ai.attributes.AttributeModifier(id != null ? id : java.util.UUID.randomUUID(),
-                name != null ? name : "legacy", amount, op);
+        UUID key = id != null ? id : UUID.randomUUID();
+        if (getClass() != AttributeModifier.class) return new Live(key, this, op);
+        return new net.minecraft.world.entity.ai.attributes.AttributeModifier(key, name, amount, op);
+    }
+
+    /** Some perks compute their amount from the player's current allocation, not the constructor value. */
+    public static final class Live extends net.minecraft.world.entity.ai.attributes.AttributeModifier {
+        public final AttributeModifier legacy;
+
+        private Live(UUID id, AttributeModifier legacy, Operation operation) {
+            super(id, legacy.getName(), legacy.amount, operation);
+            this.legacy = legacy;
+        }
+
+        @Override
+        public double getAmount() {
+            return legacy.getAmount();
+        }
     }
 
     @Override

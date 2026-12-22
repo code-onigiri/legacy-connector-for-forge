@@ -43,11 +43,15 @@ public abstract class AbstractResourcePack implements IResourcePack {
 
     @Override
     public IMetadataSection getPackMetadata(IMetadataSerializer serializer, String section) throws IOException {
-        return null;
+        return hasResourceName("pack.mcmeta") ? readMetadata(serializer, getInputStreamByName("pack.mcmeta"), section) : null;
     }
 
     protected static IMetadataSection readMetadata(IMetadataSerializer serializer, InputStream in, String section) {
-        return null;
+        try (in) {
+            return serializer.mcc$read(in.readAllBytes(), section);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     @Override

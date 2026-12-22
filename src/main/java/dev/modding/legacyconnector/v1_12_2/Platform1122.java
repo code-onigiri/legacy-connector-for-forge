@@ -717,6 +717,7 @@ public final class Platform1122 implements LegacyPlatform {
         dev.modding.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.register(); // ore blocks whose subtypes need different block tags: one block each
         dev.modding.legacyconnector.v1_12_2.bridge.TwinOres1122.register(); // the ore dictionary is complete by now
         dev.modding.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.finish();
+        dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.register();
         // multiblocks the mods made in preInit (before their blocks were modern blocks) go to the modern Patchouli now
         if (dev.modding.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) dev.modding.legacyconnector.compat.patchouli.PatchouliApi1122.flush();
         PlacementSelfTest1122.register();

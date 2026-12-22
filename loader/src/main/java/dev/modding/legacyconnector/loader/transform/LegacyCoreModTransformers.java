@@ -332,13 +332,28 @@ public final class LegacyCoreModTransformers {
                     if (captureMixinRequests) StagedMixinRegistrations.begin(jar.path, pluginRequests);
                     try {
                     String[] names;
+                    String access = null;
                     // Some plugins use a class literal in this callback, defining their next
                     // transformer before they return its name. Earlier transformers must see it.
                     bootstrapTarget.invoke(lcl, "*");
-                    try { names = (String[]) pluginType.getMethod("getASMTransformerClass").invoke(p.instance()); }
-                    finally { bootstrapTarget.invoke(lcl, (Object) null); }
+                    try {
+                        names = (String[]) pluginType.getMethod("getASMTransformerClass").invoke(p.instance());
+                        // FML also registers this entry as an IClassTransformer. It can patch method bodies, not just access flags.
+                        if (api == LegacyVersion.V1_12_2) {
+                            try {
+                                access = (String) pluginType.getMethod("getAccessTransformerClass").invoke(p.instance());
+                            } catch (ReflectiveOperationException e) {
+                                LOG.warn("Legacy Connector: cannot query the access transformer of {}: {}", jar.fileName(), rootChain(e));
+                            }
+                        }
+                    } finally {
+                        bootstrapTarget.invoke(lcl, (Object) null);
+                    }
                     List<Transformer> created = new ArrayList<>();
-                    if (names != null) for (String name : names) {
+                    var declared = new java.util.LinkedHashSet<String>();
+                    if (names != null) java.util.Collections.addAll(declared, names);
+                    boolean separateAccess = access != null && declared.add(access);
+                    for (String name : declared) {
                         if (name == null || name.isBlank()) continue;
                         try {
                             String transformerName = name.trim();
@@ -347,7 +362,8 @@ public final class LegacyCoreModTransformers {
                             try { instance = Class.forName(transformerName, true, lcl).getDeclaredConstructor().newInstance(); }
                             finally { bootstrapTarget.invoke(lcl, (Object) null); }
                             if (transformerType.isInstance(instance)) {
-                                created.add(new Transformer(transformerName, instance, p.index() > 1000, jar.version.id(), jar.path));
+                                boolean afterDeobf = p.index() > 1000 || separateAccess && name.equals(access);
+                                created.add(new Transformer(transformerName, instance, afterDeobf, jar.version.id(), jar.path));
                                 bootstrapAdd.invoke(lcl, instance);
                             }
                         } catch (Throwable e) {

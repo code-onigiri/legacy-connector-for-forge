@@ -23,16 +23,16 @@ import org.objectweb.asm.tree.ClassNode;
 
 /** Library API the game's copies lack, translated as in a mod and run against those copies. */
 public class NewerLibraryApiTest {
-    private static final String MAP = "it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap";
-    private static final String CONSUMER = "it/unimi/dsi/fastutil/ints/IntObjectBiConsumer";
+    private static final String MAP = "it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap";
+    private static final String CONSUMER = "it/unimi/dsi/fastutil/longs/LongObjectBiConsumer";
 
     public static final List<String> SEEN = new ArrayList<>();
 
-    public static void see(int key, Object value) {
+    public static void see(long key, Object value) {
         SEEN.add(key + "=" + value);
     }
 
-    /** {@code class IdMap extends Int2ObjectOpenHashMap { void register() { forEach(NewerLibraryApiTest::see); } }} */
+    /** {@code class IdMap extends Long2ObjectOpenHashMap { void register() { forEach(NewerLibraryApiTest::see); } }} */
     private static byte[] idMap() {
         String self = "example/IdMap";
         String test = Type.getInternalName(NewerLibraryApiTest.class);
@@ -49,9 +49,9 @@ public class NewerLibraryApiTest {
                 new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
                         "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;"
                                 + "Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false),
-                Type.getType("(ILjava/lang/Object;)V"),
-                new Handle(Opcodes.H_INVOKESTATIC, test, "see", "(ILjava/lang/Object;)V", false),
-                Type.getType("(ILjava/lang/Object;)V"));
+                Type.getType("(JLjava/lang/Object;)V"),
+                new Handle(Opcodes.H_INVOKESTATIC, test, "see", "(JLjava/lang/Object;)V", false),
+                Type.getType("(JLjava/lang/Object;)V"));
         m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, self, "forEach", "(L" + CONSUMER + ";)V", false);
         m.visitInsn(Opcodes.RETURN);
         m.visitMaxs(0, 0);
@@ -59,7 +59,6 @@ public class NewerLibraryApiTest {
         return w.toByteArray();
     }
 
-    // GregTech's MaterialsIDMap
     @Test
     @SuppressWarnings("unchecked")
     void unboxedForEachOfAMapSubclassRunsOnTheGamesFastutil() throws Exception {
@@ -76,8 +75,8 @@ public class NewerLibraryApiTest {
         }.define();
 
         SEEN.clear();
-        var map = (java.util.Map<Integer, Object>) type.getConstructor().newInstance();
-        map.put(7, "iron");
+        var map = (java.util.Map<Long, Object>) type.getConstructor().newInstance();
+        map.put(7L, "iron");
         type.getMethod("register").invoke(map);
 
         assertEquals(List.of("7=iron"), SEEN);

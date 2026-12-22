@@ -37,6 +37,31 @@ public abstract class GuiContainer extends GuiScreen {
     /** The slots an item stack is being spread over while dragging (the hosting screen's quick-craft slots, kept in sync). */
     protected final java.util.Set dragSplittingSlots = new java.util.HashSet();
     protected boolean dragSplitting;
+    private int dragSplittingLimit;
+    private int dragSplittingRemnant;
+    private Slot theSlot;
+
+    /** A widget selected this slot for vanilla handling; the host, not the shim, performs the pickup. */
+    public boolean mcc$hostOwnsSelectedSlot() {
+        return theSlot != null && dev.modding.legacyconnector.v1_7_10.client.HostSlotClicks
+                .ownedByHost(inventorySlots.windowId, theSlot.slotNumber, 0);
+    }
+
+    protected void updateDragSplitting() {
+        var player = dev.modding.legacyconnector.v1_7_10.client.ClientPlayers.local();
+        if (player == null || player.containerMenu.getCarried().isEmpty()) return;
+        var carried = player.containerMenu.getCarried();
+        dragSplittingRemnant = carried.getCount();
+        for (Object entry : dragSplittingSlots) {
+            Slot slot = (Slot) entry;
+            var stack = slot.getStack();
+            int existing = stack == null ? 0 : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$get$stackSize(stack);
+            var preview = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(carried.copy());
+            Container.computeStackSize(dragSplittingSlots, dragSplittingLimit, preview, existing);
+            int limit = Math.min(preview.getMaxStackSize(), slot.getSlotStackLimit());
+            dragSplittingRemnant -= Math.min(limit, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$get$stackSize(preview)) - existing;
+        }
+    }
 
     @SuppressWarnings("unchecked")
     public void mcc$setDragSplitting(boolean active, Iterable<Slot> slots) {
@@ -53,6 +78,14 @@ public abstract class GuiContainer extends GuiScreen {
         mouseX -= guiLeft;
         mouseY -= guiTop;
         return mouseX >= x - 1 && mouseX < x + w + 1 && mouseY >= y - 1 && mouseY < y + h + 1;
+    }
+
+    // Standalone NEI injects its own manager into the vanilla constructor. Its class lives in the mod's module.
+    private Object neiManager;
+
+    public Object mcc$neiManager(Class<?> type) throws ReflectiveOperationException {
+        if (neiManager == null) neiManager = type.getConstructor(GuiContainer.class).newInstance(this);
+        return neiManager;
     }
 
     /** NEI 1.4.7 / 1.5.2 patched {@code GuiContainer} with a {@code manager} field (see {@link #mcc$get$manager}). */
@@ -83,7 +116,7 @@ public abstract class GuiContainer extends GuiScreen {
     public java.util.function.Supplier<legacyconnector.v1_7_10.net.minecraft.inventory.Slot> mcc$hovered;
 
     private legacyconnector.v1_7_10.net.minecraft.inventory.Slot mcc$theSlot() {
-        return mcc$hovered == null ? null : mcc$hovered.get();
+        return theSlot != null || mcc$hovered == null ? theSlot : mcc$hovered.get();
     }
 
     /**
@@ -120,6 +153,9 @@ public abstract class GuiContainer extends GuiScreen {
     public int mcc$ySize() {
         return ySize;
     }
+
+    public int mcc$left() { return guiLeft; }
+    public int mcc$top() { return guiTop; }
 
     public void mcc$setOrigin(int left, int top) {
         this.guiLeft = left;

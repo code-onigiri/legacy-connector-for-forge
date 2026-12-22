@@ -83,6 +83,10 @@ public class CraftingManager {
         register(new ShapelessRecipes(output, items));
     }
 
+    public static ItemStack mcc$result(IRecipe recipe, InventoryCrafting inv) {
+        return recipe.getCraftingResult(inv);
+    }
+
     public ItemStack findMatchingRecipe(InventoryCrafting inv, World world) {
         for (Object o : recipes) {
             if (isSwappedView(o)) continue; // vanilla's recipes are looked up in the modern manager below
@@ -92,7 +96,7 @@ public class CraftingManager {
                 ItemStack out = mcc$craftReplacement(replaced, inv, world);
                 if (out != null) return out;
             } else if (r.matches(inv, world)) {
-                return r.getCraftingResult(inv);
+                return mcc$result(r, inv);
             }
         }
         return mcc$findModern(inv, world);

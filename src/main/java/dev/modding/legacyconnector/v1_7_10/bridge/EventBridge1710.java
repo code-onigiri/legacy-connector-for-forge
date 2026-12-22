@@ -138,14 +138,18 @@ public final class EventBridge1710 {
                 }
                 if (access == null || access instanceof net.minecraft.world.level.chunk.LevelChunk) continue;
                 if (!set.add(net.minecraft.world.level.ChunkPos.asLong(x, z))) continue;
-                var event = new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkEvent.Load(new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), access));
-                legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.TRUE);
-                try {
-                    TerrainEvents1710.exclusive(() -> forge().post(event));
-                } finally {
-                    legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.FALSE);
-                }
+                postChunkLoad(level, access);
             }
+        }
+    }
+
+    private static void postChunkLoad(net.minecraft.world.level.Level level, net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        var event = new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkEvent.Load(new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), chunk));
+        legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.TRUE);
+        try {
+            TerrainEvents1710.exclusive(() -> forge().post(event));
+        } finally {
+            legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.FALSE);
         }
     }
 
@@ -412,6 +416,7 @@ public final class EventBridge1710 {
             var pos = e.getPosition().orElse(net.minecraft.core.BlockPos.ZERO);
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed(player(e.getEntity()),
                     BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), e.getOriginalSpeed(), pos.getX(), pos.getY(), pos.getZ());
+            legacy.newSpeed = e.getNewSpeed();
             if (forge().post(legacy)) e.setCanceled(true);
             else e.setNewSpeed(legacy.newSpeed);
         });
@@ -487,13 +492,17 @@ public final class EventBridge1710 {
         gameBus.addListener((net.minecraftforge.event.level.ChunkEvent.Load e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkEvent.Load.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)) return;
             if (consumeEarly(level, e.getChunk().getPos().toLong())) return; // posted before this chunk's decoration (earlyLoad)
-            // the chunk is not fetchable yet while its load event runs: chest views must not fill loot tables (setChanged would wait for it)
-            legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.TRUE);
-            try {
-                var event = new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkEvent.Load(new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), e.getChunk()));
-                TerrainEvents1710.exclusive(() -> forge().post(event));
-            } finally {
-                legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest.MCC_CHUNK_LOADING.set(Boolean.FALSE);
+            var chunk = e.getChunk();
+            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                // Forge fires inside chunk promotion. A legacy listener walking tile entities (Extra Utilities)
+                // can ask the level for this same chunk and wait forever for its own callback to finish.
+                var server = serverLevel.getServer();
+                server.tell(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
+                    var pos = chunk.getPos();
+                    if (serverLevel.getChunkSource().getChunkNow(pos.x, pos.z) == chunk) postChunkLoad(level, chunk);
+                }));
+            } else {
+                postChunkLoad(level, chunk);
             }
         });
         gameBus.addListener((net.minecraftforge.event.level.ChunkEvent.Unload e) -> {
@@ -777,11 +786,11 @@ public final class EventBridge1710 {
         dev.modding.legacyconnector.v1_7_10.entity.VanillaArrows1710.register(gameBus);
 
         // ---- server lifecycle -> @Mod.EventHandler methods
-        gameBus.addListener((ServerAboutToStartEvent e) -> Platform1710.dispatchAll(m -> new FMLServerAboutToStartEvent(MinecraftServer.mcc$wrap(e.getServer()))));
-        gameBus.addListener((ServerStartingEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStartingEvent(MinecraftServer.mcc$wrap(e.getServer()))));
-        gameBus.addListener((ServerStartedEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStartedEvent()));
-        gameBus.addListener((ServerStoppingEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStoppingEvent()));
-        gameBus.addListener((ServerStoppedEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStoppedEvent()));
+        gameBus.addListener((ServerAboutToStartEvent e) -> Platform1710.dispatchAll(() -> new FMLServerAboutToStartEvent(MinecraftServer.mcc$wrap(e.getServer()))));
+        gameBus.addListener((ServerStartingEvent e) -> Platform1710.dispatchAll(() -> new FMLServerStartingEvent(MinecraftServer.mcc$wrap(e.getServer()))));
+        gameBus.addListener((ServerStartedEvent e) -> Platform1710.dispatchAll(FMLServerStartedEvent::new));
+        gameBus.addListener((ServerStoppingEvent e) -> Platform1710.dispatchAll(FMLServerStoppingEvent::new));
+        gameBus.addListener((ServerStoppedEvent e) -> Platform1710.dispatchAll(FMLServerStoppedEvent::new));
         // DragonAPI's own events, which its coremod posted from patched vanilla code (mod-specific, removable)
         dev.modding.legacyconnector.v1_7_10.compat.dragonapi.DragonApiEvents.register(gameBus);
         PlayerSwaps1710.register(gameBus); // a coremod's subclass of the player class: its overrides are forwarded from the modern player

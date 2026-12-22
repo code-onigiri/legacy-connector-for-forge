@@ -56,6 +56,11 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     }
 
     @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_7_10.client.Client1710.ITEM_EXTENSIONS);
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         return ItemCallbacks.useOn(binding.legacy(), context, false);
     }
@@ -226,10 +231,5 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     @Override
     public int legacyMeta() {
         return meta;
-    }
-
-    @Override
-    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
-        consumer.accept(new dev.modding.legacyconnector.v1_7_10.client.ItemExtensions1710(this));
     }
 }

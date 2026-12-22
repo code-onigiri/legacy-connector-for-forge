@@ -33,18 +33,28 @@ public final class ScreenEvents1710 {
             if (legacy == null || !wants(GuiScreenEvent.InitGuiEvent.Post.class)) return;
             GuiScreenEvent.InitGuiEvent.Post post = new GuiScreenEvent.InitGuiEvent.Post(legacy, legacy.mcc$buttons());
             MinecraftForge.EVENT_BUS.post(post);
+            if (e.getScreen() instanceof LegacyContainerScreen container) container.syncLayout();
+        });
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Render.Pre e) -> {
+            if (hosted(e.getScreen()) != null) {
+                ScreenGuard.runQuiet(e.getScreen(), dev.modding.legacyconnector.v1_7_10.compat.ModularUiInput::frame);
+            }
+            if (wants(GuiScreenEvent.DrawScreenEvent.Pre.class) && draw(e, true)) {
+                if (e.getScreen() instanceof LegacyContainerScreen container) container.syncLayout();
+                e.setCanceled(true);
+                legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$frameDrawn();
+            }
         });
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Render.Post e) -> {
             try {
-                drawPost(e);
+                if (wants(GuiScreenEvent.DrawScreenEvent.Post.class)) draw(e, false);
             } finally {
                 legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$frameDrawn(); // a held mouse event lasts one draw
             }
         });
     }
 
-    private static void drawPost(ScreenEvent.Render.Post e) {
-        if (!wants(GuiScreenEvent.DrawScreenEvent.Post.class)) return;
+    private static boolean draw(ScreenEvent.Render e, boolean pre) {
         // a game screen is seen through its stand-in, as for InitGuiEvent (ModernViews1710), so a mod drawing on every screen (cursor effects) still does
         GuiScreen legacy = hosted(e.getScreen());
         if (legacy == null) legacy = ModernViews1710.of(e.getScreen());
@@ -55,7 +65,9 @@ public final class ScreenEvents1710 {
         pose.translate(dx, 0, 0);
         RenderContext.beginGui(e.getGuiGraphics());
         try {
-            MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.DrawScreenEvent.Post(legacy, e.getMouseX() - dx, e.getMouseY(), e.getPartialTick()));
+            return MinecraftForge.EVENT_BUS.post(pre
+                    ? new GuiScreenEvent.DrawScreenEvent.Pre(legacy, e.getMouseX() - dx, e.getMouseY(), e.getPartialTick())
+                    : new GuiScreenEvent.DrawScreenEvent.Post(legacy, e.getMouseX() - dx, e.getMouseY(), e.getPartialTick()));
         } finally {
             RenderContext.end();
             pose.popPose();
@@ -82,8 +94,10 @@ public final class ScreenEvents1710 {
             // a view of the real screen: a mod that shows it later gets that screen, going back where it did
             original = new ModernViews1710.Sounds(e.getNewScreen());
         }
-        else if (e.getNewScreen() instanceof LegacyScreen ls) original = ls.legacy();
-        else return;
+        else {
+            original = hosted(e.getNewScreen());
+            if (original == null) return;
+        }
         GuiOpenEvent legacy = new GuiOpenEvent(original);
         if (MinecraftForge.EVENT_BUS.post(legacy)) {
             e.setCanceled(true);

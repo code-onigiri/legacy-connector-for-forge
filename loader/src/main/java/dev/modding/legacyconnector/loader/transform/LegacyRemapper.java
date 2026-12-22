@@ -34,6 +34,7 @@ public final class LegacyRemapper extends Remapper {
             Map.entry("sun/reflect/ConstructorAccessor", "dev/modding/legacyconnector/compat/jdk/ConstructorAccessor"),
             Map.entry("sun/reflect/FieldAccessor", "dev/modding/legacyconnector/compat/jdk/FieldAccessor"),
             Map.entry("java/lang/Compiler", "dev/modding/legacyconnector/compat/jdk/Compiler"),
+            Map.entry("it/unimi/dsi/fastutil/ints/IntObjectBiConsumer", "dev/modding/legacyconnector/compat/jdk/IntObjectBiConsumer"),
             // Not exported since Java 9; mods constructed it instead of asking ImageIO.
             Map.entry("com/sun/imageio/plugins/png/PNGImageReader", "dev/modding/legacyconnector/compat/jdk/PNGImageReader"),
             // ASM 5 -> 9: the Remapping*Adapter classes were replaced by *Remapper with the same constructors.
@@ -55,7 +56,6 @@ public final class LegacyRemapper extends Remapper {
             Map.entry("org/apache/logging/log4j/core/util/Strings", "org/apache/logging/log4j/util/Strings"),
             Map.entry("org/apache/logging/log4j/spi/AbstractLoggerWrapper", "dev/modding/legacyconnector/compat/jdk/AbstractLoggerWrapper"),
             // fastutil 8.5.13+ (GT New Horizons): the game's 8.5.12 lacks them; the forEach calls taking them go to FastutilCompat (JavaCompatRedirects)
-            Map.entry("it/unimi/dsi/fastutil/ints/IntObjectBiConsumer", "dev/modding/legacyconnector/compat/fastutil/IntObjectBiConsumer"),
             Map.entry("it/unimi/dsi/fastutil/longs/LongObjectBiConsumer", "dev/modding/legacyconnector/compat/fastutil/LongObjectBiConsumer"),
             Map.entry("it/unimi/dsi/fastutil/objects/ObjectLongBiConsumer", "dev/modding/legacyconnector/compat/fastutil/ObjectLongBiConsumer"),
             Map.entry("it/unimi/dsi/fastutil/objects/ObjectBooleanBiConsumer", "dev/modding/legacyconnector/compat/fastutil/ObjectBooleanBiConsumer"),
@@ -667,6 +667,8 @@ public final class LegacyRemapper extends Remapper {
     /** Rewrites reflected names (class names, dotted or slashed, and SRG ids) and string-valued method selectors such as those in Mixin annotations. */
     public String mapString(String s) {
         if (s.isEmpty() || s.length() > 512) return s;
+        // Legacy mods guard client-only work by comparing Thread.getName() with Minecraft's old main thread name.
+        if (s.equals("Client thread")) return "Render thread";
         if (!resourceRedirects.isEmpty()) {
             String moved = resourceRedirects.get(s);
             if (moved != null) return moved;

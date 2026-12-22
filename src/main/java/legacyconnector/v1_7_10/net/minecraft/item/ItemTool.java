@@ -31,6 +31,7 @@ public class ItemTool extends Item {
         this.efficiencyOnProperMaterial = toolMaterial.getEfficiencyOnProperMaterial();
         this.damageVsEntity = damage + toolMaterial.getDamageVsEntity();
         this.effectiveBlocksTool = java.util.Collections.emptySet();
+        initToolClass();
     }
 
     public static Item.ToolMaterial mcc$materialOf(dev.modding.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
@@ -71,6 +72,10 @@ public class ItemTool extends Item {
         this.setMaxDamage(toolMaterial.getMaxUses());
         this.efficiencyOnProperMaterial = toolMaterial.getEfficiencyOnProperMaterial();
         this.damageVsEntity = damage + toolMaterial.getDamageVsEntity();
+        initToolClass();
+    }
+
+    private void initToolClass() {
         if (this instanceof ItemPickaxe) toolClass = "pickaxe";
         else if (this instanceof ItemAxe) toolClass = "axe";
         else if (this instanceof ItemSpade) toolClass = "shovel";

@@ -108,9 +108,17 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
     public java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getEntityEquipment(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
         java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> out = new java.util.ArrayList<>();
         if (entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return out;
-        for (EntityEquipmentSlot slot : applicableEquipmentTypes) {
-            var s = dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemBySlot(mcc$slot(slot)));
-            if (!s.isEmpty()) out.add(s);
+        if (this instanceof dev.modding.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaEnchantment) {
+            var id = dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(getRegistryName());
+            var modern = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.get(id);
+            if (modern != null) {
+                for (var stack : modern.getSlotItems(l).values()) out.add(dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack));
+            }
+        } else {
+            for (EntityEquipmentSlot slot : applicableEquipmentTypes) {
+                var s = dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemBySlot(mcc$slot(slot)));
+                if (!s.isEmpty()) out.add(s);
+            }
         }
         // coremod hook site (no-op unless listed)
         dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantedEquipment(this, entity, out);

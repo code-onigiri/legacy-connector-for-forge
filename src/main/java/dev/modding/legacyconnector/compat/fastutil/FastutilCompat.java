@@ -1,7 +1,5 @@
 package dev.modding.legacyconnector.compat.fastutil;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.AbstractObject2LongMap;
@@ -16,10 +14,6 @@ import it.unimi.dsi.fastutil.objects.Object2LongMaps;
  */
 public final class FastutilCompat {
     private FastutilCompat() {}
-
-    public static <V> void forEach(Int2ObjectMap<V> map, IntObjectBiConsumer<? super V> consumer) {
-        Int2ObjectMaps.fastForEach(map, e -> consumer.accept(e.getIntKey(), e.getValue()));
-    }
 
     public static <V> void forEach(Long2ObjectMap<V> map, LongObjectBiConsumer<? super V> consumer) {
         Long2ObjectMaps.fastForEach(map, e -> consumer.accept(e.getLongKey(), e.getValue()));

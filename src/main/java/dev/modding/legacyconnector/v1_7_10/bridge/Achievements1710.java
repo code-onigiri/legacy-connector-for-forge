@@ -88,12 +88,7 @@ public final class Achievements1710 {
         if (mods.isEmpty()) return;
         Map<Achievement, AchievementPage> pageOf = new HashMap<>();
         for (AchievementPage page : AchievementPage.getAchievementPages()) {
-            try {
-                for (Achievement a : page.getAchievements()) pageOf.putIfAbsent(a, page);
-            } catch (RuntimeException | LinkageError e) {
-                // a page that asks for the client player (KubaTech's tea page) fails here, before a world is open: only its own tab is lost
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Achievements").warn("Achievement page {} could not be read", page.getName(), e);
-            }
+            for (Achievement a : page.mcc$registeredAchievements()) pageOf.putIfAbsent(a, page);
         }
         List<Entry> entries = new ArrayList<>();
         for (Achievement a : mods) {

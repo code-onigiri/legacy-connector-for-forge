@@ -387,7 +387,15 @@ public class EntityItem extends Entity {
 
     @Override
     public void onCollideWithPlayer(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
-        if (!mcc$hosted() || mcc$item() != null) {
+        var item = mcc$item();
+        if (item != null) {
+            if (item.isRemoved()) return;
+            getItem(); // flush legacy edits before vanilla checks the stack
+            item.playerTouch(player.mcc$player());
+            if (!item.isRemoved()) getItem(); // propagate partial pickup back to the caller's stack
+            return;
+        }
+        if (!mcc$hosted()) {
             super.onCollideWithPlayer(player);
             return;
         }

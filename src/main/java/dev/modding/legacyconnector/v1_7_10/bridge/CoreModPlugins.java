@@ -179,6 +179,13 @@ public final class CoreModPlugins {
             if (container instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer mc) {
                 if (mc instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.DummyModContainer d && d.mcc$source == null) d.mcc$source = location(cls);
                 legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$addCoreModContainer(mc);
+                // A coremod-only jar is a GAMELIBRARY: neither Forge's mod pack nor prepareContainers sees it.
+                File source = mc.getSource();
+                if (source != null && dev.modding.legacyconnector.core.LegacyMods.ordered().stream()
+                        .noneMatch(mod -> mod.sourceFile().equals(source.toPath()) || mod.originalFile().equals(source.toPath()))) {
+                    legacyconnector.v1_7_10.cpw.mods.fml.common.registry.LanguageRegistry.mcc$loadLanguagesFor(source.toPath());
+                    legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().addModToResourcePack(mc);
+                }
                 legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$registerCoreModBus(mc);
             }
         }

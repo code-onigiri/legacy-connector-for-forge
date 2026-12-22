@@ -45,6 +45,10 @@ public final class EntityBridge1122 {
             view = create(modern);
             ENTITIES.put(modern, view);
         }
+        // Existing native entities skip applyEntityAttributes. Bind their already populated map
+        // before the first legacy event, not when a perk first changes a cached native value.
+        if (view instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living
+                && CoremodSitesMore1122.ATTRIBUTE_VALUE.active()) living.getAttributeMap();
         // legacy fired EntityConstructing and attached capabilities for every entity
         view.mcc$fireConstructing();
         if (view.mcc$hasCaps()) {

@@ -2,6 +2,8 @@ package dev.modding.legacyconnector.v1_7_10.client;
 
 import dev.modding.legacyconnector.core.flags.Flags;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayDeque;
@@ -232,6 +234,7 @@ public final class RenderContext {
         /** Set while LegacyVertices emits a draw: the state is fixed for its quads, so their buffer is looked up once ({@link #drawBuffer}). */
         boolean inDraw;
         VertexConsumer drawBuffer;
+        VertexFormat drawFormat;
         /** While a draw is emitted: the colour its corners without a colour of their own take ({@link #color(State, double[])}). */
         boolean drawColorSet;
         long drawColor;
@@ -1458,11 +1461,20 @@ public final class RenderContext {
     private static final java.util.Set<String> SKY_SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static VertexConsumer geometryBuffer(State s) {
+        if (gui(s) == null && IrisState.compatPack() && IrisState.compatShadowPass() && (!s.depthTest || s.additive)) {
+            s.drawFormat = DefaultVertexFormat.POSITION_COLOR;
+            return DISCARD;
+        }
+        RenderType type = geometryType(s);
+        s.drawFormat = type.format();
+        return buffers(s).getBuffer(type);
+    }
+
+    private static RenderType geometryType(State s) {
         boolean gui = gui(s) != null;
-        if (depthOnlyMask(s)) return buffers(s).getBuffer(stated(s, texturedDepthMask(s)
-                ? LegacyRenderTypes.guiDepthMask(s.texture) : RenderType.debugQuads()));
+        if (depthOnlyMask(s)) return stated(s, texturedDepthMask(s)
+                ? LegacyRenderTypes.guiDepthMask(s.texture) : RenderType.debugQuads());
         ResourceLocation texture = s.texture;
-        MultiBufferSource buffers = buffers(s);
         if (SKY_DEBUG) {
             Frame sf = s.frames.peek();
             if (sf != null && sf.kind == KIND_SKY && SKY_SEEN.add(texture + "|" + s.blend + s.additive + s.additiveAlpha + s.depthTest + s.fog + s.texture2d + "|" + (int) (s.a * 10)))
@@ -1470,7 +1482,7 @@ public final class RenderContext {
                         texture, s.blend, s.additive, s.additiveAlpha, s.depthTest, s.depthWrite, s.fog, s.texture2d, s.r, s.g, s.b, s.a);
         }
         if (!gui && IrisState.compatPack()) {
-            VertexConsumer shaderPack = shaderPackBuffer(s, buffers, texture);
+            RenderType shaderPack = shaderPackType(s, texture);
             if (shaderPack != null) return shaderPack;
         }
         // Legacy sky geometry (a mod's sky renderer: End-style sky cubes, void/horizon boxes, celestials) never wrote depth in 1.7.10
@@ -1483,40 +1495,40 @@ public final class RenderContext {
         Frame skyFrame = gui ? null : s.frames.peek();
         if (skyFrame != null && skyFrame.kind == KIND_SKY) {
             if (!(s.additive && s.blend)) {
-                return buffers.getBuffer(s.texture2d ? skyStated(s, LegacyRenderTypes.skyTextured(texture, s.blend))
-                        : stated(s, s.fog ? LegacyRenderTypes.skyUntexturedFogged(LegacyFog.skyFog()) : LegacyRenderTypes.skyUntextured()));
+                return s.texture2d ? skyStated(s, LegacyRenderTypes.skyTextured(texture, s.blend))
+                        : stated(s, s.fog ? LegacyRenderTypes.skyUntexturedFogged(LegacyFog.skyFog()) : LegacyRenderTypes.skyUntextured());
             }
-            if (!s.texture2d) return buffers.getBuffer(stated(s, LegacyRenderTypes.skyUntexturedAdditive(s.additiveAlpha)));
+            if (!s.texture2d) return stated(s, LegacyRenderTypes.skyUntexturedAdditive(s.additiveAlpha));
             // a moon or star box drawn with GL_ONE: the world's additive types fogged it away at night
-            return buffers.getBuffer(skyStated(s, LegacyRenderTypes.skyTexturedAdditive(texture, s.additiveAlpha)));
+            return skyStated(s, LegacyRenderTypes.skyTexturedAdditive(texture, s.additiveAlpha));
         }
         // GL_BLEND off: no blending whatever the function or the alpha (an additive function or a translucent colour drew solid in GL 1.x)
         boolean additive = s.additive && s.blend;
-        if (gui && additive && s.texture2d) return buffers.getBuffer(stated(s, LegacyRenderTypes.guiAdditive(texture), LegacyFixedFunction.Kind.TEX));
+        if (gui && additive && s.texture2d) return stated(s, LegacyRenderTypes.guiAdditive(texture), LegacyFixedFunction.Kind.TEX);
         // a screen drawing with GL lighting off (Thaumcraft's aspect icons): the lit entity shader dimmed it
         // and a flat screen quad without a normal of its own, lighting or not: GUI item lighting left on by drawing items (the
         // Thaumonomicon's frame after its research icons) made the lit shader draw it black
         if (gui && (!s.lighting || s.flatGuiQuad) && s.texture2d && s.depthTest)
-            return buffers.getBuffer(stated(s, s.blend ? LegacyRenderTypes.guiUnlit(texture) : LegacyRenderTypes.guiUnlitSolid(texture), LegacyFixedFunction.Kind.TEX));
+            return stated(s, s.blend ? LegacyRenderTypes.guiUnlit(texture) : LegacyRenderTypes.guiUnlitSolid(texture), LegacyFixedFunction.Kind.TEX);
         // Match the unlit GUI path with depth disabled as well, while preserving the blend mode and existing additive paths.
         if (gui && (!s.lighting || s.flatGuiQuad) && s.texture2d && !s.depthTest && !additive)
-            return buffers.getBuffer(stated(s, LegacyRenderTypes.guiUnlitNoDepth(texture, s.blend), LegacyFixedFunction.Kind.TEX));
+            return stated(s, LegacyRenderTypes.guiUnlitNoDepth(texture, s.blend), LegacyFixedFunction.Kind.TEX);
         if (s.blend && s.additiveAlpha && s.texture2d)
-            return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), LegacyFixedFunction.Kind.EYES));
+            return stated(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), LegacyFixedFunction.Kind.EYES);
         if (!s.depthTest && !additive) {
-            if (!s.texture2d) return buffers.getBuffer(stated(s, s.blend ? LegacyRenderTypes.untexturedNoDepth() : LegacyRenderTypes.untexturedSolidNoDepth(),
-                    LegacyFixedFunction.Kind.COLOR));
+            if (!s.texture2d) return stated(s, s.blend ? LegacyRenderTypes.untexturedNoDepth() : LegacyRenderTypes.untexturedSolidNoDepth(),
+                    LegacyFixedFunction.Kind.COLOR);
             if (s.blend && !s.lighting && !s.lightmap)
-                return buffers.getBuffer(stated(s, LegacyRenderTypes.translucentUnlitNoDepth(texture), LegacyFixedFunction.Kind.EYES));
-            return buffers.getBuffer(stated(s, s.blend ? LegacyRenderTypes.translucentNoDepth(texture) : LegacyRenderTypes.cutoutNoDepth(texture),
-                    LegacyFixedFunction.Kind.LIT));
+                return stated(s, LegacyRenderTypes.translucentUnlitNoDepth(texture), LegacyFixedFunction.Kind.EYES);
+            return stated(s, s.blend ? LegacyRenderTypes.translucentNoDepth(texture) : LegacyRenderTypes.cutoutNoDepth(texture),
+                    LegacyFixedFunction.Kind.LIT);
         }
         if (!s.texture2d) {
-            if (additive) return buffers.getBuffer(stated(s, RenderType.lightning(), LegacyFixedFunction.Kind.LIGHTNING));
-            return buffers.getBuffer(stated(s, s.blend ? RenderType.debugQuads() : LegacyRenderTypes.untexturedSolid(), LegacyFixedFunction.Kind.COLOR));
+            if (additive) return stated(s, RenderType.lightning(), LegacyFixedFunction.Kind.LIGHTNING);
+            return stated(s, s.blend ? RenderType.debugQuads() : LegacyRenderTypes.untexturedSolid(), LegacyFixedFunction.Kind.COLOR);
         }
-        if (additive) return buffers.getBuffer(stated(s, LegacyRenderTypes.additiveCutout(texture), LegacyFixedFunction.Kind.LIT));
-        return buffers.getBuffer(stated(s, s.blend ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture), LegacyFixedFunction.Kind.LIT));
+        if (additive) return stated(s, LegacyRenderTypes.additiveCutout(texture), LegacyFixedFunction.Kind.LIT);
+        return stated(s, s.blend ? RenderType.entityTranslucent(texture) : RenderType.entityCutoutNoCull(texture), LegacyFixedFunction.Kind.LIT);
     }
 
     /**
@@ -1526,19 +1538,18 @@ public final class RenderContext {
      * shadows over everything. Sky renderers draw with the sky shaders, particles with the particle shader and additive light
      * with the beacon beam shader, which Iris maps to the gbuffers programs a pack has for them (see LegacyRenderTypes).
      */
-    private static VertexConsumer shaderPackBuffer(State s, MultiBufferSource buffers, ResourceLocation texture) {
-        if (IrisState.compatShadowPass() && (!s.depthTest || s.additive)) return DISCARD;
+    private static RenderType shaderPackType(State s, ResourceLocation texture) {
         Frame f = s.frames.peek();
         int kind = f == null ? KIND_WORLD : f.kind;
         if (kind == KIND_SKY) {
-            return buffers.getBuffer(stated(s, s.texture2d ? LegacyRenderTypes.skyTextured(texture, s.blend) : LegacyRenderTypes.skyUntextured()));
+            return stated(s, s.texture2d ? LegacyRenderTypes.skyTextured(texture, s.blend) : LegacyRenderTypes.skyUntextured());
         }
         if (s.texture2d && s.additive && s.blend) {
             boolean alphaWeighted = s.blend && s.additiveAlpha;
             // as the normal choice: GL_SRC_ALPHA, GL_ONE keeps the legacy depth test, GL_ONE, GL_ONE (the eyes type) always tests
-            return buffers.getBuffer(stated(s, LegacyRenderTypes.glow(texture, alphaWeighted, !alphaWeighted || s.depthTest)));
+            return stated(s, LegacyRenderTypes.glow(texture, alphaWeighted, !alphaWeighted || s.depthTest));
         }
-        if (kind == KIND_PARTICLES && s.texture2d && s.depthTest) return buffers.getBuffer(stated(s, LegacyRenderTypes.particle(texture, s.blend)));
+        if (kind == KIND_PARTICLES && s.texture2d && s.depthTest) return stated(s, LegacyRenderTypes.particle(texture, s.blend));
         return null;
     }
 
@@ -1791,8 +1802,7 @@ public final class RenderContext {
 
     /** Whether the current geometry buffer takes the full entity vertex format (uv, overlay, light, normal). */
     public static boolean geometryHasEntityFormat() {
-        State s = st();
-        return s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s));
+        return geometryType(st()).format() == DefaultVertexFormat.NEW_ENTITY;
     }
 
     /** Quads handed to quad() on this thread so far (diagnostics: did a legacy renderer draw anything). */
@@ -1918,12 +1928,11 @@ public final class RenderContext {
             if (s.inDraw) s.drawBuffer = buffer;
         }
         PoseStack.Pose last = p.last();
-        boolean entity = s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s));
         int overlay = s.frames.peek().overlay;
-        emitCorner(s, buffer, last, entity, overlay, v0, nx, ny, nz);
-        emitCorner(s, buffer, last, entity, overlay, v1, nx, ny, nz);
-        emitCorner(s, buffer, last, entity, overlay, v2, nx, ny, nz);
-        emitCorner(s, buffer, last, entity, overlay, v3, nx, ny, nz);
+        emitCorner(s, buffer, last, overlay, v0, nx, ny, nz);
+        emitCorner(s, buffer, last, overlay, v1, nx, ny, nz);
+        emitCorner(s, buffer, last, overlay, v2, nx, ny, nz);
+        emitCorner(s, buffer, last, overlay, v3, nx, ny, nz);
     }
 
     private static volatile Boolean any147;
@@ -1985,13 +1994,17 @@ public final class RenderContext {
         return (long) x[5];
     }
 
-    private static void emitCorner(State s, VertexConsumer buffer, PoseStack.Pose last, boolean entity, int overlay, double[] x, float nx, float ny, float nz) {
+    private static void emitCorner(State s, VertexConsumer buffer, PoseStack.Pose last, int overlay, double[] x, float nx, float ny, float nz) {
         int argb = (int) (s.flat ? s.flatColor : color(s, x));
-        var vc = buffer.vertex(last.pose(), (float) x[0], (float) x[1], (float) x[2])
-                .color((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >>> 24) & 0xFF);
-        if (s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s))) vc.uv((float) x[3], (float) x[4]);
-        if (entity) {
-            vc.overlayCoords(overlay);
+        var vc = buffer.vertex(last.pose(), (float) x[0], (float) x[1], (float) x[2]);
+        // BufferBuilder consumes attributes in format order: GUI and sky UVs precede colour, entity UVs follow it.
+        VertexFormat format = s.drawFormat;
+        if (format == DefaultVertexFormat.POSITION_TEX_COLOR || format == DefaultVertexFormat.PARTICLE) vc.uv((float) x[3], (float) x[4]);
+        vc.color(argb);
+        if (format == DefaultVertexFormat.PARTICLE) vc.uv2(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT);
+        if (format == DefaultVertexFormat.NEW_ENTITY || format == DefaultVertexFormat.BLOCK) {
+            vc.uv((float) x[3], (float) x[4]);
+            if (format == DefaultVertexFormat.NEW_ENTITY) vc.overlayCoords(overlay);
             vc.uv2(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT);
             if (s.lighting && s.noOwnNormal && s.slotNormal != null && gui(s) == null) vc.normal(s.slotNormal[0], s.slotNormal[1], s.slotNormal[2]);
             else if (!s.lighting && gui(s) == null) {

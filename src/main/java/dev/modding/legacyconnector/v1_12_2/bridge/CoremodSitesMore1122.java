@@ -445,7 +445,46 @@ public final class CoremodSitesMore1122 {
         if (legacy != null) site.fire(legacy);
     }
 
+    private static final Class<?> ATTRIBUTE_MAP = legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap.class;
+    public static final Site ENTITY_ATTRIBUTES = CoremodSites.site("living entity attribute map", new Class<?>[] {ATTRIBUTE_MAP, LIVING},
+            MC + "entity/EntityLivingBase.func_110140_aT()Lnet/minecraft/entity/ai/attributes/AbstractAttributeMap;#tail").returns(ATTRIBUTE_MAP);
+    public static final Site ATTRIBUTE_VALUE = CoremodSites.site("computed attribute value",
+            new Class<?>[] {double.class, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.ModifiableAttributeInstance.class},
+            MC + "entity/ai/attributes/ModifiableAttributeInstance.func_111129_g()D#tail").returns(double.class);
+
+    public static double attributeValue(double value, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.ModifiableAttributeInstance instance) {
+        return ATTRIBUTE_VALUE.active() ? (double) ATTRIBUTE_VALUE.modify(0, value, instance) : value;
+    }
+
+    public static final Site ELYTRA_PRE = CoremodSites.site("start elytra flight update", new Class<?>[] {LIVING},
+            MC + "entity/EntityLivingBase.func_184616_r()V#after:aload 0").returns(void.class);
+    public static final Site ELYTRA_POST = CoremodSites.site("end elytra flight update", new Class<?>[] {LIVING},
+            MC + "entity/EntityLivingBase.func_184616_r()V#tail").returns(void.class);
+    public static final Site WATER_DRAG = CoremodSites.site("water slowdown", new Class<?>[] {float.class, LIVING},
+            MC + "entity/EntityLivingBase.func_189749_co()F#tail").returns(float.class);
+
     // ---- enchantments and potions
+
+    private static final String ADD_EFFECT = MC + "entity/EntityLivingBase.func_70690_d(Lnet/minecraft/potion/PotionEffect;)V";
+    public static final Site EFFECT_ADDED = CoremodSites.site("new potion effect", new Class<?>[] {LIVING, POTION_EFFECT},
+            ADD_EFFECT + "#after:invokevirtual net/minecraft/entity/EntityLivingBase.func_70670_a(Lnet/minecraft/potion/PotionEffect;)V").returns(void.class);
+    public static final Site EFFECT_MERGED = CoremodSites.site("merged potion effect", new Class<?>[] {LIVING, POTION_EFFECT, POTION_EFFECT},
+            ADD_EFFECT + "#tail").returns(void.class);
+
+    public static void effectApplied(LivingEntity entity, net.minecraft.world.effect.MobEffectInstance added, boolean merged) {
+        var hook = merged ? EFFECT_MERGED : EFFECT_ADDED;
+        if (!hook.active()) return;
+        var current = entity.getEffect(added.getEffect());
+        if (current == null || current.isInfiniteDuration()) return;
+        var legacy = EntityBridge1122.wrap(entity);
+        var effect = legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect.mcc$fromModern(current);
+        if (legacy == null || effect == null) return;
+        if (merged) hook.fire(legacy, legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect.mcc$fromModern(added), effect);
+        else hook.fire(legacy, effect);
+        if (current.getDuration() != effect.getDuration()) {
+            ((dev.modding.legacyconnector.mixin.MobEffectDurationAccess) current).legacyconnector$setDuration(effect.getDuration());
+        }
+    }
 
     /** EnchantmentHelper.applyThornEnchantments, last thing (the hurt entity's effects). Values: the hurt entity, the attacker. */
     public static final Site USER_HURT = CoremodSites.site("effects of a hurt entity", new Class<?>[] {LIVING, ENTITY},

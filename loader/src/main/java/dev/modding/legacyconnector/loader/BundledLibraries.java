@@ -1,6 +1,5 @@
 package dev.modding.legacyconnector.loader;
 
-import dev.modding.legacyconnector.loader.transform.Hierarchy;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,6 +63,7 @@ final class BundledLibraries {
             new Group("scala", "Scala 2.11 (+ akka)", List.of("scala-", "akka-actor"), List.of("scala/", "akka/"), false, false),
             new Group("config", "typesafe config", List.of("config-"), List.of("com/typesafe/config/"), false, true),
             new Group("trove", "trove4j", List.of("trove4j-"), List.of("gnu/trove/"), false, true),
+            new Group("jvmdg", "JVM Downgrader API", List.of("jvmdowngrader-java-api-"), List.of("xyz/wagyourtail/jvmdg/"), false, true),
             // The 1.12.2 shim itself is written against vecmath.
             new Group("vecmath", "vecmath", List.of("vecmath-"), List.of("javax/vecmath/"), true, true),
             // Forge 1.20.1 does not bundle MixinExtras; provide it automatically unless another mod already ships it.
@@ -323,67 +323,6 @@ final class BundledLibraries {
             LOG.error("Legacy Connector: could not set up the bundled libraries", e);
             return Result.NONE;
         }
-    }
-
-    private static final String JVMDG = "xyz/wagyourtail/jvmdg/";
-    private static final java.util.regex.Pattern JVMDG_RUNTIME = java.util.regex.Pattern.compile("META-INF/.+/jvmdowngrader-java-api-[^/]*-downgraded-(8|17)\\.jar");
-
-    /**
-     * JVM Downgrader's runtime classes, which mods built with it extend and call ({@code J_L_Record} under every record). GT New Horizons ships
-     * them once, nested in GTNHextLib, whose own dependency loader does not run here; without them GregTech, Blood Magic and others fail with
-     * NoClassDefFoundError. The pack's copy is loaded, the Java 17 build first; packages a legacy jar has unshaded stay that jar's.
-     */
-    static void provideJvmDowngrader(Consumer<Path> registerPath, Path cacheDir, List<LegacyJar> legacy, List<Path> scanDirs, Set<Path> keep) {
-        Hierarchy.nestedLibraryClasses(Set.of());
-        Path carrier = null;
-        String nested = null;
-        Set<String> carried = new TreeSet<>();
-        Set<Path> legacyPaths = new HashSet<>();
-        for (LegacyJar jar : legacy) {
-            legacyPaths.add(jar.path.toAbsolutePath().normalize());
-            legacyPaths.add(jar.existing().toAbsolutePath().normalize());
-            try (ZipFile zip = new ZipFile(jar.existing().toFile())) {
-                String found = jvmDowngraderRuntime(zip);
-                if (found != null && (nested == null || !nested.contains("-downgraded-17") && found.contains("-downgraded-17"))) {
-                    carrier = jar.existing();
-                    nested = found;
-                }
-                zip.stream().map(ZipEntry::getName).filter(n -> n.startsWith(JVMDG)).forEach(n -> addPackage(carried, n));
-            } catch (IOException | RuntimeException e) {
-                LOG.debug("Legacy Connector: could not scan {} for JVM Downgrader's runtime", jar.existing(), e);
-            }
-        }
-        if (nested == null) return;
-        for (String pkg : scanProviders(scanDirs, legacyPaths).keySet()) if (pkg.startsWith(JVMDG)) carried.add(pkg);
-        try (ZipFile zip = new ZipFile(carrier.toFile()); InputStream in = zip.getInputStream(zip.getEntry(nested))) {
-            byte[] jar = in.readAllBytes();
-            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-            crc.update(jar);
-            crc.update(carried.toString().getBytes(StandardCharsets.UTF_8));
-            String file = nested.substring(nested.lastIndexOf('/') + 1, nested.length() - ".jar".length());
-            Path dir = Files.createDirectories(cacheDir.resolve("nested-libs"));
-            Path target = dir.resolve(file + "-" + Long.toHexString(crc.getValue()) + ".jar");
-            if (!Files.exists(target)) writeLibrary(jar, target, carried);
-            keep.add(target);
-            registerPath.accept(target);
-            Hierarchy.nestedLibraryClasses(classes(target));
-            LOG.info("Legacy Connector: JVM Downgrader's runtime loaded from {} ({})", carrier.getFileName(), file);
-        } catch (IOException | RuntimeException e) {
-            LOG.error("Legacy Connector: could not load JVM Downgrader's runtime from {}", carrier, e);
-        }
-    }
-
-    private static Set<String> classes(Path jar) throws IOException {
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            return zip.stream().map(ZipEntry::getName).filter(n -> n.endsWith(".class"))
-                    .map(n -> n.substring(0, n.length() - ".class".length())).collect(java.util.stream.Collectors.toSet());
-        }
-    }
-
-    /** The entry name of the runtime nested in the jar (the Java 17 build if there is one), or null. */
-    static String jvmDowngraderRuntime(ZipFile zip) {
-        return zip.stream().map(ZipEntry::getName).filter(n -> JVMDG_RUNTIME.matcher(n).matches())
-                .max(java.util.Comparator.comparing((String n) -> n.contains("-downgraded-17"))).orElse(null);
     }
 
     /** Library folders of older loader builds. */

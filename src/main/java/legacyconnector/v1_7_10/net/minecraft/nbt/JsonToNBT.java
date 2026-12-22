@@ -19,7 +19,7 @@ public class JsonToNBT {
     public static NBTBase func_150315_a(String text) throws NBTException {
         text = text.trim();
         if (topLevelCount(text) != 1) throw new NBTException("Encountered multiple top tags, only one expected");
-        Node root = text.startsWith("{") ? node("tag", text) : node(nameOf(text, false), valueOf(text, false));
+        Node root = text.startsWith("{") ? node("tag", text) : pairNode(text, false);
         return root.build();
     }
 
@@ -67,7 +67,7 @@ public class JsonToNBT {
             String pair = nextPair(rest, !compound);
             // a list element that is empty (",," or a leading ",") has nothing to add; 1.7.10 looped on it forever
             if (pair.isEmpty()) break;
-            node.children.add(node(nameOf(pair, !compound), valueOf(pair, !compound)));
+            node.children.add(pairNode(pair, !compound));
             if (rest.length() < pair.length() + 1) break;
             char next = rest.charAt(pair.length());
             if (next != ',' && next != '{' && next != '}' && next != '[' && next != ']') {
@@ -118,26 +118,18 @@ public class JsonToNBT {
         return text.substring(0, i);
     }
 
-    private static String nameOf(String pair, boolean inList) throws NBTException {
-        if (inList) {
-            pair = pair.trim();
-            if (pair.startsWith("{") || pair.startsWith("[")) return "";
+    private static Node pairNode(String pair, boolean inList) throws NBTException {
+        // The modern NBT writer quotes names containing ':'; use the same separator as nextPair.
+        int colon = indexOutsideQuotes(pair, ':');
+        if (colon < 0) {
+            if (inList) return node("", pair);
+            throw new NBTException("Unable to locate name/value separator for string: " + pair);
         }
-        int colon = pair.indexOf(':');
-        if (colon >= 0) return pair.substring(0, colon).trim();
-        if (inList) return "";
-        throw new NBTException("Unable to locate name/value separator for string: " + pair);
-    }
-
-    private static String valueOf(String pair, boolean inList) throws NBTException {
-        if (inList) {
-            pair = pair.trim();
-            if (pair.startsWith("{") || pair.startsWith("[")) return pair;
+        String name = pair.substring(0, colon).trim();
+        if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
+            name = name.substring(1, name.length() - 1).replace("\\\"", "\"").replace("\\\\", "\\");
         }
-        int colon = pair.indexOf(':');
-        if (colon >= 0) return pair.substring(colon + 1).trim();
-        if (inList) return pair;
-        throw new NBTException("Unable to locate name/value separator for string: " + pair);
+        return node(name, pair.substring(colon + 1));
     }
 
     /** Index of {@code target} outside quotes, or -1 when a bracket opens first. */

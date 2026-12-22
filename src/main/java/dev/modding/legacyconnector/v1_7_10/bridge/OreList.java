@@ -108,6 +108,13 @@ public final class OreList<E> extends ArrayList<E> {
         super.removeRange(from, to);
     }
 
+    /** A sublist writes to the elements directly. */
+    @Override
+    public java.util.List<E> subList(int from, int to) {
+        note();
+        return super.subList(from, to);
+    }
+
     @Override
     public void clear() {
         note();

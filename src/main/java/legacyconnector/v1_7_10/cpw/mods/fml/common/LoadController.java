@@ -33,11 +33,7 @@ public class LoadController {
     }
 
     public java.util.List<ModContainer> getActiveModList() {
-        return activeModList != null ? activeModList : Loader.instance().getModList();
-    }
-
-    /** The list a mod put in place of FML's, or null. */
-    public java.util.List<ModContainer> mcc$replacedModList() {
+        if (activeModList == null) activeModList = Loader.instance().getModList();
         return activeModList;
     }
 

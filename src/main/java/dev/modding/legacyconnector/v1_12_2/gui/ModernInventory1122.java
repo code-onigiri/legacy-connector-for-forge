@@ -16,7 +16,8 @@ public final class ModernInventory1122 implements IInventory {
     private static final Map<net.minecraft.world.Container, ModernInventory1122> VIEWS = new WeakHashMap<>();
     private final net.minecraft.world.Container modern;
 
-    private ModernInventory1122(net.minecraft.world.Container modern) {
+    /** Uncached for short-lived event payloads. Use of() for inventories shared by multiple slots. */
+    public ModernInventory1122(net.minecraft.world.Container modern) {
         this.modern = modern;
     }
 

@@ -139,6 +139,11 @@ public final class CoremodSites1122 {
     public static final Site SKY_BRIGHTNESS_FLOOR = CoremodSites.site("sky brightness floor", new Class<?>[0],
             "net/minecraft/world/World.getSunBrightnessBody(F)F#const:0.2").returns(float.class);
 
+    public static final Site SKY_BRIGHTNESS = CoremodSites.site("sky brightness", new Class<?>[] {float.class, WORLD},
+            "net/minecraft/world/World.getSunBrightnessBody(F)F#tail").returns(float.class);
+    public static final Site SUN_FACTOR = CoremodSites.site("sun brightness factor", new Class<?>[] {float.class, WORLD},
+            "net/minecraft/world/World.getSunBrightnessFactor(F)F#tail").returns(float.class);
+
     /** {@link #SKY_BRIGHTNESS_SCALE} and {@link #SKY_BRIGHTNESS_FLOOR}: the constant after the hooks. */
     public static float skyBrightnessConstant(Site site, float value) {
         return site.active() ? ((Number) site.modify(0, value)).floatValue() : value;

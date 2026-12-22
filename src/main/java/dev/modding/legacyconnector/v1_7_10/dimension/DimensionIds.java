@@ -173,6 +173,30 @@ public final class DimensionIds {
         return best != null || mods.isEmpty() ? best : mods.get(mods.firstKey());
     }
 
+    /**
+     * The mod of a jar that owns {@code provider}: the one whose main class shares the longest package with it, among equals the first by id.
+     * GregTech's jar holds over a dozen mods, and their load order differs between launches: the owner names the dimension, and a saved world
+     * does not open when that name is gone.
+     *
+     * @param mods main class name to legacy id
+     */
+    public static String ownerInJar(String provider, Map<String, String> mods) {
+        String best = null;
+        int longest = -1;
+        for (var mod : mods.entrySet()) {
+            String main = mod.getKey();
+            int common = 0;
+            for (int i = 0; i < main.length() && i < provider.length() && main.charAt(i) == provider.charAt(i); i++) {
+                if (provider.charAt(i) == '.') common = i + 1;
+            }
+            if (common > longest || common == longest && mod.getValue().compareToIgnoreCase(best) < 0) {
+                longest = common;
+                best = mod.getValue();
+            }
+        }
+        return best;
+    }
+
     private static final ClassValue<String> OWNER = new ClassValue<>() {
         @Override
         protected String computeValue(Class<?> type) {

@@ -547,22 +547,25 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
                     .filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList();
             BundledLibraries.Result libraries = BundledLibraries.provide(
                     libPath -> addDiscovered(libPath, discovered, submittedPaths), cacheDir, libraryUsers, modDirs, LOADER_DIGEST, libraryKeep);
-            BundledLibraries.provideJvmDowngrader(
-                    libPath -> addDiscovered(libPath, discovered, submittedPaths), cacheDir, libraryUsers, modDirs, libraryKeep);
             LIBRARY_SKIPS.putAll(libraries.unsupported());
             libraryNotes = libraries.notes();
             liteNotes = liteLoaderNotes(modDirs);
             LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
 
-            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
-                    .map(m -> m.legacyId).toList());
-            // NEI and other coremods register a mod container instead of an @Mod class: isModLoaded finds them, so @Optional must as well,
-            // or a mod calls its own integration method that was stripped (NoSuchMethodError in EnderCore, FloodLights and others)
-            for (LegacyJar j : legacy) if (skipReason(j) == null && !clientOnlyHere(j)) present.addAll(j.containerModIds);
+            List<String> present = new ArrayList<>();
             List<String> presentTagged = new ArrayList<>();
             for (LegacyJar j : legacy) {
                 if (LibraryBridges.obsoleteReason(j) != null || clientOnlyHere(j)) continue;
-                for (var m : j.mods) presentTagged.add(j.version == null ? m.legacyId : j.version.family().id() + ":" + m.legacyId);
+                // Coremod containers (e.g. NEI) participate in @Optional checks even without an @Mod class.
+                String prefix = j.version == null ? "" : j.version.family().id() + ":";
+                for (var m : j.mods) {
+                    present.add(m.legacyId);
+                    presentTagged.add(prefix + m.legacyId);
+                }
+                for (String id : j.containerModIds) {
+                    present.add(id);
+                    presentTagged.add(prefix + id);
+                }
             }
             for (SideBySide.Unit u : apiUnits) {
                 present.add(u.modId());
@@ -1354,8 +1357,7 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
         }
         byte[] shared = (crossVersion.fingerprint() + "|fmlIds=" + new java.util.TreeMap<>(LegacyModDecl.fmlIds()) + "|" + SideBySide.current().fingerprint()
                 + "|modernLibs=" + modernLibs.fingerprint()
-                + "|containers=" + legacy.stream().flatMap(j -> j.containerModIds.stream()).sorted().toList()
-                + "|nestedLibs=" + dev.modding.legacyconnector.loader.transform.Hierarchy.nestedLibraryClasses().hashCode()).getBytes(StandardCharsets.UTF_8);
+                + "|containers=" + legacy.stream().flatMap(j -> j.containerModIds.stream()).sorted().toList()).getBytes(StandardCharsets.UTF_8);
         digests.forEach((v, md) -> md.update(shared));
         digests.forEach((v, md) -> md.update(Integer.toString(bundledElsewhere.getOrDefault(v, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8)));
         byte[] bridge = ("|crossVersion=" + !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get()) + "|" + crossFit).getBytes(StandardCharsets.UTF_8);
