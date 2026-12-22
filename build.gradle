@@ -117,8 +117,11 @@ minecraft {
         }
 
         client {
-            jvmArgs '-Xmx6G'
+            // -PclientHeap=10G for a large pack: GT New Horizons' creative search ran out of 6 GB
+            jvmArgs "-Xmx${project.findProperty('clientHeap') ?: '6G'}"
             property 'forge.enabledGameTestNamespaces', mod_id
+            // -PremoteControl=<dir>: a hidden test client driven by command files (RemoteControl)
+            if (project.hasProperty('remoteControl')) property 'legacyconnector.remoteControl', project.findProperty('remoteControl')
         }
 
         server {
@@ -182,6 +185,8 @@ dependencies {
             'com.typesafe:config:1.2.1',
             'com.typesafe.akka:akka-actor_2.11:2.3.3',
             'com.sun.activation:jakarta.activation:1.2.2',
+            'jakarta.xml.bind:jakarta.xml.bind-api:2.3.3',
+            'com.sun.xml.bind:jaxb-impl:2.3.9',
             'net.sourceforge.argo:argo:3.5',
             'lzma:lzma:0.0.1',
             'commons-codec:commons-codec:1.16.0',

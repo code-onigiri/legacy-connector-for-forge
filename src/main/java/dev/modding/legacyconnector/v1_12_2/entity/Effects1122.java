@@ -150,6 +150,11 @@ public final class Effects1122 {
             this.ownAttributes = ownsAttributes(potion.getClass());
         }
 
+        @Override
+        public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientMobEffectExtensions> consumer) {
+            consumer.accept(dev.modding.legacyconnector.v1_12_2.client.EffectIcons1122.create());
+        }
+
         static boolean ownsAttributes(Class<?> cls) {
             return Hosts1122.overrides(cls, "applyAttributesModifiersToEntity", EntityLivingBase.class,
                     legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap.class, int.class)

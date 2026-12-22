@@ -131,6 +131,48 @@ public final class DimensionIds {
         return cls == null ? null : OWNER.get(cls);
     }
 
+    /** The mod whose jar holds {@code type}, one of them by {@link #ownerInJar} when the jar holds several; null if none does. */
+    public static dev.modding.legacyconnector.core.LegacyModRecord ownerRecord(Class<?> type) {
+        var records = new java.util.HashMap<String, dev.modding.legacyconnector.core.LegacyModRecord>();
+        var sameJar = new java.util.TreeMap<String, String>(); // main class -> legacy id
+        for (var record : jarMods(type)) {
+            sameJar.put(record.mainClass.getName(), record.legacyId);
+            records.put(record.legacyId, record);
+        }
+        return records.get(ownerInJar(type.getName(), sameJar));
+    }
+
+    /** The mods whose jar holds {@code type}. */
+    static List<dev.modding.legacyconnector.core.LegacyModRecord> jarMods(Class<?> type) {
+        List<dev.modding.legacyconnector.core.LegacyModRecord> out = new java.util.ArrayList<>();
+        for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
+            Class<?> main = record.mainClass;
+            if (main == null || record.legacyId == null) continue;
+            if (type.getModule().isNamed() ? main.getModule() == type.getModule() : main.getClassLoader() == type.getClassLoader()) out.add(record);
+        }
+        return out;
+    }
+
+    /**
+     * The mod of a jar that owns {@code provider}: the one whose main class's package holds it (the innermost), else the first by class name.
+     * GregTech's jar holds over a dozen mods, and their load order differs between launches: the owner names the dimension, and a saved world
+     * does not open when that name is gone.
+     *
+     * @param mods main class name to legacy id, sorted
+     */
+    public static String ownerInJar(String provider, java.util.SortedMap<String, String> mods) {
+        String best = null;
+        int bestLength = 0;
+        for (var mod : mods.entrySet()) {
+            int length = mod.getKey().lastIndexOf('.') + 1;
+            if (length > bestLength && provider.startsWith(mod.getKey().substring(0, length))) {
+                best = mod.getValue();
+                bestLength = length;
+            }
+        }
+        return best != null || mods.isEmpty() ? best : mods.get(mods.firstKey());
+    }
+
     private static final ClassValue<String> OWNER = new ClassValue<>() {
         @Override
         protected String computeValue(Class<?> type) {
@@ -139,12 +181,8 @@ public final class DimensionIds {
                     || n.startsWith("dev.modding.legacyconnector.") || n.startsWith("net.minecraft.") || n.startsWith("net.minecraftforge.") || n.startsWith("net.neoforged.")
                     || n.startsWith("com.mojang.") || n.startsWith("org.openjdk.nashorn.")) return null;
             try {
-                for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
-                    Class<?> main = record.mainClass;
-                    if (main == null) continue;
-                    boolean same = type.getModule().isNamed() ? main.getModule() == type.getModule() : main.getClassLoader() == type.getClassLoader();
-                    if (same) return norm(record.legacyId);
-                }
+                var record = ownerRecord(type);
+                if (record != null) return norm(record.legacyId);
             } catch (RuntimeException | LinkageError e) {
                 // unknown
             }

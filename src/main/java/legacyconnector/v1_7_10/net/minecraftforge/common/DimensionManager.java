@@ -90,14 +90,11 @@ public class DimensionManager {
         Class<?> provider = mcc$modDimensions().get(id);
         if (provider == null) return null;
         try {
-            for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
-                Class<?> main = record.mainClass;
-                if (main == null) continue;
-                boolean same = provider.getModule().isNamed() ? main.getModule() == provider.getModule() : main.getClassLoader() == provider.getClassLoader();
-                if (same) {
-                    OWNERS.putIfAbsent(id, record.legacyId);
-                    return record.legacyId;
-                }
+            var record = dev.modding.legacyconnector.v1_7_10.dimension.DimensionIds.ownerRecord(provider);
+            String found = record == null ? null : record.legacyId;
+            if (found != null) {
+                OWNERS.putIfAbsent(id, found);
+                return found;
             }
         } catch (RuntimeException | LinkageError e) {
             // unknown

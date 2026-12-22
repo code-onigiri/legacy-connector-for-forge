@@ -35,6 +35,14 @@ public class Tessellator {
     public int color = 0xFFFFFFFF;
     public int brightness;
     private final LegacyVertices vertices = new LegacyVertices();
+    /**
+     * Forge 1.7.10's shared vertex buffer and its views, static there. Draws do not go through them here; GTNHLib's tessellators take the
+     * buffer for their own vertices.
+     */
+    public static java.nio.ByteBuffer byteBuffer = java.nio.ByteBuffer.allocateDirect(0x200000 * 4).order(java.nio.ByteOrder.nativeOrder());
+    public static java.nio.IntBuffer intBuffer = byteBuffer.asIntBuffer();
+    public static java.nio.FloatBuffer floatBuffer = byteBuffer.asFloatBuffer();
+    public static java.nio.ShortBuffer shortBuffer = byteBuffer.asShortBuffer();
 
     /**
      * 1.7.10's raw buffer view of the draw: 8 ints per vertex (x, y, z, u, v as float bits, colour ABGR, normal, brightness). Mods take

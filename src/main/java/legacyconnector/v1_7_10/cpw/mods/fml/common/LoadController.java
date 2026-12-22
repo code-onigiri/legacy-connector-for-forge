@@ -23,7 +23,22 @@ public class LoadController {
         return MASTER;
     }
 
+    /**
+     * FML's list of the mods it sends lifecycle events to, null until a mod replaces it. GregTech puts a list with itself at the end here in
+     * preInit, so that its init runs after its addons' (BartWorks registers the fluids GregTech's bee recipes use).
+     */
+    private java.util.List<ModContainer> activeModList;
+
     public LoadController() {
+    }
+
+    public java.util.List<ModContainer> getActiveModList() {
+        return activeModList != null ? activeModList : Loader.instance().getModList();
+    }
+
+    /** The list a mod put in place of FML's, or null. */
+    public java.util.List<ModContainer> mcc$replacedModList() {
+        return activeModList;
     }
 
     /**

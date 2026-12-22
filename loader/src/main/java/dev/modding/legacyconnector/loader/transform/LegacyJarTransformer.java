@@ -218,7 +218,7 @@ public final class LegacyJarTransformer {
         }
         // the mod's calls of its own accessor/invoker mixin interfaces on vanilla classes access the vanilla class directly
         if (LegacyMixinConfigs.handles(jar.version)) c.notes.addAll(AccessorCalls.rewrite(c.classes, c.other));
-        if (jar.version == LegacyVersion.V1_12_2) c.notes.addAll(LegacyMixinConfigs.retargetShadowFields(c.classes));
+        if (LegacyMixinConfigs.handles(jar.version)) c.notes.addAll(LegacyMixinConfigs.retargetShadowFields(c.classes));
         return c;
     }
 

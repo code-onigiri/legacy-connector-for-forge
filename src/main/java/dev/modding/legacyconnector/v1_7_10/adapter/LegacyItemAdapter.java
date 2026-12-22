@@ -348,4 +348,9 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
             return true;
         }
     }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new dev.modding.legacyconnector.v1_7_10.client.ItemExtensions1710(this));
+    }
 }

@@ -482,4 +482,9 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         }
         return super.canApplyAtEnchantingTable(stack, enchantment);
     }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_12_2.client.ItemExtensions1122.INSTANCE);
+    }
 }

@@ -18,6 +18,8 @@ public enum Flags implements Switch {
     /** Any value: client smoke test on the title screen (missing textures and models per mod), then quits. */
     VILLAGE_TEST_ALWAYS("legacyconnector.villageTestAlways", Type.FLAG, "false", Category.TEST, "Runs the village self test even when no legacy mod registered a village creation handler (it is skipped then, with an all-zero summary)."),
     CLIENT_SELF_TEST("legacyconnector.clientSelfTest", Type.STRING, "unset", Category.TEST, "Any value: client smoke test on the title screen (missing textures and models per mod), then quits."),
+    /** Folder of command files a client runs in a hidden window (RemoteControl); unset turns it off (gradle -PremoteControl=...). */
+    REMOTE_CONTROL("legacyconnector.remoteControl", Type.STRING, "unset", Category.TEST, "Folder of command files a client runs in a hidden window (RemoteControl); unset turns it off (gradle -PremoteControl=...)."),
     /** A failed silent-failure check during the self test throws instead of only being logged. */
     SELF_TEST_FAIL_FAST("legacyconnector.selfTestFailFast", Type.FLAG, "false", Category.TEST, "A failed silent-failure check during the self test throws instead of only being logged."),
     /** Any value: a dedicated server generates the client assets anyway (1.12.2, Beta 1.7.3) so the self test can check them. */

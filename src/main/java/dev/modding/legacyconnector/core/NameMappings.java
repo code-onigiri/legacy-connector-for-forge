@@ -356,10 +356,32 @@ public final class NameMappings {
     /** The id the layer derived for a renamed id (its alias), or the id itself. */
     public static ResourceLocation derived(Kind kind, ResourceLocation id) {
         synchronized (ALIASES) {
-            for (var e : ALIASES.getOrDefault(kind, Map.of()).entrySet()) if (e.getValue().equals(id)) return e.getKey();
+            Map<ResourceLocation, ResourceLocation> aliases = ALIASES.get(kind);
+            if (aliases == null) return id;
+            // asked for each of tens of thousands of blocks: the aliases by new id, brought up to date with those added since
+            Derived known = DERIVED.get(kind);
+            if (known == null || known.of != aliases || known.seen > aliases.size()) DERIVED.put(kind, known = new Derived(aliases));
+            Map<ResourceLocation, ResourceLocation> byId = known.byId;
+            if (known.seen < aliases.size()) {
+                aliases.entrySet().stream().skip(known.seen).forEach(e -> byId.putIfAbsent(e.getValue(), e.getKey()));
+                known.seen = aliases.size();
+            }
+            return byId.getOrDefault(id, id);
         }
-        return id;
     }
+
+    /** {@link #ALIASES} of a kind the other way round (the first derived id of each); aliases are only added, in order. */
+    private static final class Derived {
+        final Map<ResourceLocation, ResourceLocation> of;
+        final Map<ResourceLocation, ResourceLocation> byId = new HashMap<>();
+        int seen;
+
+        Derived(Map<ResourceLocation, ResourceLocation> of) {
+            this.of = of;
+        }
+    }
+
+    private static final Map<Kind, Derived> DERIVED = new EnumMap<>(Kind.class);
 
     /**
      * The id of subtype {@code sub} of content whose (possibly mapped) id is {@code base} ({@code <base>_<sub>}: an item's damage

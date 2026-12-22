@@ -22,6 +22,18 @@ import org.objectweb.asm.tree.VarInsnNode;
 public final class JavaCompatRedirects {
     private static final String COMPAT = "dev/modding/legacyconnector/compat/jdk/";
 
+    private static final String FASTUTIL_COMPAT = "dev/modding/legacyconnector/compat/fastutil/";
+
+    /**
+     * Descriptor of a map's unboxed {@code forEach} (after relocation) -> the map interface that declares it. Matched without the owner, which
+     * is the mod's own class when it extends a fastutil map (GregTech's {@code MaterialsIDMap}).
+     */
+    private static final Map<String, String> FASTUTIL_FOR_EACH = Map.of(
+            "(L" + FASTUTIL_COMPAT + "IntObjectBiConsumer;)V", "it/unimi/dsi/fastutil/ints/Int2ObjectMap",
+            "(L" + FASTUTIL_COMPAT + "LongObjectBiConsumer;)V", "it/unimi/dsi/fastutil/longs/Long2ObjectMap",
+            "(L" + FASTUTIL_COMPAT + "ObjectLongBiConsumer;)V", "it/unimi/dsi/fastutil/objects/Object2LongMap",
+            "(L" + FASTUTIL_COMPAT + "ObjectBooleanBiConsumer;)V", "it/unimi/dsi/fastutil/objects/Object2BooleanMap");
+
     /** Key: {@code owner.name+desc} as it appears after relocation. */
     private static final Map<String, MethodInsnNode> INVOKES = new HashMap<>();
 
@@ -216,6 +228,8 @@ public final class JavaCompatRedirects {
                 "(Lcom/google/common/util/concurrent/ListenableFuture;Lcom/google/common/util/concurrent/FutureCallback;)V", COMPAT + "GuavaCompat", "addCallback");
         // fastutil 8: no boxed get(Integer) on int-keyed maps.
         virtualToStatic("it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap", "get", "(Ljava/lang/Integer;)Ljava/lang/Object;", COMPAT + "LibraryCompat");
+        staticToStatic("it/unimi/dsi/fastutil/objects/Object2LongMap", "entry", "(Ljava/lang/Object;J)Lit/unimi/dsi/fastutil/objects/Object2LongMap$Entry;",
+                FASTUTIL_COMPAT + "FastutilCompat", "entry");
         virtualToStatic("it/unimi/dsi/fastutil/bytes/ByteArrayList", "rem", "(Ljava/lang/Object;)Z", COMPAT + "LibraryCompat");
         // authlib 6: getTextures(profile) returns a record; the old (profile, requireSecure) form returned a map by type.
         virtualToStatic("com/mojang/authlib/minecraft/MinecraftSessionService", "getTextures",
@@ -469,6 +483,15 @@ public final class JavaCompatRedirects {
             InsnList insns = method.instructions;
             for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call && typedToArray(method, call)) {
+                    count++;
+                    continue;
+                }
+                if (insn instanceof MethodInsnNode call && call.name.equals("forEach") && call.getOpcode() != Opcodes.INVOKESTATIC
+                        && FASTUTIL_FOR_EACH.containsKey(call.desc)) {
+                    MethodInsnNode replacement = new MethodInsnNode(Opcodes.INVOKESTATIC, FASTUTIL_COMPAT + "FastutilCompat", "forEach",
+                            "(L" + FASTUTIL_FOR_EACH.get(call.desc) + ";" + call.desc.substring(1), false);
+                    insns.set(call, replacement);
+                    insn = replacement;
                     count++;
                     continue;
                 }

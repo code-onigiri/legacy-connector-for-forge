@@ -91,12 +91,26 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory {
         // NeoForge: -1 means "use the vanilla fuel table"; the event lets handlers (legacy IFuelHandlers) override.
         int time = modern.getBurnTime(RecipeType.SMELTING);
         if (time < 0) {
-            time = net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity.getFuel().getOrDefault(modern.getItem(), 0);
+            time = fuels().getOrDefault(modern.getItem(), 0);
         }
         // The modern table is a data map, which is empty while mods load; mods read burn times then (to scale their own
         // recipes), so fall back to the 1.7.10 table.
         if (time <= 0) time = vanillaBurnTime(modern);
         return Math.max(0, net.minecraftforge.event.ForgeEventFactory.getItemBurnTime(modern, time, RecipeType.SMELTING));
+    }
+
+    private record Fuels(int tagGeneration, java.util.Map<net.minecraft.world.item.Item, Integer> times) {}
+
+    private static volatile Fuels fuels;
+
+    /** The game's fuel table, which it builds from the tags on every call: kept until the tags are bound again. */
+    private static java.util.Map<net.minecraft.world.item.Item, Integer> fuels() {
+        int generation = dev.modding.legacyconnector.v1_7_10.bridge.OreDictBridge.tagGeneration();
+        Fuels known = fuels;
+        if (known == null || known.tagGeneration() != generation) {
+            fuels = known = new Fuels(generation, net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity.getFuel());
+        }
+        return known.times();
     }
 
     /** The fuel values of the 1.7.10 {@code TileEntityFurnace.getItemBurnTime}. */

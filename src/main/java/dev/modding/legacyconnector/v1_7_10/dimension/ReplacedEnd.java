@@ -36,6 +36,12 @@ import org.slf4j.LoggerFactory;
 public final class ReplacedEnd {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
     private static final String TYPE = "legacyconnector:replaced_end";
+    /** The End's dimension type in 1.20.1's format (1.21 dropped the {@code value} object around the bounds). */
+    public static final String TYPE_JSON = """
+            {"ultrawarm":false,"natural":false,"coordinate_scale":1.0,"has_skylight":false,"has_ceiling":false,"ambient_light":0.0,
+            "fixed_time":6000,"monster_spawn_light_level":{"type":"minecraft:uniform","value":{"min_inclusive":0,"max_inclusive":7}},
+            "monster_spawn_block_light_limit":0,"piglin_safe":false,"bed_works":false,"respawn_anchor_works":false,"has_raids":true,
+            "logical_height":256,"min_y":0,"height":256,"infiniburn":"#minecraft:infiniburn_end","effects":"minecraft:the_end"}""";
     private static boolean listening;
 
     private ReplacedEnd() {}
@@ -48,11 +54,7 @@ public final class ReplacedEnd {
     static synchronized void contribute(Map<String, Supplier<byte[]>> out) {
         Class<?> provider = provider();
         if (provider == null) return;
-        put(out, "data/legacyconnector/dimension_type/replaced_end.json", """
-                {"ultrawarm":false,"natural":false,"coordinate_scale":1.0,"has_skylight":false,"has_ceiling":false,"ambient_light":0.0,
-                "fixed_time":6000,"monster_spawn_light_level":{"type":"minecraft:uniform","min_inclusive":0,"max_inclusive":7},
-                "monster_spawn_block_light_limit":0,"piglin_safe":false,"bed_works":false,"respawn_anchor_works":false,"has_raids":true,
-                "logical_height":256,"min_y":0,"height":256,"infiniburn":"#minecraft:infiniburn_end","effects":"minecraft:the_end"}""");
+        put(out, "data/legacyconnector/dimension_type/replaced_end.json", TYPE_JSON);
         JsonObject biomes = new JsonObject();
         biomes.addProperty("type", "minecraft:the_end");
         JsonObject generator = new JsonObject();

@@ -240,6 +240,15 @@ public final class LegacyLifecycle {
         }
     }
 
+    /** {@code mods} in the order of the active mod list a 1.7.10 mod put in place of FML's; unchanged when none did. */
+    private static List<LegacyModRecord> inActiveOrder(List<LegacyModRecord> mods) {
+        List<legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> replaced = legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.instance().mcc$replacedModList();
+        if (replaced == null) return mods;
+        java.util.Map<Object, LegacyModRecord> byContainer = new java.util.IdentityHashMap<>();
+        for (LegacyModRecord m : mods) if (m.platformData != null) byContainer.put(m.platformData, m);
+        return ModListOrder.apply(mods, replaced.stream().map(byContainer::get).filter(java.util.Objects::nonNull).toList());
+    }
+
     private static void runPhases(List<LegacyModRecord> mods, long start) {
 
         dev.modding.legacyconnector.api.internal.AddonHost.enter(dev.modding.legacyconnector.api.LegacyPhase.DISCOVERED);
@@ -247,6 +256,7 @@ public final class LegacyLifecycle {
         for (LegacyPlatform p : LegacyMods.platforms()) p.beforePreInit();
         for (LegacyPlatform p : LegacyMods.platforms()) p.coreModPhase("preInit");
         phase(mods, "preInit", m -> LegacyMods.platform(m.version).preInit(m));
+        mods = inActiveOrder(mods);
         dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.refreshAll();
         for (LegacyPlatform p : LegacyMods.platforms()) {
             try {
@@ -303,7 +313,7 @@ public final class LegacyLifecycle {
         // A failed startup resource reload can repeat common setup. Legacy FML loadComplete is a one-shot
         // lifecycle phase, and repeating callbacks can duplicate registrations or corrupt mod state.
         if (!LOAD_COMPLETE_STARTED.compareAndSet(false, true)) return;
-        List<LegacyModRecord> now = new ArrayList<>(LegacyMods.ordered());
+        List<LegacyModRecord> now = new ArrayList<>(inActiveOrder(LegacyMods.ordered()));
         now.removeAll(DEFERRED);
         phase(now, "loadComplete", m -> LegacyMods.platform(m.version).loadComplete(m));
         if (!LegacyMods.isEmpty()) dev.modding.legacyconnector.api.internal.AddonHost.enter(dev.modding.legacyconnector.api.LegacyPhase.LOAD_COMPLETE);

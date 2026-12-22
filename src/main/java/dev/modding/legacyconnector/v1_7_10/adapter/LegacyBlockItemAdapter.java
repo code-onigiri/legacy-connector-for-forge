@@ -227,4 +227,9 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     public int legacyMeta() {
         return meta;
     }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(new dev.modding.legacyconnector.v1_7_10.client.ItemExtensions1710(this));
+    }
 }

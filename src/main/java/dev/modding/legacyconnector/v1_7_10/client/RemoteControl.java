@@ -16,11 +16,12 @@ import net.minecraft.world.phys.HitResult;
  * Development remote control of a running (headless) client: command files {@code <dir>/in/<id>.cmd} are executed one
  * per tick and answered in {@code <dir>/out/<id>.txt}; screenshots go to {@code <dir>/out/<name>.png}. Lets a developer
  * drive one long-lived game (run commands, open GUIs, move the mouse, click, press keys, look at screenshots) without
- * restarting it. Enabled by the {@code control} screenshot scenario; see tools/dev/session.sh.
+ * restarting it. Enabled by {@code -Dlegacyconnector.remoteControl=<dir>} ({@code gradlew runClient -PremoteControl=<dir>}).
  *
  * <pre>
  * cmd &lt;slash command&gt;   shot &lt;name&gt;   wait &lt;ticks&gt;   look &lt;yaw&gt; &lt;pitch&gt;   use   forcekey &lt;lwjgl code&gt; [on|off]   useat &lt;x&gt; &lt;y&gt; &lt;z&gt;   mouse &lt;x&gt; &lt;y&gt;   click &lt;x&gt; &lt;y&gt; [button]
  * key &lt;glfw code&gt;   type &lt;text&gt;   close   title   info   quit        (x, y are GUI-scaled coordinates)
+ * open &lt;world folder&gt;   (from the title screen)
  * js &lt;JavaScript&gt;   (the rest of the file, several lines allowed; see DevScript)
  * walk forward|back|left|right [ticks] [sprint]   jump [ticks]   sneak [ticks]   attack [ticks]   slot &lt;0-8&gt;   (play like a player)
  * </pre>
@@ -38,6 +39,20 @@ public final class RemoteControl {
         this.out = new File(dir, "out");
         in.mkdirs();
         out.mkdirs();
+    }
+
+    /** Starts the remote control when its flag names a folder. */
+    public static void register() {
+        String dir = dev.modding.legacyconnector.core.flags.Flags.REMOTE_CONTROL.get();
+        if (dir == null) return;
+        TestWindow.register();
+        RemoteControl control = new RemoteControl(new File(dir));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent e) -> {
+            if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.pauseOnLostFocus = false; // the hidden window never has the focus
+            control.tick(mc);
+        });
     }
 
     /** Called every client tick. */
@@ -128,6 +143,10 @@ public final class RemoteControl {
         switch (verb) {
             case "cmd" -> {
                 mc.player.connection.sendCommand(arg.startsWith("/") ? arg.substring(1) : arg);
+                waitTicks = 20;
+            }
+            case "open" -> {
+                mc.createWorldOpenFlows().loadLevel(mc.screen, arg);
                 waitTicks = 20;
             }
             case "wait" -> waitTicks = Integer.parseInt(a[0]);

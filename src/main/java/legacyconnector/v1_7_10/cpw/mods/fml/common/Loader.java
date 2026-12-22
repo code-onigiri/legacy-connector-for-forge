@@ -162,7 +162,12 @@ public class Loader {
     }
 
     public List<ModContainer> getActiveModList() {
-        return getModList();
+        return modController.getActiveModList();
+    }
+
+    /** The active mod list a mod put in place of FML's by reflection, or null. */
+    public List<ModContainer> mcc$replacedModList() {
+        return modController.mcc$replacedModList();
     }
 
     private static final Map<String, ModContainer> PSEUDO = new java.util.concurrent.ConcurrentHashMap<>();

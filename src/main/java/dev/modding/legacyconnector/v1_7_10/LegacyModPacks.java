@@ -62,6 +62,23 @@ public final class LegacyModPacks extends AbstractPackResources {
 
     /** Each container's custom pack (and the plain one over its jar), made on first use. */
     private static List<IResourcePack[]> packs() {
+        // asked for every texture a mod looks for, and the mod list is made anew each time: kept while the set of mods stays the same
+        List<Object> mods;
+        try {
+            mods = List.of(Loader.instance().getLoaderState(), dev.modding.legacyconnector.core.LegacyMods.all().size(), ADDED.size());
+        } catch (RuntimeException | LinkageError e) {
+            return findPacks();
+        }
+        Found found = FOUND;
+        if (found == null || !found.mods.equals(mods)) FOUND = found = new Found(mods, findPacks());
+        return found.packs;
+    }
+
+    private record Found(List<Object> mods, List<IResourcePack[]> packs) {}
+
+    private static volatile Found FOUND;
+
+    private static List<IResourcePack[]> findPacks() {
         List<IResourcePack[]> out = new ArrayList<>();
         List<ModContainer> containers;
         try {

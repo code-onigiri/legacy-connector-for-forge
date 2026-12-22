@@ -61,9 +61,21 @@ public final class Hierarchy {
         // Bundled copies are removed because NeoForge provides them in another module layer.
         if (LegacyJarTransformer.isPlatformLibrary(name)) return false;
         for (String p : RUNTIME_LIBRARIES) if (name.startsWith(p)) return false;
+        if (nestedLibraryClasses.contains(name)) return false;
         // classes of addons that patch legacy classes (LegacyClassPatcher): the patched code calls them, and the addon is a loaded mod
         if (AddonClassPatchers.providesClass(name)) return false;
         return find(name) == null;
+    }
+
+    private static volatile java.util.Set<String> nestedLibraryClasses = java.util.Set.of();
+
+    /** Classes of a library that a legacy jar nests and the loader hands to the game (JVM Downgrader's runtime); set before the translation. */
+    public static void nestedLibraryClasses(java.util.Set<String> names) {
+        nestedLibraryClasses = java.util.Set.copyOf(names);
+    }
+
+    public static java.util.Set<String> nestedLibraryClasses() {
+        return nestedLibraryClasses;
     }
 
     private java.util.Set<String> bundledElsewhere = java.util.Set.of();

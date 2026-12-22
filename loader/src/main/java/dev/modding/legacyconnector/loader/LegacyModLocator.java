@@ -543,11 +543,12 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             }
             Set<Path> libraryKeep = new HashSet<>();
             LIBRARY_SKIPS.clear();
+            List<LegacyJar> libraryUsers = legacy.stream()
+                    .filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList();
             BundledLibraries.Result libraries = BundledLibraries.provide(
-                    libPath -> addDiscovered(libPath, discovered, submittedPaths),
-                    cacheDir,
-                    legacy.stream().filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList(),
-                    modDirs, LOADER_DIGEST, libraryKeep);
+                    libPath -> addDiscovered(libPath, discovered, submittedPaths), cacheDir, libraryUsers, modDirs, LOADER_DIGEST, libraryKeep);
+            BundledLibraries.provideJvmDowngrader(
+                    libPath -> addDiscovered(libPath, discovered, submittedPaths), cacheDir, libraryUsers, modDirs, libraryKeep);
             LIBRARY_SKIPS.putAll(libraries.unsupported());
             libraryNotes = libraries.notes();
             liteNotes = liteLoaderNotes(modDirs);
@@ -555,6 +556,9 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
 
             List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
                     .map(m -> m.legacyId).toList());
+            // NEI and other coremods register a mod container instead of an @Mod class: isModLoaded finds them, so @Optional must as well,
+            // or a mod calls its own integration method that was stripped (NoSuchMethodError in EnderCore, FloodLights and others)
+            for (LegacyJar j : legacy) if (skipReason(j) == null && !clientOnlyHere(j)) present.addAll(j.containerModIds);
             List<String> presentTagged = new ArrayList<>();
             for (LegacyJar j : legacy) {
                 if (LibraryBridges.obsoleteReason(j) != null || clientOnlyHere(j)) continue;
@@ -1036,7 +1040,8 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             }
 
             if (runtimeJar != null) addDiscovered(runtimeJar, discovered, submittedPaths);
-            List<Path> splitInputs = translated;
+            List<Path> splitInputs = new ArrayList<>(translated);
+            splitInputs.addAll(libraries.extended());
             SplitPackageResolver.Outcome split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, Set.copyOf(proofScratch.values()));
             if (captureThaumcraftFix && reusedProofOwner != null && coremods.get(LegacyVersion.V1_12_2) == null) {
                 dev.modding.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(reusedProofOwner);
@@ -1348,7 +1353,9 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             md.update(jar.droppedClasses.toString().getBytes(StandardCharsets.UTF_8));
         }
         byte[] shared = (crossVersion.fingerprint() + "|fmlIds=" + new java.util.TreeMap<>(LegacyModDecl.fmlIds()) + "|" + SideBySide.current().fingerprint()
-                + "|modernLibs=" + modernLibs.fingerprint()).getBytes(StandardCharsets.UTF_8);
+                + "|modernLibs=" + modernLibs.fingerprint()
+                + "|containers=" + legacy.stream().flatMap(j -> j.containerModIds.stream()).sorted().toList()
+                + "|nestedLibs=" + dev.modding.legacyconnector.loader.transform.Hierarchy.nestedLibraryClasses().hashCode()).getBytes(StandardCharsets.UTF_8);
         digests.forEach((v, md) -> md.update(shared));
         digests.forEach((v, md) -> md.update(Integer.toString(bundledElsewhere.getOrDefault(v, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8)));
         byte[] bridge = ("|crossVersion=" + !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get()) + "|" + crossFit).getBytes(StandardCharsets.UTF_8);

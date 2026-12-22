@@ -758,4 +758,9 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         return super.getCloneItemStack(level, pos, state);
     }
+
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientBlockExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_7_10.client.LegacyBlockEffects.of(this));
+    }
 }

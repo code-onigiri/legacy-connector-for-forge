@@ -600,7 +600,8 @@ public class Configuration {
                     current.put(listName, prop);
                     list = null;
                     listName = null;
-                } else if (!trimmed.isEmpty()) {
+                } else {
+                    // Forge reads a blank line inside a list as an empty entry (GTNH's QEDItems has one: with none, Extra Utilities turns its QED off)
                     list.add(trimmed);
                 }
                 continue;

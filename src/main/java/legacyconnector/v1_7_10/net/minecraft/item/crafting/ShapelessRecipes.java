@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 public class ShapelessRecipes implements IRecipe {
-    private final ItemStack recipeOutput;
+    private ItemStack recipeOutput; // not final: mods' accessors set it
     @SuppressWarnings("rawtypes")
     public final List recipeItems;
 

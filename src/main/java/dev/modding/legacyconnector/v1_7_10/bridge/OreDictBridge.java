@@ -382,6 +382,9 @@ public final class OreDictBridge {
         reg("oreCoal", new ItemStack(Blocks.coal_ore));
         reg("ingotIron", new ItemStack(Items.iron_ingot));
         reg("ingotGold", new ItemStack(Items.gold_ingot));
+        reg("ingotBrick", new ItemStack(Items.brick));
+        reg("ingotBrickNether", new ItemStack(Items.netherbrick));
+        reg("nuggetGold", new ItemStack(Items.gold_nugget));
         reg("gemDiamond", new ItemStack(Items.diamond));
         reg("gemEmerald", new ItemStack(Items.emerald));
         reg("gemQuartz", new ItemStack(Items.quartz));
@@ -403,12 +406,24 @@ public final class OreDictBridge {
         reg("blockEmerald", new ItemStack(Blocks.emerald_block));
         reg("blockRedstone", new ItemStack(Blocks.redstone_block));
         reg("blockLapis", new ItemStack(Blocks.lapis_block));
-        reg("blockGlass", new ItemStack(Blocks.glass));
-        reg("paneGlass", new ItemStack(Blocks.glass_pane));
+        reg("blockQuartz", new ItemStack(Blocks.quartz_block));
+        reg("blockCoal", new ItemStack(Blocks.coal_block));
+        reg("blockGlassColorless", new ItemStack(Blocks.glass));
+        reg("blockGlass", new ItemStack(Blocks.glass), new ItemStack(Blocks.stained_glass, 1, w));
+        reg("paneGlassColorless", new ItemStack(Blocks.glass_pane));
+        reg("paneGlass", new ItemStack(Blocks.glass_pane), new ItemStack(Blocks.stained_glass_pane, 1, w));
+        reg("dye", new ItemStack(Items.dye, 1, w));
+        reg("record", new ItemStack(Items.record_13), new ItemStack(Items.record_cat), new ItemStack(Items.record_blocks), new ItemStack(Items.record_chirp),
+                new ItemStack(Items.record_far), new ItemStack(Items.record_mall), new ItemStack(Items.record_mellohi), new ItemStack(Items.record_stal),
+                new ItemStack(Items.record_strad), new ItemStack(Items.record_ward), new ItemStack(Items.record_11), new ItemStack(Items.record_wait));
         reg("chestWood", new ItemStack(Blocks.chest));
         String[] dyes = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow", "LightBlue",
                 "Magenta", "Orange", "White"};
-        for (int i = 0; i < 16; i++) reg("dye" + dyes[i], new ItemStack(Items.dye, 1, i));
+        for (int i = 0; i < 16; i++) {
+            reg("dye" + dyes[i], new ItemStack(Items.dye, 1, i));
+            reg("blockGlass" + dyes[i], new ItemStack(Blocks.stained_glass, 1, 15 - i));
+            reg("paneGlass" + dyes[i], new ItemStack(Blocks.stained_glass_pane, 1, 15 - i));
+        }
     }
 
     private static void reg(String name, ItemStack... stacks) {

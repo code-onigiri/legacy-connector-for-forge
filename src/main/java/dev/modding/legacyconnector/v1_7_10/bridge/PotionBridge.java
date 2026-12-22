@@ -202,6 +202,11 @@ public final class PotionBridge {
             this.potion = potion;
         }
 
+        @Override
+        public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientMobEffectExtensions> consumer) {
+            consumer.accept(dev.modding.legacyconnector.v1_7_10.client.LegacyEffectIcons.extension());
+        }
+
         /** Asked each time, as 1.7.10 did: a potion may cycle its colour. */
         @Override
         public int getColor() {
