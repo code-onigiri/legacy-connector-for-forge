@@ -36,4 +36,39 @@
     electric.discharge(saber, 1000, 5, true, false, false);
     checkDamage(true, 4);
     print('IC2 Nano Saber modifiers: OK');
+
+    var energy = Java.type('net.minecraftforge.common.capabilities.ForgeCapabilities').ENERGY;
+    var config = Java.type('dev.modding.legacyconnector.core.LegacyConfig');
+    var input = config.fePerEuIn(), output = config.fePerEuOut();
+    var battery = items.reBattery.copy().mcc$modern();
+    battery.setTag(null);
+    var original = battery.copy();
+    var storage = battery.getCapability(energy).orElse(null);
+    if (!storage || storage.canReceive() !== (input > 0) || storage.canExtract() !== (output > 0))
+        throw Error('Battery FE capability or configured transfer directions missing');
+    if (!input || !output) return;
+    if (storage.getEnergyStored() !== 0 || storage.receiveEnergy(input - 1, false) !== 0
+            || storage.receiveEnergy(input * 4 + input - 1, true) !== input * 4
+            || !Java.type('net.minecraft.world.item.ItemStack').matches(original, battery))
+        throw Error('Simulated charge changed an empty battery or reported the wrong transfer');
+    if (storage.receiveEnergy(input * 4, false) !== input * 4 || battery.getItem() !== items.chargedReBattery.mcc$modern().getItem()
+            || storage.extractEnergy(output * 4, true) !== output * 4 || storage.getEnergyStored() !== config.fePerEu() * 4)
+        throw Error('Battery did not switch to its charged variant or lost charge during simulation');
+    var copy = battery.copy().getCapability(energy).orElse(null);
+    if (storage.extractEnergy(output * 4, false) !== output * 4 || battery.getItem() !== original.getItem()
+            || storage.getEnergyStored() !== 0 || copy.getEnergyStored() !== config.fePerEu() * 4)
+        throw Error('Battery discharge changed a copy or did not restore the empty variant');
+    var cell = items.energyCrystal.copy();
+    electric.charge(cell, 1.5, 5, true, false);
+    var partial = cell.mcc$modern().getCapability(energy).orElse(null);
+    if (partial.extractEnergy(output * 2, false) !== output || partial.extractEnergy(output, false) !== 0
+            || electric.getCharge(Stack.mcc$wrap(cell.mcc$modern())) !== 0.5)
+        throw Error('Fractional EU was consumed without paying out FE');
+    var crystal = Stack.mcc$wrap(cell.mcc$modern());
+    var capacity = crystal.getItem().getMaxCharge(crystal);
+    electric.charge(crystal, capacity - 2.25, 5, true, false);
+    if (partial.receiveEnergy(input * 2, true) !== input || partial.receiveEnergy(input * 2, false) !== input
+            || partial.receiveEnergy(input, false) !== 0 || electric.getCharge(crystal) !== capacity - 0.75)
+        throw Error('Fractional space accepted unpaid charge');
+    print('IC2 Forge Energy: OK');
 })();

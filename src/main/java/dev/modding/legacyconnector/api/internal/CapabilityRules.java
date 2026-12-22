@@ -66,6 +66,11 @@ public final class CapabilityRules implements LegacyCapabilities {
 
     public static void register(IEventBus gameBus) {
         gameBus.addGenericListener(BlockEntity.class, CapabilityRules::onAttachBlockEntity);
+        gameBus.addGenericListener(net.minecraft.world.item.ItemStack.class, (AttachCapabilitiesEvent<net.minecraft.world.item.ItemStack> event) -> {
+            if (!(event.getObject().getItem() instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyItemHolder)) return;
+            dev.modding.legacyconnector.v1_7_10.bridge.EnergyBridge.onAttachItemCapabilities(event);
+            dev.modding.legacyconnector.v1_7_10.bridge.ForeignEnergy1710.onAttachItemCapabilities(event);
+        });
     }
 
     private static Map<Capability<?>, List<Rule<?>>> allRules() {
