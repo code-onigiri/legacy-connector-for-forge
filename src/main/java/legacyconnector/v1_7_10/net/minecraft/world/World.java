@@ -1299,13 +1299,22 @@ public class World implements IBlockAccess {
     }
 
     public boolean checkChunksExist(int x1, int y1, int z1, int x2, int y2, int z2) {
-        if (lvl() instanceof ServerLevel sl) {
+        var level = lvl();
+        if (level instanceof net.minecraft.server.level.WorldGenRegion region) {
+            // The outer protochunks are read-ahead, not populated neighbours. GregTech claims a whole
+            // 3x3 vein once this check passes; claiming it from the fringe defers most of its writes.
+            var center = region.getCenter();
+            return Math.abs((x1 >> 4) - center.x) <= 1 && Math.abs((x2 >> 4) - center.x) <= 1
+                    && Math.abs((z1 >> 4) - center.z) <= 1 && Math.abs((z2 >> 4) - center.z) <= 1
+                    && region.hasChunksAt(x1, z1, x2, z2);
+        }
+        if (level instanceof ServerLevel sl) {
             for (int cx = Math.min(x1, x2) >> 4; cx <= Math.max(x1, x2) >> 4; cx++) {
                 for (int cz = Math.min(z1, z2) >> 4; cz <= Math.max(z1, z2) >> 4; cz++) if (!mcc$chunkReady(sl, cx, cz)) return false;
             }
             return true;
         }
-        return lvl().hasChunksAt(x1, z1, x2, z2);
+        return level.hasChunksAt(x1, z1, x2, z2);
     }
 
     public boolean doChunksNearChunkExist(int x, int y, int z, int range) {

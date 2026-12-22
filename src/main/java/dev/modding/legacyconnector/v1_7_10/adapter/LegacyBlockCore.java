@@ -487,14 +487,14 @@ public final class LegacyBlockCore {
         // A plant that lives IN water (Material.water, no fluid block; see the underwater field): flowing water must neither replace it nor
         // break it as a replaceable block, so it is solid for fluids and not replaceable (Aquatic Abyss' seaweed was washed away, #520).
         boolean waterPlant = isWaterPlant(legacy);
-        if (!material.blocksMovement() && !modCollisionBox(legacy)) {
-            p.noCollission();
+        // A custom collision box does not make a plant solid: farmland turns to dirt under IC2 crop sticks.
+        // Conversely, thin iron rails must stay solid for fluids even with a small collision box.
+        if (material.blocksMovement()) p.forceSolidOn();
+        else {
+            if (!modCollisionBox(legacy)) p.noCollission();
             if (waterPlant) p.forceSolidOn();
+            else p.forceSolidOff();
         }
-        // 1.7.10 flowing liquids displaced only blocks whose material does not block movement (BlockDynamicLiquid.isBlockSolid); the modern
-        // fluid spreads into every block whose collision shape is smaller than ~73% of a cube (blocksMotion), which washed away
-        // Traincraft's thin rails (material iron) and the trains' tracks. Blocks that block movement are solid for fluids.
-        else p.forceSolidOn();
         if (legacy.getTickRandomly()) p.randomTicks();
         if (material.isReplaceable() && !waterPlant) p.replaceable();
         if (!material.isToolNotRequired()) p.requiresCorrectToolForDrops();

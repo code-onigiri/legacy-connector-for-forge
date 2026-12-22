@@ -2,7 +2,25 @@
 (function () {
     var level = server.overworld(), pos = new (Java.type('net.minecraft.core.BlockPos'))(1608, 220, 1608);
     var writes = Java.type('dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites');
-    var world = Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(level);
+    var World = Java.type('legacyconnector.v1_7_10.net.minecraft.world.World'), world = World.mcc$wrap(level);
+    var chunks = new (Java.type('java.util.ArrayList'))(), status = Java.type('net.minecraft.world.level.chunk.ChunkStatus');
+    var Proto = Java.type('net.minecraft.world.level.chunk.ProtoChunk'), ChunkPos = Java.type('net.minecraft.world.level.ChunkPos');
+    var empty = Java.type('net.minecraft.world.level.chunk.UpgradeData').EMPTY;
+    var biomes = level.registryAccess().registryOrThrow(Java.type('net.minecraft.core.registries.Registries').BIOME);
+    for (var z = -2; z <= 2; z++) for (var x = -2; x <= 2; x++) {
+        var chunk = new Proto(new ChunkPos(x, z), empty, level, biomes, null);
+        chunk.setStatus(status.CARVERS);
+        chunks.add(chunk);
+    }
+    var region = new (Java.type('net.minecraft.server.level.WorldGenRegion'))(level, chunks, status.FEATURES, 1);
+    var previous = World.mcc$enterRegion(region);
+    try {
+        if (!world.checkChunksExist(-16, 0, -16, 16, 0, 16) || world.checkChunksExist(-17, 0, -16, 15, 0, 16)
+                || world.checkChunksExist(16, 0, 32, -16, 0, 0))
+            throw Error('vein claimed before the full 3x3 area is available');
+    } finally {
+        World.mcc$leaveRegion(previous);
+    }
     var ore = Java.type('gregtech.api.GregTech_API').sBlockOres1;
     var state = Java.type('dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge').toModern(ore, 2);
     if (level.hasChunkAt(pos)) throw Error('test position must start unloaded');

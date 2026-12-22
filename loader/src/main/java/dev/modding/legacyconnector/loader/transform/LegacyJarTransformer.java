@@ -892,6 +892,7 @@ public final class LegacyJarTransformer {
             dropsMeta += DropsMetaParameter.apply(node, version);
             dev.modding.legacyconnector.loader.transform.compat.BuildCraftChestPairing.apply(node, version);
             if (dev.modding.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
+            dev.modding.legacyconnector.loader.transform.compat.Ic2SteamTanks.apply(node, version);
             dev.modding.legacyconnector.loader.transform.compat.AtumKilnRecipeIds.apply(node, version);
             dev.modding.legacyconnector.loader.transform.compat.MagicBeesRailcraftRemaps1122.apply(node);
             dev.modding.legacyconnector.loader.transform.compat.RailcraftOriginalCertificate.apply(node, version);
