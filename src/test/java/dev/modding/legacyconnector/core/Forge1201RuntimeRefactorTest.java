@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import legacyconnector.v1_7_10.net.minecraft.launchwrapper.LaunchClassLoader;
 import legacyconnector.v1_7_10.net.minecraft.nbt.CompressedStreamTools;
 import legacyconnector.v1_7_10.net.minecraft.nbt.JsonToNBT;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase;
@@ -26,8 +27,30 @@ import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagEnd;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.fml.loading.moddiscovery.ModAnnotation;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 class Forge1201RuntimeRefactorTest {
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void launchWrapperResolvesInjectedBytesAndDefinesEachClassOnce() throws Exception {
+        try (var loader = new LaunchClassLoader(new java.net.URL[0])) {
+            Field field = LaunchClassLoader.class.getDeclaredField("resourceCache");
+            field.setAccessible(true);
+            var cache = (Map<String, byte[]>) field.get(loader);
+            String name = "generated.PipeAdapter";
+            var writer = new ClassWriter(0);
+            writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, name.replace('.', '/'), null, "java/lang/Object", null);
+            writer.visitEnd();
+            byte[] bytes = writer.toByteArray();
+            cache.put(name, bytes);
+            assertArrayEquals(bytes, loader.getClassBytes(name));
+            Class<?> adapter = loader.findClass(name);
+            assertSame(loader, adapter.getClassLoader());
+            assertSame(adapter, loader.findClass(name));
+        }
+    }
 
     @Test
     void legacyTextNbtReadsQuotedKeysWithoutSplittingNamespacedValues() throws Exception {
