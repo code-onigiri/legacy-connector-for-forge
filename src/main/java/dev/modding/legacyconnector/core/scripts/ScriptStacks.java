@@ -37,7 +37,7 @@ public final class ScriptStacks {
             Map.entry(4, "projectile_protection"), Map.entry(5, "respiration"), Map.entry(6, "aqua_affinity"), Map.entry(7, "thorns"),
             Map.entry(8, "depth_strider"), Map.entry(9, "frost_walker"), Map.entry(10, "binding_curse"), Map.entry(16, "sharpness"),
             Map.entry(17, "smite"), Map.entry(18, "bane_of_arthropods"), Map.entry(19, "knockback"), Map.entry(20, "fire_aspect"),
-            Map.entry(21, "looting"), Map.entry(22, "sweeping_edge"), Map.entry(32, "efficiency"), Map.entry(33, "silk_touch"),
+            Map.entry(21, "looting"), Map.entry(22, "sweeping"), Map.entry(32, "efficiency"), Map.entry(33, "silk_touch"),
             Map.entry(34, "unbreaking"), Map.entry(35, "fortune"), Map.entry(48, "power"), Map.entry(49, "punch"), Map.entry(50, "flame"),
             Map.entry(51, "infinity"), Map.entry(61, "luck_of_the_sea"), Map.entry(62, "lure"), Map.entry(70, "mending"),
             Map.entry(71, "vanishing_curse"));

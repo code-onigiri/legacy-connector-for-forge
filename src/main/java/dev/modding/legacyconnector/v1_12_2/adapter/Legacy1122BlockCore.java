@@ -1869,9 +1869,11 @@ public final class Legacy1122BlockCore {
 
     @HostOverride
     protected int getLightBlock(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
-        if (!lightOpacity) return host.mcc$super$getLightBlock(state, level, pos);
         try {
-            return Math.max(0, Math.min(15, legacy.getLightOpacity(state(state), WorldBridge1122.access(level), pos(pos))));
+            // A full collision shape need not obstruct the sky: 1.12 used the state's opacity.
+            IBlockState old = state(state);
+            int opacity = lightOpacity ? legacy.getLightOpacity(old, WorldBridge1122.access(level), pos(pos)) : old.getLightOpacity();
+            return Math.max(0, Math.min(15, opacity));
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("getLightBlock", legacy, e, null);
             failure("getLightOpacity", e);

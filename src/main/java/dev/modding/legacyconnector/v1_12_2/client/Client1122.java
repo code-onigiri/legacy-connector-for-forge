@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.server.packs.PackType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import dev.modding.legacyconnector.core.LegacyMods;
 import dev.modding.legacyconnector.core.pack.GeneratedPack;
 import dev.modding.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
@@ -18,6 +19,17 @@ import dev.modding.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
  */
 public final class Client1122 {
     private Client1122() {}
+
+    // Forge asks for extensions during Item construction, before the render dispatchers exist.
+    public static final IClientItemExtensions ITEM_EXTENSIONS = new IClientItemExtensions() {
+        private LegacyItemStackRenderer1122 renderer;
+
+        @Override
+        public LegacyItemStackRenderer1122 getCustomRenderer() {
+            if (renderer == null) renderer = new LegacyItemStackRenderer1122();
+            return renderer;
+        }
+    };
 
     public static void register(IEventBus modBus) {
         // coremod hook sites that need mod-bus registrations before the render buffers exist (tinted item glint)

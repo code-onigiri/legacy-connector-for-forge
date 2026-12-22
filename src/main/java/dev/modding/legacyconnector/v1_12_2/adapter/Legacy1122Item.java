@@ -26,6 +26,11 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         this.callbacks = null;
     }
 
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_12_2.client.Client1122.ITEM_EXTENSIONS);
+    }
+
     public int meta() {
         return meta;
     }

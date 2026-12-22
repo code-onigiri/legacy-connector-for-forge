@@ -1,6 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes;
 
 import com.google.common.collect.Multimap;
+import dev.modding.legacyconnector.v1_12_2.entity.AttributeView1122;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -32,7 +33,11 @@ public abstract class AbstractAttributeMap {
         var holder = attribute.mcc$modern();
         if (holder == null) return null;
         var instance = l.getAttribute(holder.value());
-        return instance == null ? null : new dev.modding.legacyconnector.v1_12_2.entity.AttributeView1122(attribute, instance);
+        if (instance == null) return null;
+        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.ATTRIBUTE_VALUE.active()) {
+            return ((AttributeView1122.Holder) instance).legacyconnector$attribute1122(this, attribute);
+        }
+        return new AttributeView1122(this, attribute, instance);
     }
 
     public IAttributeInstance getAttributeInstance(IAttribute attribute) {

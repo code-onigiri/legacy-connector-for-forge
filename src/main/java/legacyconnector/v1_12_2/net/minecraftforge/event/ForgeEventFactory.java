@@ -55,7 +55,10 @@ public class ForgeEventFactory {
     /** The chance each drop of a harvested block is kept (the drop list itself is the mod's). */
     public static float fireBlockHarvesting(List<ItemStack> drops, World world, BlockPos pos, IBlockState state, int fortune, float dropChance,
             boolean silkTouch, EntityPlayer player) {
-        return dropChance;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.HarvestDropsEvent(
+                world, pos, state, fortune, dropChance, drops, player, silkTouch);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getDropChance();
     }
 
     /** Whether an entity may change blocks (the mobGriefing rule, as other mods decide). */

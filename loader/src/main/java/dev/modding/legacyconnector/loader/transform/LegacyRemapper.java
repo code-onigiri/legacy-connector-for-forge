@@ -34,6 +34,7 @@ public final class LegacyRemapper extends Remapper {
             Map.entry("sun/reflect/ConstructorAccessor", "dev/modding/legacyconnector/compat/jdk/ConstructorAccessor"),
             Map.entry("sun/reflect/FieldAccessor", "dev/modding/legacyconnector/compat/jdk/FieldAccessor"),
             Map.entry("java/lang/Compiler", "dev/modding/legacyconnector/compat/jdk/Compiler"),
+            Map.entry("it/unimi/dsi/fastutil/ints/IntObjectBiConsumer", "dev/modding/legacyconnector/compat/jdk/IntObjectBiConsumer"),
             // Not exported since Java 9; mods constructed it instead of asking ImageIO.
             Map.entry("com/sun/imageio/plugins/png/PNGImageReader", "dev/modding/legacyconnector/compat/jdk/PNGImageReader"),
             // ASM 5 -> 9: the Remapping*Adapter classes were replaced by *Remapper with the same constructors.
@@ -661,6 +662,8 @@ public final class LegacyRemapper extends Remapper {
     /** Rewrites reflected names (class names, dotted or slashed, and SRG ids) and string-valued method selectors such as those in Mixin annotations. */
     public String mapString(String s) {
         if (s.isEmpty() || s.length() > 512) return s;
+        // Legacy mods guard client-only work by comparing Thread.getName() with Minecraft's old main thread name.
+        if (s.equals("Client thread")) return "Render thread";
         if (!resourceRedirects.isEmpty()) {
             String moved = resourceRedirects.get(s);
             if (moved != null) return moved;

@@ -563,8 +563,19 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     /** A modern stack's capability providers, so every legacy object made for the same modern stack answers with the same instances (Forge: one ItemStack object). */
-    private static final java.util.Map<net.minecraft.world.item.ItemStack, Object[]> CAPS =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    public interface CapabilityHolder {
+        CapabilityState legacyconnector$getCaps1122();
+        void legacyconnector$setCaps1122(CapabilityState state);
+    }
+
+    public record CapabilityState(Item item, legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider provider,
+                                  NBTTagCompound saved) {
+        public CapabilityState snapshot() {
+            if (saved != null) return this; // immutable until a provider reads its own copy
+            var tag = mcc$serializeCaps(provider);
+            return tag == null ? null : new CapabilityState(item, null, tag);
+        }
+    }
 
     /** The modern stack this legacy one stands for (weak: a throw-away legacy stack must not keep it alive); capabilities are keyed on it. */
     private java.lang.ref.WeakReference<net.minecraft.world.item.ItemStack> mcc$capKey;
@@ -580,11 +591,12 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (!mcc$capabilitiesMade && !isEmpty()) {
             mcc$capabilitiesMade = true;
             net.minecraft.world.item.ItemStack key = mcc$backing != null && !mcc$backing.isEmpty() ? mcc$backing : mcc$capKey == null ? null : mcc$capKey.get();
-            if (key != null) {
-                Object[] known = CAPS.get(key);
-                if (known != null) {
-                    if (known[0] == item) mcc$capabilities = (legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider) known[1];
-                    return mcc$capabilities;
+            var holder = (CapabilityHolder) (Object) key;
+            if (holder != null) {
+                var known = holder.legacyconnector$getCaps1122();
+                if (known != null && known.item() == item) {
+                    if (known.provider() != null) return mcc$capabilities = known.provider();
+                    mcc$capNbt = (NBTTagCompound) known.saved().copy();
                 }
             }
             try {
@@ -614,7 +626,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 mcc$capabilities = provider;
                 if (provider != null) {
                     dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.mcc$pin(this);
-                    if (key != null) CAPS.put(key, new Object[] {item, provider});
+                    if (holder != null) holder.legacyconnector$setCaps1122(new CapabilityState(item, provider, null));
                 }
             } catch (RuntimeException | LinkageError e) {
                 mcc$capabilities = null;
@@ -625,7 +637,10 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The capability data of this stack as Forge saved it ({@code ForgeCaps}), null when none is serializable. */
     private NBTTagCompound mcc$capsToNbt() {
-        var p = mcc$capabilitiesMade ? mcc$capabilities : null;
+        return mcc$serializeCaps(mcc$capabilities);
+    }
+
+    private static NBTTagCompound mcc$serializeCaps(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider p) {
         if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher d)) return null;
         try {
             NBTTagCompound c = d.serializeNBT();

@@ -21,7 +21,6 @@ public final class Data1122 implements GeneratedPack.Contributor {
         dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.contributeTags(out);
         dev.modding.legacyconnector.v1_12_2.bridge.CommonTags1122.contribute(out);
         dev.modding.legacyconnector.compat.bettercombat.BetterCombatWeapons1122.contribute(out);
-        dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.contribute(out);
         dev.modding.legacyconnector.v1_12_2.dimension.Dimensions1122.contribute(out);
         if (dev.modding.legacyconnector.core.NativeMods.isLoaded("curios")) dev.modding.legacyconnector.compat.curios.CuriosBaubles1122.data(out);
         dev.modding.legacyconnector.compat.Compat1122.data(out);

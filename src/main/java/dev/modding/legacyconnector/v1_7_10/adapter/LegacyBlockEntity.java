@@ -32,6 +32,11 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         super(TileEntityBridge.type(), pos, state);
     }
 
+    /** Read-only lookup: do not create a tile or consume pending NBT on another thread. */
+    public TileEntity existingLegacy() {
+        return legacy;
+    }
+
     /** The legacy tile entity, created on first use (legacy createTileEntity may need the world). */
     public TileEntity legacy() {
         return legacy(null);
@@ -144,6 +149,12 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
     }
 
     private void attach(TileEntity te, CompoundTag saved) {
+        // IC2 saves physical slots with a nine-column stride. Once attached, InvSlotReactor interprets
+        // those indices as the visible chamber layout instead. Restore before setWorldObj as in 1.7.10.
+        if (saved != null && te.getClass().getName().equals("ic2.core.block.reactor.tileentity.TileEntityNuclearReactorElectric")) {
+            te.readFromNBT(new NBTTagCompound(saved));
+            saved = null;
+        }
         te.mcc$host = this;
         te.xCoord = worldPosition.getX();
         te.yCoord = worldPosition.getY();
@@ -387,6 +398,18 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         super.load(tag);
         if (tag.contains("legacy")) {
             CompoundTag data = atThisPosition(tag.getCompound("legacy"));
+            // Before Ic2SteamTanks, steam was saved over the condensate and blocked the turbine after reload.
+            if ("Steam Kinetic Generator".equals(data.getString("id")) && data.getCompound("SteamTank").isEmpty()) {
+                var misplaced = data.getCompound("distilledwaterTank");
+                String fluid = misplaced.getString("FluidName");
+                if ("ic2steam".equals(fluid) || "ic2superheatedsteam".equals(fluid)) {
+                    data = data.copy();
+                    var steam = data.getCompound("distilledwaterTank");
+                    steam.remove("Empty");
+                    data.put("SteamTank", steam);
+                    data.remove("distilledwaterTank");
+                }
+            }
             lastGood = data;
             if (legacy != null) {
                 try {

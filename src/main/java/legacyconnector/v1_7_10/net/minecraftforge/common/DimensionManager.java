@@ -87,28 +87,13 @@ public class DimensionManager {
             type = DIMENSIONS.get(id);
         }
         if (type != null && OWNERS.containsKey(type)) return OWNERS.get(type);
-        Class<?> provider = mcc$modDimensions().get(id);
-        if (provider == null) return null;
-        try {
-            for (var record : dev.modding.legacyconnector.core.LegacyMods.all()) {
-                Class<?> main = record.mainClass;
-                if (main == null) continue;
-                boolean same = provider.getModule().isNamed() ? main.getModule() == provider.getModule() : main.getClassLoader() == provider.getClassLoader();
-                if (same) {
-                    OWNERS.putIfAbsent(id, record.legacyId);
-                    return record.legacyId;
-                }
-            }
-        } catch (RuntimeException | LinkageError e) {
-            // unknown
-        }
-        return null;
+        return dev.modding.legacyconnector.v1_7_10.dimension.DimensionIds.ownerOf(mcc$modDimensions().get(id));
     }
 
     public static boolean registerProviderType(int id, Class<?> provider, boolean keepLoaded) {
-        // the provider class tells whose type it is; a type id another mod holds becomes a hidden one (DimensionIds)
-        String owner = dev.modding.legacyconnector.v1_7_10.dimension.DimensionIds.ownerOf(provider);
-        if (owner == null) owner = mcc$registeringMod();
+        // A single jar can host several mods. Prefer the registering mod over guessing from the provider.
+        String owner = mcc$registeringMod();
+        if (owner == null) owner = dev.modding.legacyconnector.v1_7_10.dimension.DimensionIds.ownerOf(provider);
         int internal = id;
         synchronized (DIMENSIONS) {
             Class<?> held = providers.get(id);

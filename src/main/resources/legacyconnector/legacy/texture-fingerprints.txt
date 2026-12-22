@@ -350,7 +350,7 @@ E 86ee3599e9a4d0ee block/cyan_stained_glass 16x16
 E 8710998f612bce8c block/enchanting_table_top 16x16
 E 879a9d8662ddce9e block/jack_o_lantern 16x16
 E 88058b1dd5d4fe53 block/jungle_door_bottom 16x16
-E 88078de6f8aead08 block/short_grass 16x16
+E 88078de6f8aead08 block/grass 16x16
 E 887873f1bbdfb106 item/lead 16x16
 E 88cb41436d33919d item/iron_door 16x16
 E 890b4de64f6ae5b4 item/red_dye 16x16
@@ -569,7 +569,7 @@ E d6310558cdb9f87a block/chiseled_quartz_block_top 16x16
 E d68a5534ecd3b6ea item/cyan_dye 16x16
 E d6902329fb872ebe block/lime_stained_glass 16x16
 E d716d647100ef4ba item/carrot_on_a_stick 16x16
-E d7af710db2d3e5a0 block/short_grass 16x16
+E d7af710db2d3e5a0 block/grass 16x16
 E d7e3ea7c2e93e7a6 block/lapis_block 16x16
 E d82d5c12a0f8fb1a item/cooked_cod 16x16
 E d898e5b5d9205064 block/birch_log_top 16x16

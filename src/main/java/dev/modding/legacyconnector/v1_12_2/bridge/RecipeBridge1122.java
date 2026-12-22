@@ -21,9 +21,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes;
 import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary;
 import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreIngredient;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.RegistryOps;
 import dev.modding.legacyconnector.core.Ids;
 import dev.modding.legacyconnector.v1_7_10.bridge.OreDictBridge;
 import org.slf4j.Logger;
@@ -232,8 +230,11 @@ public final class RecipeBridge1122 {
         net.minecraft.world.item.ItemStack modern = Stacks1122.toModern(output).copy();
         if (modern.isEmpty()) throw new IllegalArgumentException("empty result");
         if (modern.getCount() > modern.getMaxStackSize()) modern.setCount(modern.getMaxStackSize());
-        var ops = RegistryOps.create(JsonOps.INSTANCE, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
-        return net.minecraft.world.item.ItemStack.CODEC.encodeStart(ops, modern).getOrThrow(false, s -> {});
+        JsonObject json = new JsonObject();
+        json.addProperty("item", BuiltInRegistries.ITEM.getKey(modern.getItem()).toString());
+        if (modern.getCount() != 1) json.addProperty("count", modern.getCount());
+        if (modern.hasTag()) json.add("nbt", net.minecraft.nbt.NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, modern.getTag()));
+        return json;
     }
 
     /** Ingredient JSON, or null for an empty or inexpressible ingredient. */

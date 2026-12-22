@@ -416,6 +416,7 @@ public final class EventBridge1710 {
             var pos = e.getPosition().orElse(net.minecraft.core.BlockPos.ZERO);
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed(player(e.getEntity()),
                     BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), e.getOriginalSpeed(), pos.getX(), pos.getY(), pos.getZ());
+            legacy.newSpeed = e.getNewSpeed();
             if (forge().post(legacy)) e.setCanceled(true);
             else e.setNewSpeed(legacy.newSpeed);
         });
@@ -785,11 +786,11 @@ public final class EventBridge1710 {
         dev.modding.legacyconnector.v1_7_10.entity.VanillaArrows1710.register(gameBus);
 
         // ---- server lifecycle -> @Mod.EventHandler methods
-        gameBus.addListener((ServerAboutToStartEvent e) -> Platform1710.dispatchAll(m -> new FMLServerAboutToStartEvent(MinecraftServer.mcc$wrap(e.getServer()))));
-        gameBus.addListener((ServerStartingEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStartingEvent(MinecraftServer.mcc$wrap(e.getServer()))));
-        gameBus.addListener((ServerStartedEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStartedEvent()));
-        gameBus.addListener((ServerStoppingEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStoppingEvent()));
-        gameBus.addListener((ServerStoppedEvent e) -> Platform1710.dispatchAll(m -> new FMLServerStoppedEvent()));
+        gameBus.addListener((ServerAboutToStartEvent e) -> Platform1710.dispatchAll(() -> new FMLServerAboutToStartEvent(MinecraftServer.mcc$wrap(e.getServer()))));
+        gameBus.addListener((ServerStartingEvent e) -> Platform1710.dispatchAll(() -> new FMLServerStartingEvent(MinecraftServer.mcc$wrap(e.getServer()))));
+        gameBus.addListener((ServerStartedEvent e) -> Platform1710.dispatchAll(FMLServerStartedEvent::new));
+        gameBus.addListener((ServerStoppingEvent e) -> Platform1710.dispatchAll(FMLServerStoppingEvent::new));
+        gameBus.addListener((ServerStoppedEvent e) -> Platform1710.dispatchAll(FMLServerStoppedEvent::new));
         // DragonAPI's own events, which its coremod posted from patched vanilla code (mod-specific, removable)
         dev.modding.legacyconnector.v1_7_10.compat.dragonapi.DragonApiEvents.register(gameBus);
         PlayerSwaps1710.register(gameBus); // a coremod's subclass of the player class: its overrides are forwarded from the modern player

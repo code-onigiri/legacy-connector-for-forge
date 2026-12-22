@@ -106,12 +106,19 @@ public final class LegacyRecipes1122 {
     }
 
     private static InventoryCrafting grid(CraftingContainer input) {
-        InventoryCrafting grid = new InventoryCrafting((Container) null, Math.max(3, input.getWidth()), Math.max(3, input.getHeight()));
-        for (int y = 0; y < input.getHeight(); y++) {
-            for (int x = 0; x < input.getWidth(); x++) {
-                grid.setInventorySlotContents(x + y * grid.getWidth(), Stacks1122.fromModern(input.getItem(x + y * input.getWidth())));
-            }
-        }
+        return grid(input, Math.max(3, input.getWidth()), Math.max(3, input.getHeight()));
+    }
+
+    public static InventoryCrafting craftMatrix(CraftingContainer input) {
+        return grid(input, input.getWidth(), input.getHeight());
+    }
+
+    private static InventoryCrafting grid(CraftingContainer input, int width, int height) {
+        InventoryCrafting grid = width == 3 && height == 3 && input instanceof TransientCraftingContainer nativeGrid
+                && nativeGrid.menu instanceof dev.modding.legacyconnector.v1_12_2.bridge.Crafting1122.Workbench table
+                ? table.legacyconnector$workbenchGrid() : null;
+        if (grid == null) grid = new InventoryCrafting((Container) null, width, height);
+        grid.mcc$read(input);
         return grid;
     }
 
@@ -159,7 +166,7 @@ public final class LegacyRecipes1122 {
 
     private static CraftingContainer substitute(CraftingContainer input, Map<Item, Item> subst) {
         if (subst == null || subst.isEmpty()) return input;
-        var menu = new AbstractContainerMenu(null, 0) {
+        var menu = input instanceof TransientCraftingContainer original ? original.menu : new AbstractContainerMenu(null, 0) {
             @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
             @Override public boolean stillValid(Player player) { return true; }
         };
@@ -168,11 +175,11 @@ public final class LegacyRecipes1122 {
             ItemStack s = input.getItem(i);
             Item to = s.isEmpty() ? null : subst.get(s.getItem());
             if (to == null) {
-                copy.setItem(i, s);
+                copy.items.set(i, s);
             } else {
                 ItemStack replaced = new ItemStack(to, s.getCount());
                 if (s.hasTag()) replaced.setTag(s.getTag().copy());
-                copy.setItem(i, replaced);
+                copy.items.set(i, replaced);
             }
         }
         return copy;

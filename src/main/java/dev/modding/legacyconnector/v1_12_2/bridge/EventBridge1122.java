@@ -113,7 +113,10 @@ public final class EventBridge1122 {
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) -> {
             if (wants(PlayerEvent.ItemCraftedEvent.class) && player(e.getEntity()) != null) {
-                post(new PlayerEvent.ItemCraftedEvent(player(e.getEntity()), Stacks1122.fromModern(e.getCrafting()), null));
+                var matrix = e.getInventory() instanceof net.minecraft.world.inventory.CraftingContainer grid
+                        ? dev.modding.legacyconnector.v1_12_2.adapter.LegacyRecipes1122.craftMatrix(grid)
+                        : new dev.modding.legacyconnector.v1_12_2.gui.ModernInventory1122(e.getInventory());
+                post(new PlayerEvent.ItemCraftedEvent(player(e.getEntity()), Stacks1122.fromModern(e.getCrafting()), matrix));
             }
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent e) -> {
@@ -346,6 +349,7 @@ public final class EventBridge1122 {
             if (player == null) return;
             var at = e.getPosition().map(EventBridge1122::pos).orElse(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.ORIGIN);
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed(player, StatesBridge1122.toLegacy(e.getState()), e.getOriginalSpeed(), at);
+            event.setNewSpeed(e.getNewSpeed());
             if (post(event)) e.setCanceled(true);
             else e.setNewSpeed(event.getNewSpeed());
         });
@@ -454,7 +458,30 @@ public final class EventBridge1122 {
                     legacyState, player(e.getPlayer()));
             if (post(event)) e.setCanceled(true);
         });
-        // Forge 1.20.1 does not have BlockDropsEvent; block drops are handled by Legacy1122BlockCore & loot modifiers.
+    }
+
+    public static java.util.List<net.minecraft.world.item.ItemStack> harvest(java.util.List<net.minecraft.world.item.ItemStack> drops,
+            net.minecraft.world.level.block.state.BlockState state, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.BlockPos at, net.minecraft.world.entity.player.Player breaker, net.minecraft.world.item.ItemStack tool) {
+        if (!registered || !wants(legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.HarvestDropsEvent.class)) return drops;
+        var block = StatesBridge1122.toLegacy(state);
+        if (block == null) return drops;
+        var legacy = new java.util.ArrayList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>(drops.size());
+        var result = new java.util.ArrayList<net.minecraft.world.item.ItemStack>(drops.size());
+        for (var drop : drops) {
+            var view = Stacks1122.view(drop);
+            if (!view.isEmpty()) legacy.add(view);
+            else if (!drop.isEmpty()) result.add(drop); // keep modern-only items out of legacy filters
+        }
+        int fortune = tool.getEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE);
+        boolean silk = tool.getEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH) > 0;
+        float chance = legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(
+                legacy, WorldBridge1122.wrap(level), pos(at), block, fortune, 1, silk, player(breaker));
+        for (var stack : legacy) {
+            if (stack != null && !stack.isEmpty() && (chance >= 1 || level.random.nextFloat() < chance))
+                result.add(Stacks1122.toModernLive(stack));
+        }
+        return result;
     }
 
     private static int dimension(net.minecraft.server.MinecraftServer server, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> key) {

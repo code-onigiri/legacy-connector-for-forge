@@ -21,6 +21,11 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
         this.meta = meta;
     }
 
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.modding.legacyconnector.v1_12_2.client.Client1122.ITEM_EXTENSIONS);
+    }
+
     public int meta() {
         return meta;
     }

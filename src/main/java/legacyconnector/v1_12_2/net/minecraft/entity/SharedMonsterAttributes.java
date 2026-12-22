@@ -22,6 +22,8 @@ public class SharedMonsterAttributes {
     public static final IAttribute ARMOR = new RangedAttribute(null, "generic.armor", 0.0D, 0.0D, 30.0D).setShouldWatch(true);
     public static final IAttribute ARMOR_TOUGHNESS = new RangedAttribute(null, "generic.armorToughness", 0.0D, 0.0D, 20.0D).setShouldWatch(true);
     public static final IAttribute LUCK = new RangedAttribute(null, "generic.luck", 0.0D, -1024.0D, 1024.0D).setShouldWatch(true);
+    static final java.util.List<IAttribute> mcc$vanilla = java.util.List.of(MAX_HEALTH, FOLLOW_RANGE, KNOCKBACK_RESISTANCE, MOVEMENT_SPEED,
+            FLYING_SPEED, ATTACK_DAMAGE, ATTACK_SPEED, ARMOR, ARMOR_TOUGHNESS, LUCK);
 
     /** The vanilla attribute of a 1.12 name (also EntityPlayer.REACH_DISTANCE and the other Forge/vanilla extras), or null. */
     public static IAttribute mcc$byName(String name) {

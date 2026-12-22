@@ -15,11 +15,20 @@ public class ContainerWorkbench extends Container {
     private final EntityPlayer player;
 
     public ContainerWorkbench(InventoryPlayer playerInventory, World worldIn, BlockPos posIn) {
+        this(playerInventory, worldIn, posIn, false);
+    }
+
+    /** The native menu already ran its constructor hooks. Its recipe view must not run them a second time. */
+    public static ContainerWorkbench mcc$view(EntityPlayer player, World world, BlockPos pos) {
+        return new ContainerWorkbench(EntityPlayer.mcc$get$inventory(player), world, pos, true);
+    }
+
+    private ContainerWorkbench(InventoryPlayer playerInventory, World worldIn, BlockPos posIn, boolean view) {
         this.world = worldIn;
         this.pos = posIn;
         this.player = playerInventory.player;
         // coremod hook site (no-op unless listed): 1.12 called it right after super(); a value it answers is kept in the field its transformer added
-        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchListed()) {
+        if (!view && dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchListed()) {
             dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchMade(this, worldIn, posIn);
         }
         addSlotToContainer(new SlotCrafting(playerInventory.player, craftMatrix, craftResult, 0, 124, 35));

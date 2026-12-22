@@ -12,6 +12,8 @@ import java.util.List;
  * class they named, as 1.7.10 did.
  */
 public class IMetadataSerializer {
+    public static final IMetadataSerializer mcc$CLIENT = new IMetadataSerializer();
+
     /** Section name -> the serializer and the class it makes. */
     private final java.util.Map<String, Object[]> registered = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -60,9 +62,13 @@ public class IMetadataSerializer {
 
     /** A section of raw .mcmeta bytes (not a 1.7.10 method). */
     public static IMetadataSection mcc$parse(byte[] mcmeta, String section) {
+        return mcc$CLIENT.mcc$read(mcmeta, section);
+    }
+
+    public IMetadataSection mcc$read(byte[] mcmeta, String section) {
         try {
             JsonElement root = com.google.gson.JsonParser.parseString(new String(mcmeta, java.nio.charset.StandardCharsets.UTF_8));
-            return root.isJsonObject() ? new IMetadataSerializer().parseMetadataSection(section, root.getAsJsonObject()) : null;
+            return root.isJsonObject() ? parseMetadataSection(section, root.getAsJsonObject()) : null;
         } catch (RuntimeException e) {
             return null;
         }

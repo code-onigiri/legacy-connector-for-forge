@@ -110,6 +110,17 @@ public final class ShimLinker {
                     insns.remove(f);
                     report.adapted(f.owner, f.name + ":" + f.desc + " (instance access of a static shim field)", node.name);
                     insn = stat;
+                } else if (insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.name.equals("manager")
+                        && f.owner.equals("legacyconnector/v1_7_10/net/minecraft/client/gui/inventory/GuiContainer")
+                        && f.desc.equals("Lcodechicken/nei/guihook/GuiContainerManager;")) {
+                    // NEI patched getManager(), but the matching constructor patch targets Minecraft, not translated mods.
+                    Type manager = Type.getType(f.desc);
+                    insns.insertBefore(f, new org.objectweb.asm.tree.LdcInsnNode(manager));
+                    insns.insertBefore(f, new MethodInsnNode(Opcodes.INVOKEVIRTUAL, f.owner, "mcc$neiManager", "(Ljava/lang/Class;)Ljava/lang/Object;", false));
+                    insn = new TypeInsnNode(Opcodes.CHECKCAST, manager.getInternalName());
+                    insns.set(f, insn);
+                    method.maxStack++;
+                    redirected++;
                 } else if (insn instanceof FieldInsnNode f) {
                     AbstractInsnNode replacement = virtualField(f, hierarchy);
                     if (replacement != null) {

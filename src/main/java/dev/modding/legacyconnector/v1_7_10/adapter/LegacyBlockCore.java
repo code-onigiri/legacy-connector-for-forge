@@ -487,14 +487,14 @@ public final class LegacyBlockCore {
         // A plant that lives IN water (Material.water, no fluid block; see the underwater field): flowing water must neither replace it nor
         // break it as a replaceable block, so it is solid for fluids and not replaceable (Aquatic Abyss' seaweed was washed away, #520).
         boolean waterPlant = isWaterPlant(legacy);
-        if (!material.blocksMovement() && !modCollisionBox(legacy)) {
-            p.noCollission();
+        // A custom collision box does not make a plant solid: farmland turns to dirt under IC2 crop sticks.
+        // Conversely, thin iron rails must stay solid for fluids even with a small collision box.
+        if (material.blocksMovement()) p.forceSolidOn();
+        else {
+            if (!modCollisionBox(legacy)) p.noCollission();
             if (waterPlant) p.forceSolidOn();
+            else p.forceSolidOff();
         }
-        // 1.7.10 flowing liquids displaced only blocks whose material does not block movement (BlockDynamicLiquid.isBlockSolid); the modern
-        // fluid spreads into every block whose collision shape is smaller than ~73% of a cube (blocksMotion), which washed away
-        // Traincraft's thin rails (material iron) and the trains' tracks. Blocks that block movement are solid for fluids.
-        else p.forceSolidOn();
         if (legacy.getTickRandomly()) p.randomTicks();
         if (material.isReplaceable() && !waterPlant) p.replaceable();
         if (!material.isToolNotRequired()) p.requiresCorrectToolForDrops();
@@ -974,11 +974,7 @@ public final class LegacyBlockCore {
                 BlockPos at = pos.relative(d);
                 if (!server.isLoaded(at)) continue;
                 if (server.getBlockState(at).getBlock() instanceof LegacyBlockAdapter neighbour) {
-                    try {
-                        neighbour.mcc$core().legacy.onNeighborChange(world(server), at.getX(), at.getY(), at.getZ(), pos.getX(), pos.getY(), pos.getZ());
-                    } catch (RuntimeException | LinkageError e) {
-                        legacyFailure("onNeighborChange", e);
-                    }
+                    neighbour.mcc$core().notifyTileChange(server, at, pos);
                 }
             }
         }));
@@ -1014,10 +1010,28 @@ public final class LegacyBlockCore {
         }
     }
 
+    // Native inventories also invalidate a legacy machine's cached neighbour, independently of redstone updates.
+    @HostOverride
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        notifyTileChange(level, pos, neighbor);
+    }
+
+    private void notifyTileChange(LevelReader level, BlockPos pos, BlockPos neighbor) {
+        try {
+            legacy.onNeighborChange(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(),
+                    neighbor.getX(), neighbor.getY(), neighbor.getZ());
+        } catch (RuntimeException | LinkageError e) {
+            legacyFailure("onNeighborChange", e);
+        }
+    }
+
     @HostOverride
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         try {
             legacy.onNeighborBlockChange(world(level), pos.getX(), pos.getY(), pos.getZ(), BlockBridge.legacyBlock(neighbor.defaultBlockState()));
+            // Placing a native container (including via /setblock) need not send a comparator update.
+            if (!level.isClientSide && neighbor instanceof net.minecraft.world.level.block.EntityBlock
+                    && !(neighbor instanceof LegacyBlockAdapter)) notifyTileChange(level, pos, from);
         } catch (RuntimeException | LinkageError e) {
             legacyFailure("onNeighborBlockChange", e);
         }

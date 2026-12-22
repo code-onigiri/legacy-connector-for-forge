@@ -23,6 +23,15 @@ public class RecipeFireworks implements IRecipe {
         field_92102_a = null;
         var input = inv == null ? null : inv.mcc$craftingInput();
         if (input == null) return false;
+        // Ink sacs, lapis, cocoa and bone meal were dyes in 1.7.10, but not in modern firework recipes.
+        for (int i = 0; i < input.getContainerSize(); i++) {
+            ItemStack stack = inv.getStackInSlot(i);
+            if (stack == null || stack.getItem() != legacyconnector.v1_7_10.net.minecraft.init.Items.dye) continue;
+            int damage = stack.getItemDamage();
+            if (damage < 0 || damage > 15) return false;
+            var dye = net.minecraft.world.item.DyeItem.byColor(net.minecraft.world.item.DyeColor.byId(15 - damage));
+            input.setItem(i, new net.minecraft.world.item.ItemStack(dye));
+        }
         net.minecraft.world.level.Level level = world == null ? null : world.mcc$liveLevel();
         for (var recipe : MODERN) {
             try {

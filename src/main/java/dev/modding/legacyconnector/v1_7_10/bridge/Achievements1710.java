@@ -88,7 +88,7 @@ public final class Achievements1710 {
         if (mods.isEmpty()) return;
         Map<Achievement, AchievementPage> pageOf = new HashMap<>();
         for (AchievementPage page : AchievementPage.getAchievementPages()) {
-            for (Achievement a : page.getAchievements()) pageOf.putIfAbsent(a, page);
+            for (Achievement a : page.mcc$registeredAchievements()) pageOf.putIfAbsent(a, page);
         }
         List<Entry> entries = new ArrayList<>();
         for (Achievement a : mods) {

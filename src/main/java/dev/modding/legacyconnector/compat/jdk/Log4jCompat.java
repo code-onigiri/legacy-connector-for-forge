@@ -5,6 +5,12 @@ import java.nio.charset.Charset;
 import org.apache.logging.log4j.core.Filter;
 import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.appender.RandomAccessFileAppender;
+import org.apache.logging.log4j.core.appender.RollingRandomAccessFileAppender;
+import org.apache.logging.log4j.core.appender.rolling.DefaultRolloverStrategy;
+import org.apache.logging.log4j.core.appender.rolling.RolloverStrategy;
+import org.apache.logging.log4j.core.appender.rolling.TriggeringPolicy;
+import org.apache.logging.log4j.core.appender.rolling.OnStartupTriggeringPolicy;
+import org.apache.logging.log4j.core.appender.rolling.action.Action;
 import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.apache.logging.log4j.core.pattern.RegexReplacement;
@@ -25,6 +31,23 @@ public final class Log4jCompat {
         if (url == null && defaultLoader != null) url = ResourceCompat.getResource(defaultLoader, resource);
         if (url == null) url = ResourceCompat.getResource(Log4jCompat.class.getClassLoader(), resource);
         return url;
+    }
+
+    public static OnStartupTriggeringPolicy createPolicy() {
+        return OnStartupTriggeringPolicy.createPolicy(0L);
+    }
+
+    public static DefaultRolloverStrategy createStrategy(String max, String min, String fileIndex, String compressionLevel,
+            Configuration config) {
+        return DefaultRolloverStrategy.createStrategy(max, min, fileIndex, compressionLevel, (Action[]) null, false, config);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static RollingRandomAccessFileAppender createAppender(String fileName, String filePattern, String append, String name,
+            String immediateFlush, TriggeringPolicy policy, RolloverStrategy strategy, Layout layout, Filter filter,
+            String advertise, String advertiseURI, String ignore, Configuration config) {
+        return RollingRandomAccessFileAppender.createAppender(fileName, filePattern, append, name, immediateFlush, null, policy,
+                strategy, layout, filter, advertise, advertiseURI, ignore, config);
     }
 
     public static PatternLayout createLayout(String pattern, Configuration config, RegexReplacement replace, String charsetName,

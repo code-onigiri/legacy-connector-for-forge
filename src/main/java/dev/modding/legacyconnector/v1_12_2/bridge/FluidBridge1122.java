@@ -287,6 +287,7 @@ public final class FluidBridge1122 {
 
     public static void register(net.minecraftforge.eventbus.api.IEventBus game) {
         game.addListener(FluidBridge1122::onEntityTick);
+        registerCapabilities(game);
     }
 
     /**
@@ -536,13 +537,7 @@ public final class FluidBridge1122 {
         gameBus.addGenericListener(net.minecraft.world.item.ItemStack.class, (AttachCapabilitiesEvent<net.minecraft.world.item.ItemStack> event) -> {
             net.minecraft.world.item.ItemStack stack = event.getObject();
             net.minecraft.world.item.Item item = stack.getItem();
-            boolean isGen;
-            String ownName;
-            synchronized (FluidBridge1122.class) {
-                isGen = GENERATED.containsKey(item);
-                ownName = !isGen && !(item instanceof Legacy1122BucketItem) ? BUCKET_FLUIDS.get(item) : null;
-            }
-            if (isGen) {
+            if (item instanceof Legacy1122BucketItem) {
                 event.addCapability(new ResourceLocation("legacyconnector", "fluid_bucket_1122"), new ICapabilityProvider() {
                     @Override
                     public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, Direction side) {
@@ -550,8 +545,12 @@ public final class FluidBridge1122 {
                         return LazyOptional.of(() -> new net.minecraftforge.fluids.capability.wrappers.FluidBucketWrapper(stack)).cast();
                     }
                 });
-            } else if (ownName != null) {
-                final String fluidName = ownName;
+            } else if (ItemBridge1122.legacyOf(item) instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBucket) {
+                String fluidName;
+                synchronized (FluidBridge1122.class) {
+                    fluidName = BUCKET_FLUIDS.get(item);
+                }
+                if (fluidName == null) return;
                 event.addCapability(new ResourceLocation("legacyconnector", "fluid_own_bucket_1122"), new ICapabilityProvider() {
                     @Override
                     public <T> LazyOptional<T> getCapability(net.minecraftforge.common.capabilities.Capability<T> cap, Direction side) {
@@ -764,6 +763,12 @@ public final class FluidBridge1122 {
 
         private legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid legacy() {
             return FluidRegistry.getFluid(name);
+        }
+
+        @Override
+        public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions> consumer) {
+            // Forge calls this from FluidType's constructor, before name is assigned.
+            consumer.accept(dev.modding.legacyconnector.v1_12_2.client.Fluids1122.extensionsFor(this::legacy));
         }
 
         // what a legacy script set on the legacy fluid after it was built (core/scripts/ScriptLegacyProperties): every reading asks it

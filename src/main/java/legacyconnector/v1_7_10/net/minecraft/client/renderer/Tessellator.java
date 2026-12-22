@@ -12,6 +12,8 @@ public class Tessellator {
      * the caller's thread.
      */
     public static final Tessellator instance = new Tessellator();
+    // Forge shared the native staging buffer. Mods using direct tessellation also read its identity and capacity.
+    public static final java.nio.ByteBuffer byteBuffer = GLAllocation.createDirectByteBuffer(0x200000 * Integer.BYTES);
     private static final ThreadLocal<Tessellator> LOCAL = new ThreadLocal<>();
 
     /** {@code Tessellator.instance} as legacy code reads it: this thread's own Tessellator once it has one, else the render thread's. */
@@ -26,6 +28,12 @@ public class Tessellator {
     }
 
     public boolean isDrawing;
+    private boolean compiling;
+
+    /** GTNHLib's mixin contract; capture subclasses override these independently of the render thread. */
+    public void discard() { mcc$reset(); }
+    public boolean gtnhlib$isCompiling() { return compiling; }
+    public void gtnhlib$setCompiling(boolean value) { compiling = value; }
     /**
      * 1.7.10's fields of the same names: the current vertex colour (ABGR, as the real Tessellator packed it) and brightness. Mods read them
      * by reflection to save and restore the state (Applied Energistics 2's RenderBlocksWorkaround keeps the colour of each face it lights
@@ -44,6 +52,11 @@ public class Tessellator {
     /** Declared for linking; mod code reads and writes them through the accessors below. */
     public int[] rawBuffer;
     public int rawBufferIndex;
+    public int vertexCount;
+
+    public static int mcc$get$vertexCount(Tessellator t) {
+        return t.vertices.mcc$vertices().size();
+    }
     public double xOffset, yOffset, zOffset;
     private int[] rawView, rawBefore;
     private static final boolean LITTLE = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN;

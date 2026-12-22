@@ -20,6 +20,7 @@ public class LootTable {
     private final net.minecraft.world.level.storage.loot.LootTable mcc$modern;
     private boolean mcc$snapshotValid;
     private boolean mcc$staged;
+    private boolean mcc$vanilla;
 
     public LootTable(LootPool[] pools) {
         this.pools = new ArrayList<>(java.util.Arrays.asList(pools == null ? new LootPool[0] : pools));
@@ -28,6 +29,7 @@ public class LootTable {
 
     private LootTable(net.minecraft.world.level.storage.loot.LootTable modern, boolean staged, boolean vanilla, java.util.List<String> sourceNames) {
         this.mcc$staged = staged;
+        this.mcc$vanilla = vanilla;
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
         try {
@@ -193,7 +195,7 @@ public class LootTable {
      * {@code getPool("main")} got null. Those legacy names answer the first (or numbered) pool of the modern table.
      */
     private net.minecraft.world.level.storage.loot.LootPool mcc$legacyNamedPool(String name) {
-        if (name == null) return null;
+        if (!mcc$vanilla || name == null) return null;
         int index;
         if (name.equals("main")) index = 0;
         else if (name.matches("pool[0-9]+")) index = Integer.parseInt(name.substring(4));
@@ -212,27 +214,17 @@ public class LootTable {
     public LootPool getPool(String name) {
         if (mcc$modern != null) {
             for (LootPool pool : pools) if (name != null && name.equals(pool.getName())) return pool;
-            if (mcc$staged) return null;
             var found = mcc$modern.getPool(name);
-            return LootPool.mcc$view(found != null ? found : mcc$legacyNamedPool(name));
+            if (found == null) found = mcc$legacyNamedPool(name);
+            if (mcc$staged) {
+                if (found == null) return null;
+                for (LootPool pool : pools) if (pool.mcc$sourcePool() == found) return pool;
+                return null;
+            }
+            return LootPool.mcc$view(found);
         }
         for (LootPool p : pools) if (name != null && name.equals(p.getName())) return p;
         return null;
-    }
-
-    /**
-     * 1.12's vanilla tables name their (first) pool "main"; 1.21 tables have unnamed pools, so mods adding to "main" get the first one.
-     */
-    @SuppressWarnings("unchecked")
-    private static net.minecraft.world.level.storage.loot.LootPool firstPool(net.minecraft.world.level.storage.loot.LootTable table) {
-        try {
-            var f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.world.level.storage.loot.LootTable.class, "pools");
-            f.setAccessible(true);
-            var list = (List<net.minecraft.world.level.storage.loot.LootPool>) f.get(table);
-            return list.isEmpty() ? null : list.get(0);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
-        }
     }
 
     public LootPool removePool(String name) {

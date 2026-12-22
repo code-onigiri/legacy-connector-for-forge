@@ -31,6 +31,11 @@ public class AchievementPage {
         return achievements;
     }
 
+    /** The registered list, before a client page filters it for the current player. */
+    public final List<Achievement> mcc$registeredAchievements() {
+        return achievements;
+    }
+
     public static synchronized void registerAchievementPage(AchievementPage page) {
         if (getAchievementPage(page.getName()) != null) {
             throw new RuntimeException("Duplicate achievement page name \"" + page.getName() + "\"!");

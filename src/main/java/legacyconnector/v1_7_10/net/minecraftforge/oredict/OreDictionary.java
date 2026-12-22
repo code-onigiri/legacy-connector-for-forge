@@ -26,14 +26,52 @@ public class OreDictionary {
     private static final List<ArrayList<ItemStack>> idToStack = new ArrayList<>();
     /** Forge's read-only views of the lists (getOres hands them out); the same lists here, as mods read either by reflection. */
     private static final List<ArrayList<ItemStack>> idToStackUn = idToStack;
-    /** How many stacks registerOre put in each id's list: a list of another size was changed by a mod directly (see getOreIDs). */
-    private static final List<Integer> registeredCount = new ArrayList<>();
+    /** Only lists edited behind Forge's back need a linear scan. NEI checks every repair material against every tool. */
+    private static final java.util.Set<Integer> edited = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static final class Registrations extends ArrayList<ItemStack> {
+        private final int id;
+        Registrations(int id) { this.id = id; }
+        void register(ItemStack stack) { super.add(stack); }
+        private void changed() { edited.add(id); }
+
+        @Override public boolean add(ItemStack s) { changed(); return super.add(s); }
+        @Override public void add(int i, ItemStack s) { changed(); super.add(i, s); }
+        @Override public boolean addAll(java.util.Collection<? extends ItemStack> c) { changed(); return super.addAll(c); }
+        @Override public boolean addAll(int i, java.util.Collection<? extends ItemStack> c) { changed(); return super.addAll(i, c); }
+        @Override public ItemStack set(int i, ItemStack s) { changed(); return super.set(i, s); }
+        @Override public ItemStack remove(int i) { changed(); return super.remove(i); }
+        @Override public boolean remove(Object o) { changed(); return super.remove(o); }
+        @Override public void clear() { changed(); super.clear(); }
+        @Override protected void removeRange(int from, int to) { changed(); super.removeRange(from, to); }
+        @Override public boolean removeAll(java.util.Collection<?> c) { changed(); return super.removeAll(c); }
+        @Override public boolean retainAll(java.util.Collection<?> c) { changed(); return super.retainAll(c); }
+        @Override public boolean removeIf(java.util.function.Predicate<? super ItemStack> p) { changed(); return super.removeIf(p); }
+        @Override public void replaceAll(java.util.function.UnaryOperator<ItemStack> f) { changed(); super.replaceAll(f); }
+        @Override public List<ItemStack> subList(int from, int to) { changed(); return super.subList(from, to); }
+    }
     /** Ore ids per item object and metadata (-1: any metadata), what registerOre put in the lists; getOreIDs reads it. */
     private static final Map<Item, Map<Integer, List<Integer>>> byItem = new HashMap<>();
     /** Forge's item-key to ore-ids map; mods that replace vanilla blocks read it by reflection. Key: item id | (damage + 1) << 16. */
     private static final Map<Integer, List<Integer>> stackToId = new HashMap<>();
     /** Ore ids registered for an item at any metadata (see getOreIDs). */
     private static final Map<Integer, java.util.Set<Integer>> itemToIds = new HashMap<>();
+    private record TagIds(int generation, int itemId, int ownCount, int[] ids) {}
+    private static final Map<net.minecraft.world.item.Item, TagIds> tagIds = new java.util.concurrent.ConcurrentHashMap<>();
+
+    // A metadata item can have thousands of tags, almost all exported from its own registrations.
+    private static int[] externalTags(ItemStack stack, int itemId) {
+        var item = stack.mcc$modern().getItem();
+        int generation = OreDictBridge.tagGeneration();
+        var own = itemToIds.get(itemId);
+        int count = own == null ? 0 : own.size();
+        TagIds cached = tagIds.get(item);
+        if (cached != null && cached.generation == generation && cached.itemId == itemId && cached.ownCount == count) return cached.ids;
+        int[] ids = OreDictBridge.modernNamesFor(stack).stream().mapToInt(OreDictionary::getOreID)
+                .filter(id -> own == null || !own.contains(id)).toArray();
+        tagIds.put(item, new TagIds(generation, itemId, count, ids));
+        return ids;
+    }
 
     static {
         OreDictBridge.registerVanillaDefaults();
@@ -45,8 +83,7 @@ public class OreDictionary {
             idToName.add(name);
             id = idToName.size() - 1;
             nameToId.put(name, id);
-            idToStack.add(new ArrayList<>());
-            registeredCount.add(0);
+            idToStack.add(new Registrations(id));
         }
         return id;
     }
@@ -62,8 +99,7 @@ public class OreDictionary {
 
     /**
      * Forge's lookup: the ids registered for the stack's item at any metadata and at its own metadata ({@code stackToId}), in id order.
-     * A mod can change a registration list directly (DragonAPI reaches it through the {@code list} field of {@link #getOres}'s result); an
-     * id whose list no longer has the size registerOre left is decided by scanning that list, as before.
+     * A mod can change a registration list directly (DragonAPI reaches it through the {@code list} field of {@link #getOres}'s result).
      */
     public static int[] getOreIDs(ItemStack stack) {
         if (stack == null || stack.getItem() == null) return new int[0];
@@ -78,9 +114,8 @@ public class OreDictionary {
             if (exact != null) found.addAll(exact);
         }
         int itemId = Item.getIdFromItem(stack.getItem());
-        for (int i = 0; i < idToStack.size(); i++) {
+        for (int i : edited) {
             ArrayList<ItemStack> list = idToStack.get(i);
-            if (list.size() == registeredCount.get(i)) continue;
             found.remove(i);
             for (ItemStack s : list) {
                 if (itemMatches(s, stack, false)) {
@@ -93,12 +128,7 @@ public class OreDictionary {
         // Names from the modern item's tags (a modern mod's or vanilla's copper in c:ingots/copper). Tags cannot tell metadata apart: a
         // name this item was registered under at some metadata is in the tag of the whole item (Mariculture's materials item carried every
         // one of its subtypes' names, dyes included, on each subtype), and the metadata-exact entries above have already answered for it.
-        java.util.Set<Integer> own = itemToIds.get(itemId);
-        for (String name : OreDictBridge.modernNamesFor(stack)) {
-            int id = getOreID(name);
-            if (own != null && own.contains(id)) continue;
-            if (!out.contains(id)) out.add(id);
-        }
+        for (int id : externalTags(stack, itemId)) if (!out.contains(id)) out.add(id);
         for (String name : dev.modding.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames(stack)) {
             int id = getOreID(name);
             if (!out.contains(id)) out.add(id);
@@ -258,8 +288,12 @@ public class OreDictionary {
         if (name == null || name.isEmpty() || ore == null || ore.getItem() == null) return;
         int id = getOreID(name);
         ItemStack copy = ore.copy();
-        idToStack.get(id).add(copy);
-        registeredCount.set(id, registeredCount.get(id) + 1);
+        var list = idToStack.get(id);
+        if (list instanceof Registrations registrations) registrations.register(copy);
+        else {
+            edited.add(id);
+            list.add(copy);
+        }
         int key = Item.getIdFromItem(copy.getItem());
         if (copy.getItemDamage() != WILDCARD_VALUE) key |= (copy.getItemDamage() + 1) << 16;
         List<Integer> ids = stackToId.computeIfAbsent(key, k -> new ArrayList<>());

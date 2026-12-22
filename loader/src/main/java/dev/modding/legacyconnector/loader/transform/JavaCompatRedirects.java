@@ -137,6 +137,18 @@ public final class JavaCompatRedirects {
         staticToStatic("org/apache/logging/log4j/core/layout/PatternLayout", "createLayout",
                 "(Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;Lorg/apache/logging/log4j/core/pattern/RegexReplacement;"
                         + "Ljava/lang/String;Ljava/lang/String;)Lorg/apache/logging/log4j/core/layout/PatternLayout;", COMPAT + "Log4jCompat", "createLayout");
+        staticToStatic("org/apache/logging/log4j/core/appender/rolling/OnStartupTriggeringPolicy", "createPolicy", "()Lorg/apache/logging/log4j/core/appender/rolling/OnStartupTriggeringPolicy;",
+                COMPAT + "Log4jCompat", "createPolicy");
+        staticToStatic("org/apache/logging/log4j/core/appender/rolling/DefaultRolloverStrategy", "createStrategy",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;)"
+                        + "Lorg/apache/logging/log4j/core/appender/rolling/DefaultRolloverStrategy;", COMPAT + "Log4jCompat", "createStrategy");
+        staticToStatic("org/apache/logging/log4j/core/appender/RollingRandomAccessFileAppender", "createAppender",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+                        + "Lorg/apache/logging/log4j/core/appender/rolling/TriggeringPolicy;"
+                        + "Lorg/apache/logging/log4j/core/appender/rolling/RolloverStrategy;Lorg/apache/logging/log4j/core/Layout;"
+                        + "Lorg/apache/logging/log4j/core/Filter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+                        + "Lorg/apache/logging/log4j/core/config/Configuration;)Lorg/apache/logging/log4j/core/appender/RollingRandomAccessFileAppender;",
+                COMPAT + "Log4jCompat", "createAppender");
         staticToStatic("org/apache/logging/log4j/core/appender/RandomAccessFileAppender", "createAppender",
                 "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/Layout;"
                         + "Lorg/apache/logging/log4j/core/Filter;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;)"
@@ -452,6 +464,10 @@ public final class JavaCompatRedirects {
 
     /** @return number of rewritten call sites */
     public static int apply(ClassNode node) {
+        return apply(node, null);
+    }
+
+    static int apply(ClassNode node, Hierarchy hierarchy) {
         if (runsOutsideTheGame(node.name)) return 0;
         int count = 0;
         for (MethodNode method : node.methods) {
@@ -472,6 +488,14 @@ public final class JavaCompatRedirects {
                     continue;
                 }
                 if (insn instanceof MethodInsnNode call) {
+                    // Older fastutil maps inherit Map.forEach; the primitive callback also implements BiConsumer.
+                    if (call.name.equals("forEach") && call.desc.equals("(L" + COMPAT + "IntObjectBiConsumer;)V")
+                            && hierarchy != null && (hierarchy.isSubclassOf(call.owner, "it/unimi/dsi/fastutil/ints/Int2ObjectMap")
+                            || hierarchy.isSubclassOf(call.owner, "it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap"))) {
+                        call.desc = "(Ljava/util/function/BiConsumer;)V";
+                        count++;
+                        continue;
+                    }
                     MethodInsnNode target = INVOKES.get(call.owner + "." + call.name + call.desc);
                     // Only virtual call sites are rewritten for virtual methods; super calls stay intact.
                     if (target != null && (call.getOpcode() != Opcodes.INVOKESPECIAL || call.owner.equals("org/apache/logging/log4j/core/Logger"))) {

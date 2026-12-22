@@ -86,6 +86,8 @@ public interface LegacyBlockHostBase {
 
     void mcc$super$onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving);
 
+    void mcc$super$onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor);
+
     void mcc$super$neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving);
 
     void mcc$super$tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random);

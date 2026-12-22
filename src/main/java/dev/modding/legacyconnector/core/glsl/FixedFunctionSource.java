@@ -122,9 +122,13 @@ public final class FixedFunctionSource {
      * The shader definition of the program {@code vertexName} (a {@code namespace:path} of {@code shaders/core}) with the shared fragment shader
      * {@code legacyconnector:legacy_ff}: exactly the samplers and uniforms the two stages read, so the game warns about none.
      */
-    public static String json(String vertexName, Attributes a) {
+    public static String json(String vertexName, Attributes a, List<String> attributes) {
         StringBuilder s = new StringBuilder(2048);
-        s.append("{\"vertex\":\"").append(vertexName).append("\",\"fragment\":\"legacyconnector:legacy_ff\",\"samplers\":[{\"name\":\"Sampler0\"}");
+        // 1.20 binds attribute locations only when this array is present. Declaration order isn't buffer order.
+        var names = new com.google.gson.JsonArray(attributes.size());
+        attributes.forEach(names::add);
+        s.append("{\"vertex\":\"").append(vertexName).append("\",\"fragment\":\"legacyconnector:legacy_ff\",\"attributes\":")
+                .append(names).append(",\"samplers\":[{\"name\":\"Sampler0\"}");
         if (a.uv1) s.append(",{\"name\":\"Sampler1\"}");
         s.append(",{\"name\":\"Sampler2\"}"); // read by the shared fragment shader (only where the format has a lightmap coordinate)
         s.append("],\"uniforms\":[");

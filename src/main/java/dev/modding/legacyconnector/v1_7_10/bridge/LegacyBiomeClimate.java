@@ -21,8 +21,7 @@ import org.slf4j.LoggerFactory;
  * Climate placement of 1.7.10 mod biomes for {@link BiomePlacement}: which vanilla land biome each one is modelled on (from its
  * Forge {@code BiomeDictionary} tags, the {@code BiomeManager} climate lists it is in, temperature, rainfall, height and tree
  * count) and its weight (the sum of its {@code BiomeManager} entry weights, as GenLayerBiome drew from those lists). Mod biomes in
- * no {@code BiomeManager} list never generated in a 1.7.10 default overworld (they belong to the mod's dimension or world type)
- * and are not placed.
+ * no {@code BiomeManager} list are skipped unless they replace a vanilla biome through a known custom layer.
  */
 public final class LegacyBiomeClimate {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Biomes");
@@ -45,6 +44,14 @@ public final class LegacyBiomeClimate {
                     }
                 }
                 ResourceKey<Biome> analog = weight > 0 ? analogFor(b, lists) : null;
+                // BC's GenLayerBiomeReplacer bypassed BiomeManager. Approximate its rare patches
+                // within the same climate, with a smaller share for the higher ocean noise threshold.
+                if (lists.isEmpty()) {
+                    switch (b.mcc$modernId().toString()) {
+                        case "buildcraft_energy:desert_oil_field" -> { analog = Biomes.DESERT; weight = 2; }
+                        case "buildcraft_energy:ocean_oil_field" -> { analog = Biomes.OCEAN; weight = 1; }
+                    }
+                }
                 if (analog == null) {
                     unplaced.add(b.mcc$modernId().toString());
                     continue;

@@ -1,5 +1,8 @@
 package dev.modding.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122;
+import org.spongepowered.asm.mixin.injection.At;
 import net.minecraft.client.multiplayer.ClientLevel;
 import dev.modding.legacyconnector.mixinplugin.CoremodHook;
 import dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122;
@@ -15,6 +18,11 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 @CoremodHook
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelSkyDarkenHookMixin {
+    @ModifyReturnValue(method = "getSkyDarken", at = @At("RETURN"))
+    private float legacyconnector$skyBrightness(float value) {
+        var hook = CoremodSites1122.SKY_BRIGHTNESS;
+        return hook.active() ? (float) hook.modify(0, value, WorldBridge1122.wrap((ClientLevel) (Object) this)) : value;
+    }
     @ModifyConstant(method = "getSkyDarken", constant = @Constant(floatValue = 0.8F), require = 0)
     private float legacyconnector$coremodSkyScale(float value) {
         return CoremodSites1122.SKY_BRIGHTNESS_SCALE.listed() ? CoremodSites1122.skyBrightnessConstant(CoremodSites1122.SKY_BRIGHTNESS_SCALE, value) : value;

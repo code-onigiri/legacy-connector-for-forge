@@ -43,8 +43,9 @@ public final class FixedFunctionPrograms {
     /** GL alpha functions ({@code GL_NEVER} .. {@code GL_ALWAYS}). */
     public static final int GL_GREATER = 516, GL_ALWAYS = 519;
 
-    private static final Map<VertexFormat, ShaderInstance> PROGRAMS = new HashMap<>();
-    private static final Set<VertexFormat> FAILED = new HashSet<>();
+    // VertexFormat compares its attribute map without regard to order, but GL binds by index.
+    private static final Map<List<String>, ShaderInstance> PROGRAMS = new HashMap<>();
+    private static final Set<List<String>> FAILED = new HashSet<>();
     private static int counter;
     private static boolean installed;
 
@@ -89,8 +90,9 @@ public final class FixedFunctionPrograms {
     public static ShaderInstance get(VertexFormat format) {
         if (!ENABLED || format == null) return null;
         synchronized (PROGRAMS) {
-            ShaderInstance known = PROGRAMS.get(format);
-            if (known != null || FAILED.contains(format)) return known;
+            var layout = format.getElementAttributeNames();
+            ShaderInstance known = PROGRAMS.get(layout);
+            if (known != null || FAILED.contains(layout)) return known;
         }
         if (!supports(format) || !RenderSystem.isOnRenderThread()) return null;
         return compile(format, Minecraft.getInstance().getResourceManager());
@@ -105,7 +107,7 @@ public final class FixedFunctionPrograms {
         }
         ResourceLocation json = new ResourceLocation("legacyconnector", "shaders/core/" + name + ".json");
         ResourceLocation vsh = new ResourceLocation("legacyconnector", "shaders/core/" + name + ".vsh");
-        byte[] jsonBytes = FixedFunctionSource.json("legacyconnector:" + name, a).getBytes(StandardCharsets.UTF_8);
+        byte[] jsonBytes = FixedFunctionSource.json("legacyconnector:" + name, a, format.getElementAttributeNames()).getBytes(StandardCharsets.UTF_8);
         byte[] vshBytes = FixedFunctionSource.vertex(a).getBytes(StandardCharsets.UTF_8);
         var pack = Minecraft.getInstance().getVanillaPackResources();
         ResourceProvider provider = rl -> {
@@ -125,12 +127,12 @@ public final class FixedFunctionPrograms {
                 }
             };
             synchronized (PROGRAMS) {
-                PROGRAMS.put(format, made);
+                PROGRAMS.put(format.getElementAttributeNames(), made);
             }
             return made;
         } catch (Exception | LinkageError error) {
             synchronized (PROGRAMS) {
-                FAILED.add(format);
+                FAILED.add(format.getElementAttributeNames());
             }
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Could not make the fixed-function shader for the vertex format {} ({})", format,
                     a.signature(), error);

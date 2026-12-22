@@ -54,7 +54,9 @@ public abstract class FluidContainerRegistry {
         for (FluidContainerData d : DATA) {
             if (d.filledContainer.isItemEqual(data.filledContainer)) return false;
         }
-        DATA.add(data.copy());
+        var entry = data.copy();
+        DATA.add(entry);
+        FluidBridge.registerContainer(entry);
         MinecraftForge.EVENT_BUS.post(new FluidContainerRegisterEvent(data));
         return true;
     }

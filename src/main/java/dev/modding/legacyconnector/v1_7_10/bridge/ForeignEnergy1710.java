@@ -1,6 +1,7 @@
 package dev.modding.legacyconnector.v1_7_10.bridge;
 
 import java.lang.reflect.Method;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 import net.minecraft.core.Direction;
@@ -71,9 +72,7 @@ public final class ForeignEnergy1710 {
         if (stack == null || stack.isEmpty()) return;
         var legacy = ItemBridge.legacyItemOf(stack);
         if (legacy == null) return;
-        Class<?> electric = named(legacy.getClass(), "ic2.api.item.IElectricItem");
-        if (electric == null) return;
-        ElectricItem api = ElectricItem.of(legacy, electric);
+        ElectricItem api = ELECTRIC.get(legacy.getClass());
         if (api == null) return;
         event.addCapability(IC2_ITEM_CAP_ID, new net.minecraftforge.common.capabilities.ICapabilityProvider() {
             private final net.minecraftforge.common.util.LazyOptional<net.minecraftforge.energy.IEnergyStorage> opt =
@@ -85,136 +84,108 @@ public final class ForeignEnergy1710 {
         });
     }
 
-    private static final class ElectricItem {
-        Method getMaxCharge;
-        Method getTier;
-        Method canProvide;
-        Method getManager;
-        Method charge;
-        Method discharge;
-        Method getCharge;
-        Object defaultManager;
-        legacyconnector.v1_7_10.net.minecraft.item.Item item;
-
-        static ElectricItem of(legacyconnector.v1_7_10.net.minecraft.item.Item item, Class<?> electric) {
-            ElectricItem e = new ElectricItem();
-            e.item = item;
-            e.getMaxCharge = method(electric, "getMaxCharge", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
-            e.getTier = method(electric, "getTier", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
-            e.canProvide = method(electric, "canProvideEnergy", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
-            Class<?> special = named(item.getClass(), "ic2.api.item.ISpecialElectricItem");
-            if (special != null) e.getManager = method(special, "getManager", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
+    // Item stacks are constructed during registration, before IC2 installs its manager.
+    // Resolve the API once per item class but read the manager and current item on demand.
+    private static final ClassValue<ElectricItem> ELECTRIC = new ClassValue<>() {
+        @Override
+        protected ElectricItem computeValue(Class<?> type) {
+            Class<?> electric = named(type, "ic2.api.item.IElectricItem");
+            if (electric == null) return null;
             try {
-                Class<?> facade = Class.forName("ic2.api.item.ElectricItem", false, item.getClass().getClassLoader());
-                e.defaultManager = facade.getField("manager").get(null);
-            } catch (ReflectiveOperationException | LinkageError ex) {
-                // only a special item's own manager is available
+                var loader = electric.getClassLoader();
+                var manager = Class.forName("ic2.api.item.IElectricItemManager", false, loader);
+                return new ElectricItem(Class.forName("ic2.api.item.ElectricItem", false, loader).getField("manager"),
+                        electric.getMethod("getMaxCharge", ItemStack.class),
+                        electric.getMethod("getTier", ItemStack.class),
+                        electric.getMethod("canProvideEnergy", ItemStack.class),
+                        manager.getMethod("charge", ItemStack.class, double.class, int.class, boolean.class, boolean.class),
+                        manager.getMethod("discharge", ItemStack.class, double.class, int.class, boolean.class, boolean.class, boolean.class),
+                        manager.getMethod("getCharge", ItemStack.class));
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return null;
             }
-            Object any = e.defaultManager != null ? e.defaultManager : null;
-            Class<?> managerType = any != null ? any.getClass() : null;
-            if (managerType == null && e.getManager == null) return null;
-            return e.getMaxCharge == null ? null : e;
         }
+    };
 
-        Object manager(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
-            try {
-                if (getManager != null) return getManager.invoke(item, stack);
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                // fall back to the default manager
-            }
-            return defaultManager;
-        }
-
-        double call(Object manager, String name, Object... args) throws ReflectiveOperationException {
-            for (Method m : manager.getClass().getMethods()) {
-                if (m.getName().equals(name) && m.getParameterCount() == args.length) {
-                    m.setAccessible(true);
-                    return ((Number) m.invoke(manager, args)).doubleValue();
-                }
-            }
-            return 0;
+    private record ElectricItem(java.lang.reflect.Field manager, Method maxCharge, Method tier, Method canProvide,
+                                Method charge, Method discharge, Method getCharge) {
+        double transfer(Object manager, ItemStack stack, int tier, double eu, boolean extract, boolean simulate) throws ReflectiveOperationException {
+            return extract ? (double) discharge.invoke(manager, stack, eu, tier, false, true, simulate)
+                    : (double) charge.invoke(manager, stack, eu, tier, false, simulate);
         }
     }
 
     private record ItemStorage(ElectricItem api, net.minecraft.world.item.ItemStack stack) implements IEnergyStorage {
-        private legacyconnector.v1_7_10.net.minecraft.item.ItemStack view() {
-            return legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack);
-        }
-
-        private int tier(legacyconnector.v1_7_10.net.minecraft.item.ItemStack s) {
-            try {
-                return api.getTier == null ? 1 : ((Number) api.getTier.invoke(api.item, s)).intValue();
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                return 1;
-            }
-        }
-
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
-            var s = view();
-            Object manager = api.manager(s);
-            int rate = LegacyConfig.fePerEuIn();
-            long eu = EnergyRates.unitsFromFe(amount, rate);
-            if (manager == null || eu <= 0) return 0;
-            try {
-                // charge(stack, amount, tier, ignoreTransferLimit, simulate) returns the EU accepted
-                double charged = api.call(manager, "charge", s, (double) eu, tier(s), false, simulate);
-                return EnergyRates.feFromUnits(charged, rate);
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                return 0;
-            }
+            return transfer(amount, simulate, false);
         }
 
         @Override
         public int extractEnergy(int amount, boolean simulate) {
-            var s = view();
-            Object manager = api.manager(s);
-            int rate = LegacyConfig.fePerEuOut();
+            return transfer(amount, simulate, true);
+        }
+
+        private int transfer(int amount, boolean simulate, boolean extract) {
+            int rate = extract ? LegacyConfig.fePerEuOut() : LegacyConfig.fePerEuIn();
             long eu = EnergyRates.unitsFromFe(amount, rate);
-            if (manager == null || eu <= 0 || !canExtract()) return 0;
+            if (eu == 0 || stack.getCount() != 1 || extract && !canExtract()) return 0;
             try {
-                // discharge(stack, amount, tier, ignoreTransferLimit, externally, simulate) returns the EU taken
-                double taken = api.call(manager, "discharge", s, (double) eu, tier(s), false, true, simulate);
-                return EnergyRates.feFromUnits(taken, rate);
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                Object manager = api.manager.get(null);
+                if (manager == null) return 0;
+                var live = ItemStack.mcc$wrap(stack);
+                int tier = (int) api.tier.invoke(live.getItem(), live);
+                // IC2 creates NBT even on simulated transfers. Only commit whole EU, including
+                // at a fractional charge boundary where rounding after mutation would lose energy.
+                var probe = live.hasTagCompound() ? live : live.copy();
+                double accepted = Math.floor(api.transfer(manager, probe, tier, eu, extract, true));
+                if (!(accepted > 0)) return 0;
+                if (!simulate) accepted = api.transfer(manager, live, tier, accepted, extract, false);
+                return EnergyRates.feFromUnits(accepted, rate);
+            } catch (ReflectiveOperationException | IllegalArgumentException | LinkageError e) {
                 return 0;
             }
         }
 
         @Override
         public int getEnergyStored() {
-            var s = view();
-            Object manager = api.manager(s);
-            if (manager == null) return 0;
+            if (stack.isEmpty()) return 0;
             try {
-                return EnergyRates.feFromUnits(api.call(manager, "getCharge", s), LegacyConfig.fePerEu());
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                var manager = api.manager.get(null);
+                if (manager == null) return 0;
+                var live = ItemStack.mcc$wrap(stack);
+                double charge = (double) api.getCharge.invoke(manager, live.hasTagCompound() ? live : live.copy());
+                return EnergyRates.feFromUnits(charge, LegacyConfig.fePerEu());
+            } catch (ReflectiveOperationException | IllegalArgumentException | LinkageError e) {
                 return 0;
             }
         }
 
         @Override
         public int getMaxEnergyStored() {
+            if (stack.isEmpty()) return 0;
             try {
-                return EnergyRates.feFromUnits(((Number) api.getMaxCharge.invoke(api.item, view())).doubleValue(), LegacyConfig.fePerEu());
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                var live = ItemStack.mcc$wrap(stack);
+                return EnergyRates.feFromUnits((double) api.maxCharge.invoke(live.getItem(), live), LegacyConfig.fePerEu());
+            } catch (ReflectiveOperationException | IllegalArgumentException | LinkageError e) {
                 return 0;
             }
         }
 
         @Override
         public boolean canExtract() {
-            if (LegacyConfig.fePerEuOut() <= 0) return false;
+            if (stack.isEmpty() || LegacyConfig.fePerEuOut() <= 0) return false;
             try {
-                return api.canProvide != null && (boolean) api.canProvide.invoke(api.item, view());
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                var live = ItemStack.mcc$wrap(stack);
+                return (boolean) api.canProvide.invoke(live.getItem(), live);
+            } catch (ReflectiveOperationException | IllegalArgumentException | LinkageError e) {
                 return false;
             }
         }
 
         @Override
         public boolean canReceive() {
-            return LegacyConfig.fePerEuIn() > 0;
+            return !stack.isEmpty() && LegacyConfig.fePerEuIn() > 0;
         }
     }
 
@@ -256,11 +227,35 @@ public final class ForeignEnergy1710 {
         Method draw;
         Method emits;
         Method sourceTier;
+        Method stored;
+        Method capacity;
+        java.lang.reflect.Field buffer;
+        java.lang.reflect.Field limit;
 
         static Eu of(Class<?> type) {
             Eu e = new Eu();
             e.sink = named(type, "ic2.api.energy.tile.IEnergySink");
             e.source = named(type, "ic2.api.energy.tile.IEnergySource");
+            if (e.sink != null || e.source != null) {
+                Class<?> storage = named(type, "ic2.api.tile.IEnergyStorage");
+                if (storage != null) {
+                    e.stored = method(storage, "getStored");
+                    e.capacity = method(storage, "getCapacity");
+                } else {
+                    // IC2 machines and generators expose public buffers, not IEnergyStorage.
+                    // Demand and offered energy are transfer limits, not the buffer contents.
+                    try {
+                        var buffer = type.getField(e.sink != null ? "energy" : "storage");
+                        var limit = type.getField(e.sink != null ? "maxEnergy" : "maxStorage");
+                        if (buffer.getType() == double.class && (limit.getType() == int.class || limit.getType() == short.class)) {
+                            e.buffer = buffer;
+                            e.limit = limit;
+                        }
+                    } catch (NoSuchFieldException | LinkageError ignored) {
+                        // The energy net interfaces alone do not guarantee a meter.
+                    }
+                }
+            }
             if (e.sink != null) {
                 e.demanded = method(e.sink, "getDemandedEnergy");
                 e.inject = method(e.sink, "injectEnergy", ForgeDirection.class, double.class, double.class);
@@ -276,6 +271,15 @@ public final class ForeignEnergy1710 {
                 if (e.offered == null || e.draw == null) e.source = null;
             }
             return e;
+        }
+
+        int meter(Method getter, java.lang.reflect.Field field, TileEntity tile, int fallback) {
+            if (field == null) return readInt(getter, tile, fallback);
+            try {
+                return (int) field.getDouble(tile);
+            } catch (IllegalAccessException e) {
+                return fallback;
+            }
         }
 
         boolean connects(TileEntity tile, ForgeDirection from) {
@@ -308,7 +312,7 @@ public final class ForeignEnergy1710 {
             }
         }
 
-        int tier(Method m, TileEntity tile, int fallback) {
+        int readInt(Method m, TileEntity tile, int fallback) {
             if (m == null) return fallback;
             try {
                 return ((Number) m.invoke(tile)).intValue();
@@ -323,11 +327,12 @@ public final class ForeignEnergy1710 {
         public int receiveEnergy(int amount, boolean simulate) {
             int rate = LegacyConfig.fePerEuIn();
             if (rate <= 0 || !eu.accepts(tile, from)) return 0;
-            double offer = EnergyRates.euToInject(amount, rate, eu.demand(tile), eu.tier(eu.sinkTier, tile, 1));
+            int tier = eu.readInt(eu.sinkTier, tile, 1);
+            double offer = EnergyRates.euToInject(amount, rate, eu.demand(tile), tier);
             if (offer <= 0) return 0;
             if (simulate) return EnergyRates.feFromUnits(offer, rate);
             try {
-                double leftover = ((Number) eu.inject.invoke(tile, from, offer, EnergyRates.packetLimit(eu.tier(eu.sinkTier, tile, 1)))).doubleValue();
+                double leftover = ((Number) eu.inject.invoke(tile, from, offer, EnergyRates.packetLimit(tier))).doubleValue();
                 return EnergyRates.feFromUnits(Math.max(0, offer - leftover), rate);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 return 0;
@@ -340,7 +345,7 @@ public final class ForeignEnergy1710 {
             if (rate <= 0 || !eu.emits(tile, from)) return 0;
             try {
                 double offered = ((Number) eu.offered.invoke(tile)).doubleValue();
-                double take = Math.min(Math.min((double) EnergyRates.unitsFromFe(amount, rate), Math.floor(offered)), EnergyRates.packetLimit(eu.tier(eu.sourceTier, tile, 1)));
+                double take = Math.min(Math.min((double) EnergyRates.unitsFromFe(amount, rate), Math.floor(offered)), EnergyRates.packetLimit(eu.readInt(eu.sourceTier, tile, 1)));
                 if (take < 1) return 0;
                 if (!simulate) eu.draw.invoke(tile, take);
                 return EnergyRates.feFromUnits(take, rate);
@@ -351,11 +356,13 @@ public final class ForeignEnergy1710 {
 
         @Override
         public int getEnergyStored() {
-            return 0;
+            return EnergyRates.feFromUnits(eu.meter(eu.stored, eu.buffer, tile, 0), LegacyConfig.fePerEu());
         }
 
         @Override
         public int getMaxEnergyStored() {
+            int capacity = eu.meter(eu.capacity, eu.limit, tile, -1);
+            if (capacity >= 0) return EnergyRates.feFromUnits(capacity, LegacyConfig.fePerEu());
             return eu.sink == null ? 0 : EnergyRates.feFromUnits(eu.demand(tile), LegacyConfig.fePerEu());
         }
 

@@ -63,7 +63,7 @@ public final class VanillaModelShims {
         ALIAS.put("block/tripwire_hook_powered", "tripwire_hook_on");
         ALIAS.put("block/tripwire_hook_attached_powered", "tripwire_hook_attached_on");
         ALIAS.put("block/waterlily", "lily_pad");
-        ALIAS.put("block/tallgrass", "short_grass");
+        ALIAS.put("block/tallgrass", "grass");
         ALIAS.put("block/web", "cobweb");
         ALIAS.put("block/grass_normal", "grass_block");
         ALIAS.put("block/grass_snowed", "grass_block_snow");

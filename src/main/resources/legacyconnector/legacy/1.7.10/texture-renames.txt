@@ -205,7 +205,7 @@ blocks/stonebrick block/stone_bricks
 blocks/stonebrick_carved block/chiseled_stone_bricks
 blocks/stonebrick_cracked block/cracked_stone_bricks
 blocks/stonebrick_mossy block/mossy_stone_bricks
-blocks/tallgrass block/short_grass
+blocks/tallgrass block/grass
 blocks/torch_on block/torch
 blocks/trapdoor block/oak_trapdoor
 blocks/trip_wire block/tripwire

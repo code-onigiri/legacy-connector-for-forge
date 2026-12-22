@@ -1,5 +1,9 @@
 package dev.modding.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -23,6 +27,37 @@ import org.spongepowered.asm.mixin.Mixin;
 @CoremodHook
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityHook1122Mixin {
+    // The effect has already been installed or merged. Apply duration changes before sending the update packet.
+    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;onEffectAdded(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)V"))
+    private void legacyconnector$effectAdded(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
+        CoremodSitesMore1122.effectApplied((LivingEntity) (Object) this, effect, false);
+    }
+
+    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;onEffectUpdated(Lnet/minecraft/world/effect/MobEffectInstance;ZLnet/minecraft/world/entity/Entity;)V"))
+    private void legacyconnector$effectMerged(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
+        CoremodSitesMore1122.effectApplied((LivingEntity) (Object) this, effect, true);
+    }
+
+    @ModifyReturnValue(method = "getWaterSlowDown", at = @At("RETURN"))
+    private float legacyconnector$waterDrag(float value) {
+        var hook = CoremodSitesMore1122.WATER_DRAG;
+        if (!hook.active()) return value;
+        var entity = EntityBridge1122.wrap((LivingEntity) (Object) this);
+        return entity == null ? value : (float) hook.modify(0, value, entity);
+    }
+
+    @Inject(method = "updateFallFlying", at = @At("HEAD"))
+    private void legacyconnector$beforeFlight(CallbackInfo ci) {
+        CoremodSitesMore1122.entityFires(CoremodSitesMore1122.ELYTRA_PRE, (LivingEntity) (Object) this);
+    }
+
+    @Inject(method = "updateFallFlying", at = @At("RETURN"))
+    private void legacyconnector$afterFlight(CallbackInfo ci) {
+        CoremodSitesMore1122.entityFires(CoremodSitesMore1122.ELYTRA_POST, (LivingEntity) (Object) this);
+    }
+
     @ModifyArg(method = "updateFallFlying", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setSharedFlag(IZ)V"), index = 1, require = 0)
     private boolean legacyconnector$coremodElytraFlag(boolean flag) {
         return CoremodSitesMore1122.ELYTRA_FLAG.listed() ? CoremodSitesMore1122.elytraFlag((LivingEntity) (Object) this, flag) : flag;

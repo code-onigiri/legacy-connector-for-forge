@@ -553,12 +553,20 @@ public final class LegacyModLocator extends AbstractJarFileDependencyLocator {
             liteNotes = liteLoaderNotes(modDirs);
             LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
 
-            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
-                    .map(m -> m.legacyId).toList());
+            List<String> present = new ArrayList<>();
             List<String> presentTagged = new ArrayList<>();
             for (LegacyJar j : legacy) {
                 if (LibraryBridges.obsoleteReason(j) != null || clientOnlyHere(j)) continue;
-                for (var m : j.mods) presentTagged.add(j.version == null ? m.legacyId : j.version.family().id() + ":" + m.legacyId);
+                // Coremod containers (e.g. NEI) participate in @Optional checks even without an @Mod class.
+                String prefix = j.version == null ? "" : j.version.family().id() + ":";
+                for (var m : j.mods) {
+                    present.add(m.legacyId);
+                    presentTagged.add(prefix + m.legacyId);
+                }
+                for (String id : j.containerModIds) {
+                    present.add(id);
+                    presentTagged.add(prefix + id);
+                }
             }
             for (SideBySide.Unit u : apiUnits) {
                 present.add(u.modId());

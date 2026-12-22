@@ -2,7 +2,6 @@ package dev.modding.legacyconnector.v1_12_2.bridge;
 
 import java.lang.reflect.Field;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -16,7 +15,7 @@ public final class LootMetadata1122 {
     @SuppressWarnings("unchecked")
     private static <T> T read(Class<?> owner, String name, Object value) {
         try {
-            Field field = owner.getDeclaredField(name);
+            Field field = dev.modding.legacyconnector.core.util.SrgReflect.field(owner, name);
             field.setAccessible(true);
             return (T) field.get(value);
         } catch (ReflectiveOperationException | RuntimeException ex) {
@@ -25,11 +24,11 @@ public final class LootMetadata1122 {
     }
 
     public static List<LootItemCondition> conditions(LootPool pool) {
-        return List.copyOf(LootMetadata1122.<List<LootItemCondition>>read(LootPool.class, "conditions", pool));
+        return List.of(LootMetadata1122.<LootItemCondition[]>read(LootPool.class, "conditions", pool));
     }
 
     public static List<LootItemFunction> functions(LootPool pool) {
-        return List.copyOf(LootMetadata1122.<List<LootItemFunction>>read(LootPool.class, "functions", pool));
+        return List.of(LootMetadata1122.<LootItemFunction[]>read(LootPool.class, "functions", pool));
     }
 
     public static List<LootPool> pools(LootTable table) {
@@ -44,10 +43,10 @@ public final class LootMetadata1122 {
     /** Copies the source's modern-only table metadata onto replacement pools, without mutating either input. */
     public static LootTable withReplacementPools(LootTable source, LootTable replacement) {
         List<LootPool> pools = read(LootTable.class, "pools", replacement);
-        List<LootItemFunction> functions = read(LootTable.class, "functions", source);
-        Optional<ResourceLocation> sequence = read(LootTable.class, "randomSequence", source);
+        LootItemFunction[] functions = read(LootTable.class, "functions", source);
+        ResourceLocation sequence = read(LootTable.class, "randomSequence", source);
         var builder = LootTable.lootTable().setParamSet(source.getParamSet());
-        sequence.ifPresent(builder::setRandomSequence);
+        if (sequence != null) builder.setRandomSequence(sequence);
         for (var function : functions) builder.apply(() -> function);
         LootTable result = builder.build();
         for (var pool : pools) result.addPool(pool);
