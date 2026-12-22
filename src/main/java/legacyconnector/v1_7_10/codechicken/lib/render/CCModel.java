@@ -136,7 +136,9 @@ public class CCModel implements CCRenderState.IVertexSource {
         if (lightCoords != null && dest.lightCoords == null) dest.lightCoords = new LC[size];
         for (int i = 0; i < verts.length; i++) {
             int j = offset + i;
-            int src = reverse ? i - i % vp + (vp - 1 - i % vp) : i;
+            // Keep corner zero fixed: a triangle padded to a quad must retain two distinct edges at zero.
+            int src = i;
+            if (reverse && i % vp != 0) src += vp - 2 * (i % vp);
             dest.verts[j] = verts[src].copy();
             if (normals != null && normals[src] != null) {
                 Vector3 normal = normals[src].copy();
@@ -177,7 +179,8 @@ public class CCModel implements CCRenderState.IVertexSource {
     public CCModel computeNormals(int start, int length) {
         Vector3[] n = normals();
         for (int p = start; p + vp <= start + length; p += vp) {
-            Vector3 normal = verts[p + 1].vec.copy().sub(verts[p].vec).crossProduct(verts[p + 2].vec.copy().sub(verts[p + 1].vec)).normalize();
+            Vector3 normal = verts[p + 1].vec.copy().sub(verts[p].vec)
+                    .crossProduct(verts[p + vp - 1].vec.copy().sub(verts[p].vec)).normalize();
             for (int j = 0; j < vp; j++) n[p + j] = normal.copy();
         }
         return this;
@@ -325,20 +328,19 @@ public class CCModel implements CCRenderState.IVertexSource {
                             corners[i - 1][1] = idx.length > 1 && !idx[1].isEmpty() ? Integer.parseInt(idx[1]) - 1 : -1;
                             corners[i - 1][2] = idx.length > 2 && !idx[2].isEmpty() ? Integer.parseInt(idx[2]) - 1 : -1;
                         }
-                        int per = vertexMode == 7 ? 4 : 3;
-                        if (corners.length == per) {
-                            for (int[] c : corners) faces.add(c);
-                        } else if (per == 3) {
-                            for (int i = 1; i + 1 < corners.length; i++) {
+                        // CodeChickenLib imports OBJ faces in reverse winding, anchored at the first vertex.
+                        if (vertexMode == 7 && corners.length == 4) {
+                            faces.add(corners[0]);
+                            faces.add(corners[3]);
+                            faces.add(corners[2]);
+                            faces.add(corners[1]);
+                        } else {
+                            for (int i = 2; i < corners.length; i++) {
                                 faces.add(corners[0]);
                                 faces.add(corners[i]);
-                                faces.add(corners[i + 1]);
+                                faces.add(corners[i - 1]);
+                                if (vertexMode == 7) faces.add(corners[i - 1]);
                             }
-                        } else if (corners.length == 3) {
-                            faces.add(corners[0]);
-                            faces.add(corners[1]);
-                            faces.add(corners[2]);
-                            faces.add(corners[2]);
                         }
                     }
                     default -> {

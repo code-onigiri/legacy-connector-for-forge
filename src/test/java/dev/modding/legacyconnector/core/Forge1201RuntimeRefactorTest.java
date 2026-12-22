@@ -92,12 +92,29 @@ class Forge1201RuntimeRefactorTest {
         var front = parts.get("Mesh Side_D").computeNormals();
         var both = CCModel.combine(List.of(front.twoFacedCopy(), parts.get("Mesh Side_U")));
         assertEquals(9, both.verts.length);
-        assertEquals(1, both.verts[3].vec.y);
-        assertEquals(1, both.normals()[0].z);
-        assertEquals(-1, both.normals()[3].z);
+        assertEquals(1, both.verts[4].vec.x);
+        assertEquals(-1, both.normals()[0].z);
+        assertEquals(1, both.normals()[3].z);
         both.verts[0].vec.x = 2;
         assertEquals(0, front.verts[0].vec.x);
-        assertEquals(0, both.verts[5].vec.x);
+        assertEquals(0, both.verts[3].vec.x);
+    }
+
+    @Test
+    void reversedObjTrianglesKeepDirectionalLightingInQuadMode() throws Exception {
+        String obj = """
+                v 0 0 0
+                v 0 0 1
+                v 1 0 0
+                f 1 2 3
+                """;
+        var face = CCModel.parseObjModels(new java.io.ByteArrayInputStream(obj.getBytes(StandardCharsets.UTF_8)), 7, null)
+                .get("default").twoFacedCopy().computeNormals();
+        assertEquals(-1, face.normals()[0].y);
+        assertEquals(1, face.normals()[4].y);
+        face.computeLighting(legacyconnector.v1_7_10.codechicken.lib.lighting.LightModel.standardLightModel);
+        int[] colours = face.getAttributes(CCRenderState.colourAttrib);
+        assertTrue((colours[4] >>> 24) > (colours[0] >>> 24));
     }
 
     @Test
