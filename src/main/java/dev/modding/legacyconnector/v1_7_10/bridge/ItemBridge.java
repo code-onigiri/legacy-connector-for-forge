@@ -1262,6 +1262,8 @@ public final class ItemBridge {
      * (The cache is declared next to BY_NAME.)
      */
     private static Item legacyOfModern(net.minecraft.world.item.Item modern) {
+        // Splash was the high damage bit of the same potion item, not a separate registry entry.
+        if (modern == Items.SPLASH_POTION) modern = Items.POTION;
         if (!dev.modding.legacyconnector.core.perf.Perf.ITEM_LOOKUP_CACHE) {
             Item known = LEGACY_OF_MODERN.get(modern);
             if (known != null) return known;

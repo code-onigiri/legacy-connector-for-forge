@@ -57,6 +57,8 @@ public final class LegacyBootstrap {
         LegacyModRecord record = new LegacyModRecord(version, legacyId, mainClass, container, modBus, meta);
         if (meta != null && LegacyMods.family(version).equals("1.7.10") && INJECTED.containsKey(legacyId))
             meta.addProperty("dependencies", record.dependencies() + INJECTED.get(legacyId));
+        // Forge's vanilla milk bucket only exposes fluid if requested before the registry events.
+        if (LegacyMods.family(version).equals("1.7.10")) net.minecraftforge.common.ForgeMod.enableMilkFluid();
         LegacyMods.add(record);
         LOG.info("Discovered legacy {} mod {} ({}) as {}", record.displayVersion(), legacyId, mainClass, record.modernId);
     }
