@@ -14,6 +14,13 @@ public abstract class FluidContainerRegistry {
     public static final ItemStack EMPTY_BUCKET = new ItemStack(Items.bucket);
     public static final ItemStack EMPTY_BOTTLE = new ItemStack(Items.glass_bottle);
     private static final List<FluidContainerData> DATA = new ArrayList<>();
+    private record Key(legacyconnector.v1_7_10.net.minecraft.item.Item item, int damage) {
+        static Key of(ItemStack stack) {
+            return new Key(stack.getItem(), stack.getItemDamage());
+        }
+    }
+    /** {@link #DATA} by filled container (one each): tooltip handlers ask for every item, and GregTech registers thousands of cells. */
+    private static final java.util.Map<Key, FluidContainerData> BY_FILLED = new java.util.HashMap<>();
 
     static {
         registerFluidContainer(FluidRegistry.WATER, new ItemStack(Items.water_bucket), EMPTY_BUCKET);
@@ -51,11 +58,10 @@ public abstract class FluidContainerRegistry {
     public static synchronized boolean registerFluidContainer(FluidContainerData data) {
         if (data == null || data.fluid == null || data.filledContainer == null) return false;
         // Modern capabilities answer lookups, but only explicit registrations reach legacy recipe builders.
-        for (FluidContainerData d : DATA) {
-            if (d.filledContainer.isItemEqual(data.filledContainer)) return false;
-        }
+        if (BY_FILLED.containsKey(Key.of(data.filledContainer))) return false;
         var entry = data.copy();
         DATA.add(entry);
+        BY_FILLED.put(Key.of(entry.filledContainer), entry);
         FluidBridge.registerContainer(entry);
         MinecraftForge.EVENT_BUS.post(new FluidContainerRegisterEvent(data));
         return true;
@@ -63,9 +69,8 @@ public abstract class FluidContainerRegistry {
 
     public static synchronized FluidStack getFluidForFilledItem(ItemStack container) {
         if (container == null) return null;
-        for (FluidContainerData d : DATA) {
-            if (d.filledContainer.isItemEqual(container)) return d.fluid.copy();
-        }
+        FluidContainerData known = BY_FILLED.get(Key.of(container));
+        if (known != null) return known.fluid.copy();
         return modern(() -> FluidBridge.containerFluid(container));
     }
 
@@ -79,9 +84,8 @@ public abstract class FluidContainerRegistry {
 
     public static synchronized ItemStack drainFluidContainer(ItemStack container) {
         if (container == null) return null;
-        for (FluidContainerData d : DATA) {
-            if (d.filledContainer.isItemEqual(container)) return d.emptyContainer == null ? null : d.emptyContainer.copy();
-        }
+        FluidContainerData known = BY_FILLED.get(Key.of(container));
+        if (known != null) return known.emptyContainer == null ? null : known.emptyContainer.copy();
         return modern(() -> FluidBridge.drainContainer(container));
     }
 

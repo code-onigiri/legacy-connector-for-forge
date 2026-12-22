@@ -13,27 +13,25 @@ import java.util.function.Predicate;
 public final class OreList<E> extends ArrayList<E> {
     private final int id;
     private final transient Set<Integer> changed;
-    private transient int version;
+    /** The ids in {@code changed} whose list is different from what a lookup last read. */
+    private final transient Set<Integer> unread;
 
-    public OreList(int id, Set<Integer> changed) {
+    public OreList(int id, Set<Integer> changed, Set<Integer> unread) {
         this.id = id;
         this.changed = changed;
+        this.unread = unread;
     }
 
     /** The dictionary's own registration: not a change by a mod. */
     public void register(E ore) {
-        version++;
         super.add(ore);
-    }
-
-    /** Different after every change of the list, whoever made it. */
-    public int version() {
-        return version;
+        if (changed != null && changed.contains(id)) unread.add(id);
     }
 
     private void note() {
-        version++;
-        if (changed != null) changed.add(id);
+        if (changed == null) return; // a call from ArrayList's constructor or a copy read back without its transient fields
+        changed.add(id);
+        unread.add(id);
     }
 
     @Override

@@ -310,7 +310,7 @@ public final class RecipeBridge {
         Set<Object> crafting = liveCrafting();
         Map<Object, ResourceLocation> ids = new IdentityHashMap<>();
         Map<ResourceLocation, JsonObject> jsons = new java.util.HashMap<>();
-        Set<String> used = new HashSet<>();
+        Map<String, Integer> used = new java.util.HashMap<>();
         int removed = 0;
         for (Spec spec : RECIPES) {
             try {
@@ -359,7 +359,7 @@ public final class RecipeBridge {
     }
 
     /** {@code <kind>/<output item path>} (the output's namespace too when it is another mod's item), unique within {@code ns}. */
-    private static String uniquePath(String ns, Spec spec, Set<String> used) {
+    private static String uniquePath(String ns, Spec spec, Map<String, Integer> used) {
         String kind = spec instanceof Shaped ? "shaped"
                 : spec instanceof Shapeless ? "shapeless"
                 : spec instanceof Smelting ? "smelting"
@@ -379,7 +379,10 @@ public final class RecipeBridge {
         }
         String base = kind + "/" + item;
         String path = base;
-        for (int n = 2; !used.add(ns + ":" + path); n++) path = base + "_" + n;
+        // the number to go on from is kept: counting from 2 again for each of an item's thousands of recipes (GregTech's metadata items) is quadratic
+        int n = used.getOrDefault(ns + ":" + base, 2);
+        while (used.putIfAbsent(ns + ":" + path, 2) != null) path = base + "_" + n++;
+        used.put(ns + ":" + base, n);
         return path;
     }
 
@@ -721,6 +724,7 @@ public final class RecipeBridge {
         CommonTags blockTags = new CommonTags();
         Set<String> oreItems = new LinkedHashSet<>();
         Map<String, Set<String>> oreNamesOf = new LinkedHashMap<>();
+        BlockTagMirror.Index blockIndex = new BlockTagMirror.Index();
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
             boolean ore = tag.toString().equals("c:ores") || tag.toString().startsWith("c:ores/");
@@ -737,12 +741,12 @@ public final class RecipeBridge {
                 for (String id : e.getValue()) oreNamesOf.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(e.getKey());
             }
             if (BlockTagMirror.mirrored(tag)) {
-                Set<String> blocks = BlockTagMirror.blocksOf(e.getValue());
+                Set<String> blocks = blockIndex.blocksOf(e.getValue());
                 if (tag.toString().equals("minecraft:logs")) blocks.addAll(wood);
                 if (!blocks.isEmpty()) blockTags.add(tag.toString(), blocks);
             }
         }
-        oreGroundTags(items, blockTags, oreItems, oreNamesOf);
+        oreGroundTags(items, blockTags, oreItems, oreNamesOf, blockIndex);
         items.tags().forEach((tag, ids) -> putTag(out, "item", new ResourceLocation(tag), ids));
         blockTags.tags().forEach((tag, ids) -> putTag(out, "block", new ResourceLocation(tag), ids));
     }
@@ -767,8 +771,9 @@ public final class RecipeBridge {
      * it), and the ground of the ores that have a deepslate form: those are stone ores, their twins deepslate ores. Each subtype is a block
      * of its own ({@link BlockFlattening1710}), so every one is asked.
      */
-    private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems, Map<String, Set<String>> oreNamesOf) {
-        blockTags.add("c:ores", BlockTagMirror.blocksOf(oreItems));
+    private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems, Map<String, Set<String>> oreNamesOf,
+            BlockTagMirror.Index blockIndex) {
+        blockTags.add("c:ores", blockIndex.blocksOf(oreItems));
         Set<String> stone = new LinkedHashSet<>();
         Set<String> deepslate = new LinkedHashSet<>();
         for (var t : TwinOreItems1710.all()) {
@@ -790,12 +795,12 @@ public final class RecipeBridge {
         }
         soft.forEach((ground, ids) -> {
             items.add("c:ores_in_ground/" + ground, ids);
-            blockTags.add("c:ores_in_ground/" + ground, BlockTagMirror.blocksOf(ids));
+            blockTags.add("c:ores_in_ground/" + ground, blockIndex.blocksOf(ids));
         });
         items.add("c:ores_in_ground/stone", stone);
         items.add("c:ores_in_ground/deepslate", deepslate);
-        blockTags.add("c:ores_in_ground/stone", BlockTagMirror.blocksOf(stone));
-        blockTags.add("c:ores_in_ground/deepslate", BlockTagMirror.blocksOf(deepslate));
+        blockTags.add("c:ores_in_ground/stone", blockIndex.blocksOf(stone));
+        blockTags.add("c:ores_in_ground/deepslate", blockIndex.blocksOf(deepslate));
     }
 
     /**

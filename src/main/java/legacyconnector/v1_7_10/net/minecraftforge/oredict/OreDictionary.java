@@ -29,6 +29,8 @@ public class OreDictionary {
     private static final List<ArrayList<ItemStack>> idToStackUn = idToStack;
     /** The ids whose list a mod changed directly ({@link OreList}). NEI checks every repair material against every tool. */
     private static final java.util.Set<Integer> changedLists = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The ids of {@link #changedLists} to read again before the next lookup. */
+    private static final java.util.Set<Integer> unreadLists = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Ore ids per item object and metadata (-1: any metadata), what registerOre put in the lists; getOreIDs reads it. */
     private static final Map<Item, Map<Integer, List<Integer>>> byItem = new HashMap<>();
     /** Forge's item-key to ore-ids map; mods that replace vanilla blocks read it by reflection. Key: item id | (damage + 1) << 16. */
@@ -62,7 +64,7 @@ public class OreDictionary {
             idToName.add(name);
             id = idToName.size() - 1;
             nameToId.put(name, id);
-            idToStack.add(new OreList<>(id, changedLists));
+            idToStack.add(new OreList<>(id, changedLists, unreadLists));
         }
         return id;
     }
@@ -93,12 +95,11 @@ public class OreDictionary {
             if (exact != null) found.addAll(exact);
         }
         int itemId = Item.getIdFromItem(stack.getItem());
-        for (int i : changedLists) {
-            ArrayList<ItemStack> list = idToStack.get(i);
-            found.remove(i);
-            java.util.Set<Integer> damages = changedIndex(i, list).get(stack.getItem());
-            if (damages != null && (damages.contains(WILDCARD_VALUE) || damages.contains(stack.getItemDamage()))) found.add(i);
-        }
+        if (!unreadLists.isEmpty()) readChangedLists();
+        found.removeIf(changedLists::contains);
+        CHANGED_BY_ITEM.getOrDefault(stack.getItem(), Map.of()).forEach((id, damages) -> {
+            if (damages.contains(WILDCARD_VALUE) || damages.contains(stack.getItemDamage())) found.add(id);
+        });
         List<Integer> out = new ArrayList<>(found);
         // Names from the modern item's tags (a modern mod's or vanilla's copper in c:ingots/copper). Tags cannot tell metadata apart: a
         // name this item was registered under at some metadata is in the tag of the whole item (Mariculture's materials item carried every
@@ -111,21 +112,28 @@ public class OreDictionary {
         return out.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    private record ChangedIndex(int version, Map<Item, java.util.Set<Integer>> damages) {}
+    /**
+     * What the lists a mod changed hold: item, ore id, damages. Going through all of those lists on every lookup kept the creative search busy for a
+     * minute (GT New Horizons' core mod changes thousands of them, and a tooltip handler asks for the ids of every item several times).
+     */
+    private static final Map<Item, Map<Integer, java.util.Set<Integer>>> CHANGED_BY_ITEM = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The items each changed list was last read with, to take them out again. */
+    private static final Map<Integer, java.util.Set<Item>> CHANGED_ITEMS = new HashMap<>();
 
-    private static final Map<Integer, ChangedIndex> CHANGED_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** The damages of each item in a list a mod changed, read again when the list changes: scanning thousands of stacks per lookup took seconds. */
-    private static Map<Item, java.util.Set<Integer>> changedIndex(int id, ArrayList<ItemStack> list) {
-        int version = list instanceof OreList<ItemStack> own ? own.version() : -1; // -1: a list a mod put in place of ours
-        ChangedIndex known = CHANGED_INDEX.get(id);
-        if (version >= 0 && known != null && known.version() == version) return known.damages();
-        Map<Item, java.util.Set<Integer>> damages = new java.util.IdentityHashMap<>();
-        for (ItemStack s : list) {
-            if (s != null && s.getItem() != null) damages.computeIfAbsent(s.getItem(), k -> new java.util.HashSet<>()).add(s.getItemDamage());
+    private static synchronized void readChangedLists() {
+        for (int id : unreadLists.toArray(new Integer[0])) {
+            ArrayList<ItemStack> list = idToStack.get(id);
+            if (list instanceof OreList<ItemStack>) unreadLists.remove(id); // a list a mod put in place of ours does not tell its changes: read every time
+            Map<Item, java.util.Set<Integer>> damages = new HashMap<>();
+            for (ItemStack s : list) {
+                if (s != null && s.getItem() != null) damages.computeIfAbsent(s.getItem(), k -> new java.util.HashSet<>()).add(s.getItemDamage());
+            }
+            for (Item gone : CHANGED_ITEMS.getOrDefault(id, java.util.Set.of())) {
+                if (!damages.containsKey(gone)) CHANGED_BY_ITEM.get(gone).remove(id);
+            }
+            damages.forEach((item, d) -> CHANGED_BY_ITEM.computeIfAbsent(item, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(id, d));
+            CHANGED_ITEMS.put(id, damages.keySet());
         }
-        CHANGED_INDEX.put(id, new ChangedIndex(version, damages));
-        return damages;
     }
 
     /** The names {@code stack}'s item is registered under at any metadata and at the stack's own, without those of its other subtypes. */
@@ -294,8 +302,9 @@ public class OreDictionary {
         var list = idToStack.get(id);
         if (list instanceof OreList<ItemStack> registrations) registrations.register(copy);
         else {
-            changedLists.add(id);
             list.add(copy);
+            changedLists.add(id);
+            unreadLists.add(id);
         }
         int key = Item.getIdFromItem(copy.getItem());
         if (copy.getItemDamage() != WILDCARD_VALUE) key |= (copy.getItemDamage() + 1) << 16;

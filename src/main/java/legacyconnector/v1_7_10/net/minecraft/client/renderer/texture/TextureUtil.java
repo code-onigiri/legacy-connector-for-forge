@@ -7,6 +7,8 @@ import org.lwjgl.opengl.GL11C;
 /** Texture upload helpers that mods use for textures they build themselves. All calls must be made on the render thread. */
 public class TextureUtil {
     public static final DynamicTexture missingTexture = new DynamicTexture(16, 16);
+    /** The upload buffer; GTNHLib takes it by reflection for the textures of Avaritia's cosmic items. */
+    private static final IntBuffer dataBuffer = legacyconnector.v1_7_10.net.minecraft.client.renderer.GLAllocation.createDirectIntBuffer(4194304);
 
     public static int glGenTextures() {
         // no GL context off the render thread (a native call aborts the JVM): a handle made into a texture on first use, as the GL

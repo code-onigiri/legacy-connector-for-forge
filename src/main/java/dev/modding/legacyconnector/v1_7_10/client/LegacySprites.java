@@ -125,7 +125,7 @@ public final class LegacySprites {
             // packs mods added at run time come first (reloadResourcePack, defaultResourcePacks)
             IResource added = LegacyResourcePacks.find(location);
             if (added != null) return added;
-            for (var file : ModList.get().getModFiles()) {
+            for (var file : filesWith(ns)) {
                 // Legacy resource names are case sensitive (structures/ntmruinsA.nbt); the generated pack lower-cases.
                 Path p = file.getFile().findResource("assets", ns, rawPath);
                 if (p == null || !Files.isRegularFile(p)) p = file.getFile().findResource("assets", ns, path);
@@ -193,6 +193,23 @@ public final class LegacySprites {
                         location.getResourcePath(), ns, path, ModList.get().getModFiles().size());
             }
             throw new java.io.FileNotFoundException(location.getResourceDomain() + ":" + location.getResourcePath());
+        }
+
+        private static final java.util.Map<String, List<net.minecraftforge.forgespi.language.IModFileInfo>> FILES_WITH = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /**
+         * The mod files with an assets folder for the namespace, in load order. GregTech asks for each of its thousands of textures; asking every
+         * file of a large pack (several hundred) for each took most of the time of an icon pass.
+         */
+        private static List<net.minecraftforge.forgespi.language.IModFileInfo> filesWith(String ns) {
+            return FILES_WITH.computeIfAbsent(ns, n -> {
+                List<net.minecraftforge.forgespi.language.IModFileInfo> out = new java.util.ArrayList<>();
+                for (var file : ModList.get().getModFiles()) {
+                    Path dir = file.getFile().findResource("assets", n);
+                    if (dir != null && Files.isDirectory(dir)) out.add(file);
+                }
+                return List.copyOf(out);
+            });
         }
 
         private static final java.util.Map<String, byte[]> LEGACY_FONTS = new java.util.concurrent.ConcurrentHashMap<>();

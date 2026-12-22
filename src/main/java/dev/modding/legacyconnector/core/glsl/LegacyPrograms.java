@@ -449,6 +449,14 @@ public final class LegacyPrograms {
         current = p;
     }
 
+    /**
+     * Binds the program that was bound before a legacy renderer threw: the exception skipped the renderer's own glUseProgram(0), and everything
+     * drawn afterwards would go through the program it left bound (one failing Avaritia sword made the other items of the screen vanish).
+     */
+    public static void restoreAfterFailure(int id) {
+        if (currentId() != id) use(id);
+    }
+
     /** Whether {@code id} is one of the virtual programs. */
     public static boolean isProgram(int id) {
         return id != 0 && PROGRAMS.containsKey(id);

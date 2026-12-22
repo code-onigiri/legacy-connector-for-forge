@@ -97,6 +97,7 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
             // own Render (ChromatiCraft's Ball Lightning, an additive glow sprite) never flashed: the overlay tinted its whole sprite red
             int overlay = entity instanceof LivingEntity l && renderer instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity
                     ? LivingEntityRenderer.getOverlayCoords(l, 0.0F) : OverlayTexture.NO_OVERLAY;
+            int program = dev.modding.legacyconnector.core.glsl.LegacyPrograms.currentId();
             RenderContext.beginWorld(pose, buffers, light, overlay);
             pose.pushPose();
             // 1.7.10 drew entities inside RenderGlobal.renderEntities' pass 0: MinecraftForgeClient.getRenderPass() answered 0
@@ -122,6 +123,7 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
                 }
                 if (FAILURES.containsKey(renderer.getClass())) FAILURES.remove(renderer.getClass());
             } catch (RuntimeException | LinkageError e) {
+                dev.modding.legacyconnector.core.glsl.LegacyPrograms.restoreAfterFailure(program);
                 int n = FAILURES.merge(renderer.getClass(), 1, Integer::sum);
                 int total = TOTAL.merge(renderer.getClass(), 1, Integer::sum);
                 boolean power = total == 1 || total == 10 || total == 100 || total == 1000 || total == 10000 || total == 100000;

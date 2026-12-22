@@ -1,7 +1,6 @@
 package dev.modding.legacyconnector.v1_7_10.bridge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,7 +12,7 @@ import org.junit.jupiter.api.Test;
 public class OreListTest {
     private static Set<Integer> changedBy(Consumer<ArrayList<String>> change) {
         Set<Integer> changed = new HashSet<>();
-        OreList<String> list = new OreList<>(7, changed);
+        OreList<String> list = new OreList<>(7, changed, new HashSet<>());
         list.register("a");
         list.register("b");
         assertEquals(Set.of(), changed);
@@ -36,15 +35,19 @@ public class OreListTest {
     }
 
     @Test
-    void everyChangeGivesANewVersion() {
-        OreList<String> list = new OreList<>(7, new HashSet<>());
-        int before = list.version();
+    void aChangedListIsReadAgainAfterEveryChange() {
+        Set<Integer> unread = new HashSet<>();
+        OreList<String> list = new OreList<>(7, new HashSet<>(), unread);
         list.register("a");
-        assertNotEquals(before, before = list.version());
+        assertEquals(Set.of(), unread, "the dictionary indexes its own registrations itself");
         list.set(0, "b");
-        assertNotEquals(before, before = list.version());
+        assertEquals(Set.of(7), unread);
+        unread.clear();
+        list.register("c");
+        assertEquals(Set.of(7), unread, "a registration into a list a mod changed before");
+        unread.clear();
         list.remove("b");
-        assertNotEquals(before, list.version());
+        assertEquals(Set.of(7), unread);
     }
 
     @Test

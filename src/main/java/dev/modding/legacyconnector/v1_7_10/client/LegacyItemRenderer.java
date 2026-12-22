@@ -109,6 +109,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         synchronized (renderer) {
         pose.pushPose();
         RenderContext.beginItem(pose, buffers, light, overlay);
+        int program = dev.modding.legacyconnector.core.glsl.LegacyPrograms.currentId();
         try {
             // 1.7.10's RenderItem / ItemRenderer bound the stack's sprite sheet (blocks or items atlas) before calling an IItemRenderer, so
             // renderers that never bind one (CoFH's cells, tesseracts: RenderUtils.preItemRender only sets blend and light) drew on it. Without
@@ -193,6 +194,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
         } catch (RuntimeException | LinkageError e) {
             // a broken legacy renderer must not take the inventory down
+            dev.modding.legacyconnector.core.glsl.LegacyPrograms.restoreAfterFailure(program);
             logOnce(renderer.getClass().getName(), e);
         } finally {
             RenderContext.setFlatSlot(null);
@@ -283,6 +285,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         synchronized (handler) {
         pose.pushPose();
         RenderContext.beginItem(pose, buffers, light, overlay);
+        int program = dev.modding.legacyconnector.core.glsl.LegacyPrograms.currentId();
         try {
             if (!handler.shouldRender3DInInventory(renderId)) return false;
             RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
@@ -310,6 +313,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             // AE2: renderInventoryBlock does nothing, its block items are drawn by an IItemRenderer instead.
             return RenderContext.quadCount() != before;
         } catch (RuntimeException | LinkageError e) {
+            dev.modding.legacyconnector.core.glsl.LegacyPrograms.restoreAfterFailure(program);
             logOnce(handler.getClass().getName(), e);
             return true; // a broken legacy renderer must not take the inventory down
         } finally {
