@@ -116,6 +116,7 @@
     "Varint21FrameDecoderMixin",
     "Varint21LengthFieldPrependerMixin",
     "EntityGravityMixin",
+    "LegacyItemEntity1710Mixin",
     "EntityStepHeightMixin",
     "ChunkAccessSectionBottomMixin",
     "LevelChunkSectionBottomMixin",

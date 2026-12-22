@@ -88,6 +88,26 @@ public class EntityItem extends Entity {
         super(modern);
     }
 
+    private boolean mcc$ticking;
+
+    /** Run the mod's override; a nested tick from super.onUpdate() is vanilla physics. */
+    public final boolean mcc$tickDrop() {
+        if (mcc$ticking) return false;
+        mcc$ticking = true;
+        try {
+            onUpdate();
+            return true;
+        } finally {
+            mcc$ticking = false;
+        }
+    }
+
+    @Override
+    public void onUpdate() {
+        if (mcc$ticking) mcc$item().tick();
+        else super.onUpdate();
+    }
+
     /** Backing item entity for a subclass hosted as a mod entity (no modern item entity behind it). */
     private ItemEntity mcc$detached;
 
