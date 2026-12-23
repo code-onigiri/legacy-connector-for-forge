@@ -28,10 +28,19 @@ public class EntityAIAttackMelee extends EntityAIBase {
         setMutexBits(3);
     }
 
+    private Class<?> mcc$targetClass;
+
+    /** 1.8: only targets of that class. */
+    public EntityAIAttackMelee(EntityCreature creature, Class<?> targetClass, double speedIn, boolean useLongMemory) {
+        this(creature, speedIn, useLongMemory);
+        this.mcc$targetClass = targetClass;
+    }
+
     @Override
     public boolean shouldExecute() {
         EntityLivingBase target = attacker.getAttackTarget();
         if (target == null || !target.isEntityAlive()) return false;
+        if (mcc$targetClass != null && !mcc$targetClass.isInstance(target)) return false;
         path = attacker.getNavigator().getPathToEntityLiving(target);
         if (path != null) return true;
         return getAttackReachSqr(target) >= attacker.getDistanceSq(target.mcc$x(), target.getEntityBoundingBox().minY, target.mcc$z());

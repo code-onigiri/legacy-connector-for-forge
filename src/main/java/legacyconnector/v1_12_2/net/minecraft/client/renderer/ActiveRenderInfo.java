@@ -50,7 +50,9 @@ public class ActiveRenderInfo {
 
     public static IBlockState getBlockStateAtEntityViewpoint(World worldIn, Entity entityIn, float partialTicks) {
         Vec3d view = projectViewFromEntity(entityIn, partialTicks);
-        return worldIn.getBlockState(new BlockPos(view));
+        BlockPos at = new BlockPos(view);
+        IBlockState state = worldIn.getBlockState(at);
+        return state.getBlock().getStateAtViewpoint(state, worldIn, at, view);
     }
 
     public static float getRotationX() {

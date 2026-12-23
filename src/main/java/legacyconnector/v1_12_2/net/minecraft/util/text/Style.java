@@ -311,4 +311,20 @@ public class Style {
         }
         return s;
     }
+
+    /** 1.12's GSON adapter of styles (mods register it on their own Gson for text components). */
+    public static class Serializer implements com.google.gson.JsonDeserializer<Style>, com.google.gson.JsonSerializer<Style> {
+        @Override
+        public Style deserialize(com.google.gson.JsonElement json, java.lang.reflect.Type type, com.google.gson.JsonDeserializationContext context) {
+            return json != null && json.isJsonObject() ? mcc$readJson(json.getAsJsonObject()) : null;
+        }
+
+        @Override
+        public com.google.gson.JsonElement serialize(Style src, java.lang.reflect.Type type, com.google.gson.JsonSerializationContext context) {
+            if (src == null || src.isEmpty()) return null;
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            src.mcc$writeJson(o);
+            return o;
+        }
+    }
 }

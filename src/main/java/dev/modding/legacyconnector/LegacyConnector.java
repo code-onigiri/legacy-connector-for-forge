@@ -155,6 +155,11 @@ public final class LegacyConnector {
         dev.modding.legacyconnector.core.scripts.ScriptCraftingRecipe.register(modBus);
 
         IEventBus game = MinecraftForge.EVENT_BUS;
+        game.addListener(dev.modding.legacyconnector.core.MissingContent::onMissingMappings);
+        game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> dev.modding.legacyconnector.core.MissingContent.onServerStopped());
+        dev.modding.legacyconnector.core.worldgen.LegacyClimateModifier.REGISTER.register(modBus);
+        modBus.addListener(dev.modding.legacyconnector.v1_12_2.adapter.CauldronWash1122::onCommonSetup);
+        modBus.addListener(dev.modding.legacyconnector.v1_7_10.adapter.CauldronWash1710::onCommonSetup);
         game.addListener(dev.modding.legacyconnector.core.scripts.ScriptEntityDrops::onLivingDrops);
         game.addListener(dev.modding.legacyconnector.core.scripts.ScriptTooltips::onDatapackSync);
         dev.modding.legacyconnector.core.RecipeSyncGuard.register();
@@ -193,6 +198,7 @@ public final class LegacyConnector {
 
         if (FMLEnvironment.dist.isClient()) {
             dev.modding.legacyconnector.core.client.StitchedAtlases.register(modBus);
+            dev.modding.legacyconnector.core.client.LateProjectileRemoval.register();
             dev.modding.legacyconnector.core.client.FrameStallLog.register();
             dev.modding.legacyconnector.v1_7_10.client.Client1710.register(modBus);
             dev.modding.legacyconnector.v1_12_2.client.Client1122.register(modBus);

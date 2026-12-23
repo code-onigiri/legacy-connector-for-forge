@@ -39,7 +39,18 @@ public final class ConversionLedger {
     }
     static final String QUESTS = "config/ftbquests/quests";
 
+    /** Files a conversion writes outside {@link #QUESTS}. */
+    private static final java.util.Set<String> OTHER_OUTPUTS = java.util.Set.of("config/legacyconnector/betterquesting-unresolved.tsv",
+            "config/legacyconnector/hqm-unresolved.tsv", "kubejs/startup_scripts/legacyconnector_bq_task_groups.js");
+
     private ConversionLedger() {}
+
+    /** The file a marker names, or null when it is not one a conversion writes: the marker is a file a pack brings along. */
+    static Path output(Path gameDir, String key) {
+        if (OTHER_OUTPUTS.contains(key)) return gameDir.resolve(key);
+        if (!key.startsWith(QUESTS + "/")) return null;
+        return dev.modding.legacyconnector.core.SafePaths.inside(gameDir.resolve(QUESTS), key.substring(QUESTS.length() + 1));
+    }
 
     public static String sha256(byte[] bytes) {
         try {
@@ -67,7 +78,8 @@ public final class ConversionLedger {
         JsonObject recorded = JsonParser.parseString(Files.readString(marker)).getAsJsonObject();
         if (recorded.get("source_sha256").getAsString().equals(sourceHash)) return new Decision(Action.UNCHANGED, "source book unchanged");
         for (var e : recorded.getAsJsonObject("files").entrySet()) {
-            Path file = gameDir.resolve(e.getKey());
+            Path file = output(gameDir, e.getKey());
+            if (file == null) return new Decision(Action.EDITED, marker(name) + " names a file no conversion writes");
             if (!Files.isRegularFile(file) || !sha256(Files.readAllBytes(file)).equals(e.getValue().getAsString())) {
                 return new Decision(Action.EDITED, e.getKey() + " was changed after the last conversion");
             }
@@ -91,7 +103,10 @@ public final class ConversionLedger {
         Path marker = gameDir.resolve(marker(name));
         if (Files.isRegularFile(marker)) {
             JsonObject recorded = JsonParser.parseString(Files.readString(marker)).getAsJsonObject();
-            for (var e : recorded.getAsJsonObject("files").entrySet()) Files.deleteIfExists(gameDir.resolve(e.getKey()));
+            for (var e : recorded.getAsJsonObject("files").entrySet()) {
+                Path old = output(gameDir, e.getKey());
+                if (old != null) Files.deleteIfExists(old);
+            }
         }
         Map<String, String> hashes = new LinkedHashMap<>();
         for (var e : files.entrySet()) {

@@ -19,7 +19,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * 1.12.2 enchanting table container: the item and lapis slots, the three offered levels ({@link #enchantLevels}), the first enchantment
  * each button hints at ({@link #enchantClue}/{@link #worldClue}) and the player's seed. The rules are the 1.12 ones, run on the legacy
  * {@code EnchantmentHelper} (so modded enchantments and {@code getEnchantPowerBonus} of modded shelves count): the bookshelf ring is read
- * through the world, the roll through the shared seeded random, the cost is levels plus lapis.
+ * through the world, the roll through the shared seeded random, the cost is levels plus lapis. Methods, locals and the order of the calls
+ * are vanilla's, because mods' mixins select them by name and ordinal.
  */
 public class ContainerEnchantment extends Container {
     public IInventory tableInventory = new InventoryBasic("Enchant", true, 2) {
@@ -73,7 +74,7 @@ public class ContainerEnchantment extends Container {
         for (int k = 0; k < 9; ++k) addSlotToContainer(new Slot(playerInv, k, 8 + k * 18, 142));
     }
 
-    private void sendProperties(IContainerListener listener) {
+    protected void broadcastData(IContainerListener listener) {
         listener.sendWindowProperty(this, 0, enchantLevels[0]);
         listener.sendWindowProperty(this, 1, enchantLevels[1]);
         listener.sendWindowProperty(this, 2, enchantLevels[2]);
@@ -89,7 +90,13 @@ public class ContainerEnchantment extends Container {
     @Override
     public void detectAndSendChanges() {
         super.detectAndSendChanges();
-        for (IContainerListener listener : listeners) sendProperties(listener);
+        for (IContainerListener listener : listeners) broadcastData(listener);
+    }
+
+    @Override
+    public void addListener(IContainerListener listener) {
+        super.addListener(listener);
+        broadcastData(listener);
     }
 
     @Override
@@ -107,7 +114,7 @@ public class ContainerEnchantment extends Container {
         ItemStack itemstack = inventoryIn.getStackInSlot(0);
         if (!itemstack.isEmpty() && itemstack.isItemEnchantable()) {
             if (!world.isRemote) {
-                int power = 0;
+                float power = 0.0F;
                 for (int j = -1; j <= 1; ++j) {
                     for (int k = -1; k <= 1; ++k) {
                         if ((j != 0 || k != 0) && world.isAirBlock(position.add(k, 0, j)) && world.isAirBlock(position.add(k, 1, j))) {
@@ -124,10 +131,11 @@ public class ContainerEnchantment extends Container {
                 }
                 rand.setSeed(xpSeed);
                 for (int i = 0; i < 3; ++i) {
-                    enchantLevels[i] = EnchantmentHelper.calcItemStackEnchantability(rand, i, power, itemstack);
+                    enchantLevels[i] = EnchantmentHelper.calcItemStackEnchantability(rand, i, (int) power, itemstack);
                     enchantClue[i] = -1;
                     worldClue[i] = -1;
                     if (enchantLevels[i] < i + 1) enchantLevels[i] = 0;
+                    enchantLevels[i] = mcc$levelSet(i, (int) power, itemstack, enchantLevels[i]);
                 }
                 for (int i = 0; i < 3; ++i) {
                     if (enchantLevels[i] > 0) {
@@ -150,6 +158,16 @@ public class ContainerEnchantment extends Container {
         }
     }
 
+    /** Forge's EnchantmentLevelSetEvent, on the modern bus. */
+    private int mcc$levelSet(int row, int power, ItemStack stack, int level) {
+        var modern = world.mcc$level();
+        if (modern == null) return level;
+        var event = new net.minecraftforge.event.enchanting.EnchantmentLevelSetEvent(modern, position.mcc$modern(), row, power,
+                dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), level);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getEnchantLevel();
+    }
+
     private float getEnchantPower(BlockPos pos) {
         return world.getBlockState(pos).getBlock().getEnchantPowerBonus(world, pos);
     }
@@ -158,12 +176,12 @@ public class ContainerEnchantment extends Container {
     public boolean enchantItem(EntityPlayer playerIn, int id) {
         if (id < 0 || id > 2) return false;
         ItemStack itemstack = tableInventory.getStackInSlot(0);
-        ItemStack lapis = tableInventory.getStackInSlot(1);
+        ItemStack itemstack1 = tableInventory.getStackInSlot(1);
         int cost = id + 1;
         var p = playerIn.mcc$player();
         boolean creative = p != null && p.getAbilities().instabuild;
         int xpLevel = p == null ? 0 : p.experienceLevel;
-        if ((lapis.isEmpty() || lapis.getCount() < cost) && !creative) return false;
+        if ((itemstack1.isEmpty() || itemstack1.getCount() < cost) && !creative) return false;
         if (enchantLevels[id] > 0 && !itemstack.isEmpty() && (xpLevel >= cost && xpLevel >= enchantLevels[id] || creative)) {
             if (!world.isRemote) {
                 List<EnchantmentData> list = getEnchantmentList(itemstack, id, enchantLevels[id]);
@@ -179,8 +197,13 @@ public class ContainerEnchantment extends Container {
                         else itemstack.addEnchantment(data.enchantment, data.enchantmentLevel);
                     }
                     if (!creative) {
-                        lapis.shrink(cost);
-                        if (lapis.isEmpty()) tableInventory.setInventorySlotContents(1, ItemStack.EMPTY);
+                        itemstack1.shrink(cost);
+                        if (itemstack1.isEmpty()) tableInventory.setInventorySlotContents(1, ItemStack.EMPTY);
+                    }
+                    if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        sp.awardStat(net.minecraft.stats.Stats.ENCHANT_ITEM);
+                        net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM.trigger(sp,
+                                dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemstack), cost);
                     }
                     tableInventory.markDirty();
                     xpSeed = playerIn.getXPSeed();

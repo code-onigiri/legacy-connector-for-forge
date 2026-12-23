@@ -172,6 +172,16 @@ public class Framebuffer {
         if (!renderThread()) return;
         dev.modding.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         if (mcc$target != null) mcc$target.bindWrite(setViewport);
+        mcc$bound = this;
+    }
+
+    /** The framebuffer legacy code bound last (null after it unbound one: drawing went back to the game's target). */
+    private static volatile Framebuffer mcc$bound;
+
+    /** The target legacy drawing goes to now: the framebuffer bound last, else the game's main target. */
+    public static RenderTarget mcc$boundTarget() {
+        Framebuffer fb = mcc$bound;
+        return fb != null && fb.mcc$target != null ? fb.mcc$target : Minecraft.getInstance().getMainRenderTarget();
     }
 
     public void unbindFramebuffer() {
@@ -179,6 +189,7 @@ public class Framebuffer {
         if (!renderThread()) return;
         dev.modding.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         if (mcc$target != null) mcc$target.unbindWrite();
+        mcc$bound = null;
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 

@@ -58,4 +58,9 @@ public class EntityEnderPearl extends EntityThrowable {
             setDead();
         }
     }
+
+    /** 1.8: made and thrown at once. */
+    public EntityEnderPearl(World world, EntityLivingBase thrower, Void thrown) {
+        super(world, thrower, thrown);
+    }
 }

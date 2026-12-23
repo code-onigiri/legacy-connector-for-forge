@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.nbt;
 
-/** NBT read size limit. The modern reader enforces its own limit, so this only carries the budget. */
+/** NBT read size limit. {@link CompressedStreamTools} charges what it reads to it; 0 is no limit. */
 public class NBTSizeTracker {
     public static final NBTSizeTracker INFINITE = new NBTSizeTracker(0L);
 
@@ -9,6 +9,11 @@ public class NBTSizeTracker {
 
     public NBTSizeTracker(long max) {
         this.max = max;
+    }
+
+    /** The limit in bytes, 0 for none. */
+    long mcc$max() {
+        return max;
     }
 
     /** The SRG name of {@link #addSpaceRead}. */

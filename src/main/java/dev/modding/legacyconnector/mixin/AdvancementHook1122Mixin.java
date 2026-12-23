@@ -37,7 +37,7 @@ public abstract class AdvancementHook1122Mixin {
                     + "Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)V"), require = 0)
     private void legacyconnector$coremodVisibilityOwner(Advancement root, java.util.function.Predicate<?> done,
             net.minecraft.server.advancements.AdvancementVisibilityEvaluator.Output output, Operation<Void> original) {
-        if (!CoremodSitesGame1122b.VISIBILITY.listed()) {
+        if (!CoremodSitesGame1122b.VISIBILITY.listed() && !CoremodSitesGame1122b.visibilitySwapped()) {
             original.call(root, done, output);
             return;
         }

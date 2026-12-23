@@ -50,7 +50,8 @@ public final class EntityUpdates {
         return level.hasChunksAt(x - r, z - r, x + r, z + r);
     }
 
-    private static boolean onOwnThread(Level level) {
+    /** Whether this is the thread that ticks the level: the server's, or the render thread for a client level. */
+    public static boolean onOwnThread(Level level) {
         if (level instanceof ServerLevel server) return server.getServer().isSameThread();
         return level.isClientSide() && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && Client.onRenderThread();
     }

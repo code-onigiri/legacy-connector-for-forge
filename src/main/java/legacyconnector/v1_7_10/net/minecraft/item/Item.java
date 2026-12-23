@@ -251,9 +251,12 @@ public class Item {
         return maxDamage > 0 && !hasSubtypes;
     }
 
-    /** Forge: whether the damage bar shows (1.7.10 default: damageable and damaged). */
+    /**
+     * Forge: whether the damage bar shows. As Forge 1.7.10 ({@code stack.isItemDamaged()}): the stack has a maximum and the item says it is damaged; the
+     * maximum is the stack's, so items without a fixed one (charge in the tag, answered by getMaxDamage(stack) and isDamaged) get their bar too.
+     */
     public boolean showDurabilityBar(ItemStack stack) {
-        return isDamageable() && isDamaged(stack);
+        return getMaxDamage(stack) > 0 && isDamaged(stack);
     }
 
     /**
@@ -411,8 +414,16 @@ public class Item {
         return null;
     }
 
+    /** Forge: draws over the view of a player who wears the item on the head, in first person. */
+    public void renderHelmetOverlay(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player,
+            legacyconnector.v1_7_10.net.minecraft.client.gui.ScaledResolution resolution, float partialTicks, boolean hasScreen, int mouseX, int mouseY) {
+    }
+
     public boolean isValidArmor(ItemStack stack, int armorType, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        return this instanceof ItemArmor armor && armor.armorType == armorType;
+        if (this instanceof ItemArmor armor) return armor.armorType == armorType;
+        // vanilla's two blocks for the head
+        return armorType == 0 && (this == legacyconnector.v1_7_10.net.minecraft.init.Items.skull
+                || this == getItemFromBlock(legacyconnector.v1_7_10.net.minecraft.init.Blocks.pumpkin));
     }
 
     public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, String type) {

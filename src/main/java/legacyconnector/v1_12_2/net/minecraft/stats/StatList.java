@@ -71,6 +71,26 @@ public class StatList {
 
     private static final Map<Object, StatBase> PER_OBJECT = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** The per item and per block statistics by numeric id, which 1.8 mods read directly ({@code objectUseStats[Item.getIdFromItem(this)]}). */
+    public static final StatBase[] BLOCKS_STATS = new StatBase[4096];
+    public static final StatBase[] CRAFTS_STATS = new StatBase[32000];
+    public static final StatBase[] OBJECT_USE_STATS = new StatBase[32000];
+    public static final StatBase[] OBJECT_BREAK_STATS = new StatBase[32000];
+
+    /** Fills the arrays for the mods' own items and blocks, once all are registered. */
+    public static void mcc$fillArrays(Iterable<Item> items) {
+        for (Item item : items) {
+            int id = Item.getIdFromItem(item);
+            if (id < 0 || id >= OBJECT_USE_STATS.length) continue;
+            CRAFTS_STATS[id] = getCraftStats(item);
+            OBJECT_USE_STATS[id] = getObjectUseStats(item);
+            OBJECT_BREAK_STATS[id] = getObjectBreakStats(item);
+            Block block = Block.getBlockFromItem(item);
+            int blockId = block == null ? -1 : Block.getIdFromBlock(block);
+            if (blockId > 0 && blockId < BLOCKS_STATS.length) BLOCKS_STATS[blockId] = getBlockStats(block);
+        }
+    }
+
     private StatList() {}
 
     private static StatBase custom(StatBasic stat, net.minecraft.resources.ResourceLocation modern) {

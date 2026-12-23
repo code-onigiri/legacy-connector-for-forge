@@ -23,6 +23,7 @@ public final class DimensionBridge {
 
     /** The loaded level of an internal dimension id (DimensionIds), else null. */
     public static ServerLevel loadedInternal(MinecraftServer server, int id) {
+        if (server == null) return null; // no server runs yet (mods loading)
         if (id == 0) return server.overworld();
         if (id == -1) return server.getLevel(net.minecraft.world.level.Level.NETHER);
         if (id == 1) return server.getLevel(net.minecraft.world.level.Level.END);

@@ -14,8 +14,7 @@ public class RegistryEvent<T extends IForgeRegistryEntry<T>> extends GenericEven
     }
 
     /**
-     * Ids a saved world knew that no mod registers any more. Modern worlds keep their own ids, so the layer never has missing
-     * mappings to report; the event exists for the mods that listen for it.
+     * Ids a saved world knew that no mod registers any more ({@code core/MissingContent}): blocks and items.
      */
     public static class MissingMappings<T extends IForgeRegistryEntry<T>> extends RegistryEvent<T> {
         private final IForgeRegistry<T> registry;
@@ -45,7 +44,9 @@ public class RegistryEvent<T extends IForgeRegistryEntry<T>> extends GenericEven
 
         /** The mappings of the mod handling the event. */
         public com.google.common.collect.ImmutableList<Mapping<T>> getMappings() {
-            String id = activeMod == null ? null : activeMod.getModId();
+            // FML set the listener's mod before each call; here the event bus makes it the active one
+            var mod = activeMod != null ? activeMod : dev.modding.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+            String id = mod == null ? null : mod.getModId();
             if (id == null) return mappings;
             return com.google.common.collect.ImmutableList.copyOf(mappings.stream().filter(m -> id.equals(m.key.getNamespace())).toList());
         }

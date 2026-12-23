@@ -425,10 +425,14 @@ public class RenderBlocks {
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         try {
-            mcc$itemFaces(block, meta, t);
+            mcc$itemFaces(block, mcc$itemMeta(renderType, meta), t);
         } finally {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(0.5F, 0.5F, 0.5F);
         }
+    }
+
+    public static int mcc$itemMeta(int renderType, int meta) {
+        return renderType == 16 ? 1 : meta;
     }
 
     private void mcc$itemFaces(Block block, int meta, Tessellator t) {

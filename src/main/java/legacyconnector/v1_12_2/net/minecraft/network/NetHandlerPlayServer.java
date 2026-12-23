@@ -57,6 +57,13 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
 
     private static java.lang.reflect.Field aboveGround;
 
+    /** A chat line or command as if the player had typed it (mods hand their own chat packet over here). */
+    @Override
+    public void processChatMessage(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketChatMessage packet) {
+        var m = modern();
+        if (m != null) dev.modding.legacyconnector.core.TypedChat.process(m.player, packet.getMessage());
+    }
+
     private static java.lang.reflect.Field aboveGroundField() throws ReflectiveOperationException {
         if (aboveGround == null) {
             java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(net.minecraft.server.network.ServerGamePacketListenerImpl.class, "aboveGroundTickCount");
@@ -249,5 +256,37 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
     public void update() {
         var p = player == null ? null : player.mcc$serverPlayer();
         if (p != null && p.connection != null && p instanceof net.minecraftforge.common.util.FakePlayer) p.connection.tick();
+    }
+
+    /** Phantom fields: where the player stood when this tick's movement checks began (the modern handler's own). */
+    @Deprecated
+    public double firstGoodX;
+    @Deprecated
+    public double firstGoodY;
+    @Deprecated
+    public double firstGoodZ;
+
+    public static double mcc$get$firstGoodX(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("firstGoodX", 0.0D);
+    }
+
+    public static void mcc$set$firstGoodX(NetHandlerPlayServer h, double v) {
+        h.modernSet("firstGoodX", v);
+    }
+
+    public static double mcc$get$firstGoodY(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("firstGoodY", 0.0D);
+    }
+
+    public static void mcc$set$firstGoodY(NetHandlerPlayServer h, double v) {
+        h.modernSet("firstGoodY", v);
+    }
+
+    public static double mcc$get$firstGoodZ(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("firstGoodZ", 0.0D);
+    }
+
+    public static void mcc$set$firstGoodZ(NetHandlerPlayServer h, double v) {
+        h.modernSet("firstGoodZ", v);
     }
 }

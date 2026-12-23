@@ -53,10 +53,6 @@ public final class Registries1122 {
         };
     }
 
-    /** The 1.12 registry names of the vanilla biomes that differ from the lower-case name of their {@code Biomes} constant. */
-    private static final Map<String, String> BIOME_REGISTRY_NAMES = Map.of("beaches", "beach", "taiga_cold", "cold_taiga", "taiga_cold_hills", "cold_taiga_hills",
-            "smaller_extreme_hills", "extreme_hills_edge", "ice_flats", "ice_plains", "savanna_rock", "savanna_plateau");
-
     /** 1.12 entity ids the 1.13+ renames changed (legacy -> modern). */
     private static final Map<String, String> ENTITY_RENAMES = Map.ofEntries(
             Map.entry("zombie_pigman", "zombified_piglin"), Map.entry("snowman", "snow_golem"),
@@ -68,7 +64,7 @@ public final class Registries1122 {
             Map.entry("eye_of_ender_signal", "eye_of_ender"));
 
     /** The modern id of a 1.12 entity id (mods' ids and unchanged ones are returned as they are). */
-    static String modernEntityId(String id) {
+    public static String modernEntityId(String id) {
         String path = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id.indexOf(':') < 0 ? id : null;
         String renamed = path == null ? null : ENTITY_RENAMES.get(path);
         return renamed == null ? id : "minecraft:" + renamed;
@@ -138,7 +134,11 @@ public final class Registries1122 {
         }
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static final Reg VILLAGER_PROFESSIONS = new Reg(null, o -> {});
+    public static final Reg VILLAGER_PROFESSIONS = new Reg(null, o -> {
+        if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession p) {
+            dev.modding.legacyconnector.v1_12_2.entity.Professions1122.registered(p);
+        }
+    });
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static final Reg POTION_TYPES = new Reg(null, o -> {});
 
@@ -446,7 +446,7 @@ public final class Registries1122 {
         }
 
         @Override
-        public synchronized void register(V value) {
+        protected synchronized void mcc$register(V value) {
             if (value == null) return; // a synthesized builder that produced nothing
             ResourceLocation name = value.getRegistryName();
             if (name == null) {
@@ -616,9 +616,8 @@ public final class Registries1122 {
             Vanilla1122.ensureLoaded();
             V v = byName.get(key);
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && type == legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.class) {
-                // the vanilla biomes are registered under their constant's name; 1.12 registered six of them under another (Open Terrain Generator asks for "ice_flats")
-                String constant = BIOME_REGISTRY_NAMES.get(key.getPath());
-                if (constant != null) v = byName.get(new ResourceLocation("minecraft", constant));
+                // the constant's own name, which earlier builds of the layer answered as the registry name (a config file written then)
+                v = byName.get(new ResourceLocation("minecraft", VanillaBiomeNames1122.registryPath(key.getPath())));
             }
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && (type == Block.class || type == Item.class)) {
                 // a vanilla name nobody asked for through Blocks/Items yet
@@ -643,6 +642,10 @@ public final class Registries1122 {
                 var modern = id == null ? java.util.Optional.<net.minecraft.world.item.Item>empty() : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id);
                 if (modern.isPresent()) v = (V) Vanilla1122.itemForModern(modern.get());
             }
+            if (v == null && key != null && type == legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe.class) {
+                // a recipe of the game (vanilla's were in 1.12's registry): its view, not registered (the recipes change with every reload)
+                v = (V) GameRecipe1122.byName(key);
+            }
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && type == legacyconnector.v1_12_2.net.minecraft.util.SoundEvent.class) {
                 // a vanilla sound nobody asked for through SoundEvents yet (a packet names it): wrap the modern event
                 var id = net.minecraft.resources.ResourceLocation.tryBuild("minecraft", key.getPath());
@@ -662,6 +665,7 @@ public final class Registries1122 {
         public synchronized ResourceLocation getKey(V value) {
             ensureVanilla();
             ResourceLocation key = byValue.get(value);
+            if (key == null && value instanceof GameRecipe1122 game) return game.getRegistryName();
             // a stand-in for a modern vanilla item 1.12.2 never had (copper ingot) is named but joins the registry only once its numeric id is
             // asked: mods that hash their stacks by registry name (NTM's ComparableStack) would otherwise swap it for a stick
             if (key == null && value instanceof Item item && item.mcc$vanillaModern != null) return item.getRegistryName();

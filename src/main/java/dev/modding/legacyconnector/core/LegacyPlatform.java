@@ -38,4 +38,9 @@ public interface LegacyPlatform {
     default void afterPostInit() {}
 
     default void loadComplete(LegacyModRecord mod) throws Exception {}
+
+    /** The version's blocks and items for worlds saved with names its mods do not register any more; null when the version had no such event. */
+    default MissingContent.Lane missingContent() {
+        return null;
+    }
 }

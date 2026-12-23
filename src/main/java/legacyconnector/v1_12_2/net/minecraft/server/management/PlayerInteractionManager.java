@@ -106,8 +106,102 @@ public class PlayerInteractionManager {
                 net.minecraft.core.Direction.UP, sp.level().getMaxBuildHeight(), 0);
     }
 
-    /** The modern game mode ticks with the player. */
+    /**
+     * The digging progress of one tick. A real player's game mode ticks with the player; a fake player is never ticked, so the machine that digs with it
+     * calls this every tick, and without it the progress stood still and the block never broke.
+     */
     public void updateBlockRemoving() {
+        if (mcc$player() instanceof net.minecraftforge.common.util.FakePlayer fake) fake.gameMode.tick();
+    }
+
+    // ------------------------------------------------------------------ the digging state (1.12 private fields, read by reflection or an access transformer)
+
+    @Deprecated
+    public boolean isDestroyingBlock;
+
+    public static boolean mcc$get$isDestroyingBlock(PlayerInteractionManager m) {
+        return (Boolean) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.DESTROYING, false);
+    }
+
+    public static void mcc$set$isDestroyingBlock(PlayerInteractionManager m, boolean v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.DESTROYING, v);
+    }
+
+    @Deprecated
+    public int initialDamage;
+
+    public static int mcc$get$initialDamage(PlayerInteractionManager m) {
+        return (Integer) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.START_TICK, 0);
+    }
+
+    public static void mcc$set$initialDamage(PlayerInteractionManager m, int v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.START_TICK, v);
+    }
+
+    @Deprecated
+    public int curblockDamage;
+
+    public static int mcc$get$curblockDamage(PlayerInteractionManager m) {
+        return (Integer) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.TICKS, 0);
+    }
+
+    public static void mcc$set$curblockDamage(PlayerInteractionManager m, int v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.TICKS, v);
+    }
+
+    @Deprecated
+    public boolean receivedFinishDiggingPacket;
+
+    public static boolean mcc$get$receivedFinishDiggingPacket(PlayerInteractionManager m) {
+        return (Boolean) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED, false);
+    }
+
+    public static void mcc$set$receivedFinishDiggingPacket(PlayerInteractionManager m, boolean v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED, v);
+    }
+
+    @Deprecated
+    public int initialBlockDamage;
+
+    public static int mcc$get$initialBlockDamage(PlayerInteractionManager m) {
+        return (Integer) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED_TICK, 0);
+    }
+
+    public static void mcc$set$initialBlockDamage(PlayerInteractionManager m, int v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED_TICK, v);
+    }
+
+    @Deprecated
+    public int durabilityRemainingOnBlock;
+
+    public static int mcc$get$durabilityRemainingOnBlock(PlayerInteractionManager m) {
+        return (Integer) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.SENT_STAGE, -1);
+    }
+
+    public static void mcc$set$durabilityRemainingOnBlock(PlayerInteractionManager m, int v) {
+        dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.SENT_STAGE, v);
+    }
+
+    @Deprecated
+    public BlockPos destroyPos;
+
+    public static BlockPos mcc$get$destroyPos(PlayerInteractionManager m) {
+        return BlockPos.mcc$of((net.minecraft.core.BlockPos) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.POS, net.minecraft.core.BlockPos.ZERO));
+    }
+
+    public static void mcc$set$destroyPos(PlayerInteractionManager m, BlockPos v) {
+        if (v != null) dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.POS, v.mcc$modern());
+    }
+
+    @Deprecated
+    public BlockPos delayedDestroyPos;
+
+    public static BlockPos mcc$get$delayedDestroyPos(PlayerInteractionManager m) {
+        return BlockPos.mcc$of((net.minecraft.core.BlockPos) dev.modding.legacyconnector.core.DiggingState.read(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED_POS, net.minecraft.core.BlockPos.ZERO));
+    }
+
+    public static void mcc$set$delayedDestroyPos(PlayerInteractionManager m, BlockPos v) {
+        if (v != null) dev.modding.legacyconnector.core.DiggingState.write(m.mcc$player(), dev.modding.legacyconnector.core.DiggingState.FINISHED_POS, v.mcc$modern());
     }
 
     /** Uses the stack on a block as the player (right click), returning 1.12's result. */

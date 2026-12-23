@@ -92,6 +92,12 @@ public final class ItemCapabilities1122 {
         return true;
     }
 
+    /** A bucket that answers only the item capability keeps the bucket handler {@link FluidBridge1122#registerCapabilities} gives it. */
+    private static boolean holdsFluid(ItemStack stack) {
+        return has(stack, CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY)
+                || has(stack, CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY) && !FluidBridge1122.isBucket(stack.getItem());
+    }
+
     private static boolean has(ItemStack stack, legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability) {
         try {
             return Stacks1122.fromModern(stack).getCapability(capability, null) != null;
@@ -100,22 +106,31 @@ public final class ItemCapabilities1122 {
         }
     }
 
+    /** The stack to ask: its live view when the call changes something, since many providers keep their state in the tag of the stack they were made for. */
+    private static legacyconnector.v1_12_2.net.minecraft.item.ItemStack legacy(ItemStack stack, boolean simulate) {
+        return simulate ? Stacks1122.fromModern(stack) : Stacks1122.view(stack);
+    }
+
     private record Energy(ItemStack stack) implements IEnergyStorage {
         private legacyconnector.v1_12_2.net.minecraftforge.energy.IEnergyStorage live() {
-            var s = Stacks1122.fromModern(stack).getCapability(CapabilityEnergy.ENERGY, null);
+            return live(true);
+        }
+
+        private legacyconnector.v1_12_2.net.minecraftforge.energy.IEnergyStorage live(boolean simulate) {
+            var s = legacy(stack, simulate).getCapability(CapabilityEnergy.ENERGY, null);
             return s == null ? EMPTY : s;
         }
 
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
-            int r = live().receiveEnergy(amount, simulate);
+            int r = live(simulate).receiveEnergy(amount, simulate);
             if (!simulate) Stacks1122.flushViews();
             return r;
         }
 
         @Override
         public int extractEnergy(int amount, boolean simulate) {
-            int r = live().extractEnergy(amount, simulate);
+            int r = live(simulate).extractEnergy(amount, simulate);
             if (!simulate) Stacks1122.flushViews();
             return r;
         }
@@ -145,7 +160,11 @@ public final class ItemCapabilities1122 {
 
     private record Items(ItemStack stack) implements IItemHandler {
         private IItemHandler live() {
-            var h = Stacks1122.fromModern(stack).getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
+            return live(true);
+        }
+
+        private IItemHandler live(boolean simulate) {
+            var h = legacy(stack, simulate).getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
             return h == null ? new net.minecraftforge.items.ItemStackHandler(0) : BuiltinAdapters.wrapItems1122(h);
         }
 
@@ -161,14 +180,14 @@ public final class ItemCapabilities1122 {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack s, boolean simulate) {
-            ItemStack r = live().insertItem(slot, s, simulate);
+            ItemStack r = live(simulate).insertItem(slot, s, simulate);
             if (!simulate) Stacks1122.flushViews();
             return r;
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            ItemStack r = live().extractItem(slot, amount, simulate);
+            ItemStack r = live(simulate).extractItem(slot, amount, simulate);
             if (!simulate) Stacks1122.flushViews();
             return r;
         }

@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.Vec3;
 import legacyconnector.v1_7_10.net.minecraft.world.ChunkPosition;
 
 /**
- * An explosion for the client: its sound and particles, the blocks it removed ({@link ChunkPosition}s) and the
+ * An explosion for the client: its particles, the blocks it removed ({@link ChunkPosition}s) and the
  * knockback it gave the player. Sent as the modern explosion packet.
  */
 public class S27PacketExplosion extends Packet {

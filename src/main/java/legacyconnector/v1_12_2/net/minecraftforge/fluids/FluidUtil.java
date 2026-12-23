@@ -154,6 +154,18 @@ public class FluidUtil {
         return new FluidActionResult(handler.getContainer());
     }
 
+    /**
+     * 1.11's interaction of a held container with a fluid handler: fill the container from the handler, else empty it into the handler,
+     * the result stowed in the player's inventory (1.12 has the hand-based form).
+     */
+    public static FluidActionResult interactWithFluidHandler(ItemStack stack, IFluidHandler fluidHandler,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        if (stack == null || stack.isEmpty() || fluidHandler == null || player == null) return FluidActionResult.FAILURE;
+        var inventory = new legacyconnector.v1_12_2.net.minecraftforge.items.wrapper.PlayerInvWrapper(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(player));
+        FluidActionResult fill = tryFillContainerAndStow(stack, fluidHandler, inventory, Integer.MAX_VALUE, player);
+        return fill.isSuccess() ? fill : tryEmptyContainerAndStow(stack, fluidHandler, inventory, Integer.MAX_VALUE, player);
+    }
+
     /** Fills or empties the container and puts the result into the inventory (or the player's), one item at a time. */
     public static FluidActionResult tryFillContainerAndStow(ItemStack container, IFluidHandler fluidSource,
             legacyconnector.v1_12_2.net.minecraftforge.items.IItemHandler inventory, int maxAmount,

@@ -694,11 +694,14 @@ public final class CoremodSitesGame1122 {
 
     /** TileEntityChest: the number of slots (the constructors' list and getSizeInventory). */
     public static final Site CHEST_SIZE = CoremodSites.site("chest size", new Class<?>[0], CHEST + "<init>()V#const:27",
-            CHEST + "<init>(Lnet/minecraft/block/BlockChest$Type;)V#const:27", CHEST + "func_70302_i_()I#const:27").returns(int.class).plain();
+            CHEST + "<init>(Lnet/minecraft/block/BlockChest$Type;)V#const:27", CHEST + "func_70302_i_()I#const:27",
+            CoremodSites.SWAPPED + CHEST + "func_70302_i_()I#const:27").returns(int.class).plain();
     /** TileEntityChest.getInventoryStackLimit. */
-    public static final Site CHEST_STACK_LIMIT = CoremodSites.site("chest stack limit", new Class<?>[0], CHEST + "func_70297_j_()I#const:64").returns(int.class).plain();
+    public static final Site CHEST_STACK_LIMIT = CoremodSites.site("chest stack limit", new Class<?>[0],
+            CoremodSites.withSwapped(CHEST + "func_70297_j_()I#const:64")).returns(int.class).plain();
     /** EntityMinecartContainer.getInventoryStackLimit. */
-    public static final Site CART_STACK_LIMIT = CoremodSites.site("container minecart stack limit", new Class<?>[0], CART + "func_70297_j_()I#const:64")
+    public static final Site CART_STACK_LIMIT = CoremodSites.site("container minecart stack limit", new Class<?>[0],
+            CoremodSites.withSwapped(CART + "func_70297_j_()I#const:64"))
             .returns(int.class).plain();
     /** EntityMinecartContainer's constructors: the size of the slot list (36 in 1.12, of which a cart uses getSizeInventory). */
     public static final Site CART_SLOTS = CoremodSites.site("container minecart slot list", new Class<?>[0], CART + "<init>(Lnet/minecraft/world/World;)V#const:36",

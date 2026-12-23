@@ -60,7 +60,7 @@ public final class ModArrows1710 {
             if (damage instanceof Number n && n.doubleValue() > 0.0D && speed > 0.1D) arrow.setBaseDamage(n.doubleValue() / speed);
             Object knockback = field(legacy, "knockbackStrength");
             if (knockback instanceof Number n && n.intValue() > 0) {
-                arrow.getPersistentData().putInt(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$KNOCKBACK, n.intValue());
+                dev.modding.legacyconnector.core.LegacyArrowKnockback.set(arrow, n.intValue());
             }
             Object fire = field(legacy, "fireDuration");
             if (fire instanceof Number n && n.intValue() > 0 || legacy.isBurning()) arrow.setSecondsOnFire(100);

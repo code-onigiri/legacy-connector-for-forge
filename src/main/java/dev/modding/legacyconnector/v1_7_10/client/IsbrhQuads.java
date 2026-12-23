@@ -14,8 +14,6 @@ final class IsbrhQuads {
 
     private static final boolean DUMP = Flags.DUMP_QUADS.on();
 
-    private static final java.util.Set<String> UNMAPPED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
     private static final ThreadLocal<RenderContext.Capture> LAST = new ThreadLocal<>();
 
     /** The description of the capture this thread baked last (read right after the bake, for the one-time log line). */
@@ -30,32 +28,14 @@ final class IsbrhQuads {
         List<BakedQuad> out = new ArrayList<>(count);
         for (int q = 0; q < count; q++) {
             if (degenerate(capture, q)) continue;
-            // 1.4.7: the renderer bound a sprite sheet image and its UVs are positions in that image; they go to the tile the pack cut from it
             TextureAtlasSprite quadSprite = sprite;
-            float[] tile = null; // {column, row, tile sprite u0, u1, v0, v1}
-            String sheet = capture.sheet(q);
-            if (sheet != null) {
-                if (UNMAPPED.add("sheet:" + sheet)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/ISBRH").info("A renderer draws quads with the 1.4.7 sheet {}", sheet);
-                var whole = wholeSprite(sheet);
-                if (whole != null) {
-                    // a model texture (non-square image): UVs are fractions of the whole image, which the pack added to the atlas as one sprite
-                    quadSprite = whole;
-                    tile = new float[] {0, 0, whole.getU0(), whole.getU1(), whole.getV0(), whole.getV1(), 1};
-                    sheet = null;
-                }
+            float cu = 0, cv = 0;
+            for (int i = 0; i < 4; i++) {
+                cu += (float) capture.get(q, i, 3) / 4;
+                cv += (float) capture.get(q, i, 4) / 4;
             }
-            if (sheet != null) {
-                int index = sheetTileIndex(capture, q), col = index % 16, row = index / 16;
-                var found = sheetTile(sheet, index);
-                if (found != null) {
-                    quadSprite = found;
-                    tile = new float[] {col, row, found.getU0(), found.getU1(), found.getV0(), found.getV1()};
-                } else if (dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(sheet)) {
-                    if (UNMAPPED.add(sheet + "#" + (row * 16 + col)))
-                        org.slf4j.LoggerFactory.getLogger("LegacyConnector/ISBRH").info("1.4.7 sheet {} tile {} has no sprite; its quads are dropped", sheet, row * 16 + col);
-                    continue; // an empty (fully transparent) tile of a cut sheet: nothing to draw
-                }
-            }
+            var own = dev.modding.legacyconnector.core.client.AtlasSprites.blockSpriteAt(cu, cv);
+            if (own != null) quadSprite = own;
             float n0 = capture.normal(q, 0), n1 = capture.normal(q, 1), n2 = capture.normal(q, 2);
             int[] data = new int[32];
             // A colour the renderer set (Thaumcraft's aspect tint on infused stone, a colorMultiplier) was the final colour in
@@ -84,12 +64,6 @@ final class IsbrhQuads {
                 data[o + 2] = Float.floatToRawIntBits((float) (capture.get(q, i, 2) - bz));
                 data[o + 3] = coloured ? abgr(unshade == 1.0F ? argb : scale((int) argb, unshade)) : 0xFFFFFFFF;
                 float tu = (float) capture.get(q, i, 3), tv = (float) capture.get(q, i, 4);
-                if (tile != null) {
-                    boolean whole = tile.length > 6; // a model texture: the UVs are fractions of the whole sprite
-                    float lu = Mth.clamp(whole ? tu : tu * 16.0F - tile[0], 0.0F, 1.0F), lv = Mth.clamp(whole ? tv : tv * 16.0F - tile[1], 0.0F, 1.0F);
-                    tu = tile[2] + lu * (tile[3] - tile[2]);
-                    tv = tile[4] + lv * (tile[5] - tile[4]);
-                }
                 data[o + 4] = Float.floatToRawIntBits(tu);
                 data[o + 5] = Float.floatToRawIntBits(tv);
                 data[o + 6] = emissive(capture, q, i);
@@ -99,7 +73,7 @@ final class IsbrhQuads {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 0; i < 4; i++) sb.append(String.format(" (%.2f,%.2f,%.2f uv %.3f,%.3f)", Float.intBitsToFloat(data[i * 8]), Float.intBitsToFloat(data[i * 8 + 1]),
                         Float.intBitsToFloat(data[i * 8 + 2]), Float.intBitsToFloat(data[i * 8 + 4]), Float.intBitsToFloat(data[i * 8 + 5])));
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/ISBRH").info("quad {} sheet {} sprite {} coloured {}{}", dir, sheet, quadSprite.contents().name(), coloured, sb);
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/ISBRH").info("quad sprite {} coloured {}{}", quadSprite.contents().name(), coloured, sb);
             }
             // Ambient occlusion only on a standard block's faces, which 1.7.10 lit smoothly (Capture.smooth); faces a renderer drew itself
             // were lit flat (warded glass walls showed every block as a shaded square under AO)
@@ -110,53 +84,55 @@ final class IsbrhQuads {
         return out;
     }
 
-    /** The block atlas sprite of a non-square 1.4.7 image (a model texture) the pack added whole; null for a tile sheet. */
-    static TextureAtlasSprite wholeSprite(String sheet) {
-        net.minecraft.resources.ResourceLocation rl = WHOLE.computeIfAbsent(sheet, s -> new net.minecraft.resources.ResourceLocation(
-                "legacy147:blocks/whole/" + dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.slug(dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(s))));
-        try {
-            var atlas = dev.modding.legacyconnector.core.client.StitchedAtlases.blocks();
-            TextureAtlasSprite found = atlas.getSprite(rl);
-            return found.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation()) ? null : found;
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static final java.util.concurrent.ConcurrentHashMap<String, net.minecraft.resources.ResourceLocation> WHOLE = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** The tile (row * 16 + column) of its 1.4.7 sheet that quad {@code q} draws: the tile under the centre of its UVs, as 1.4.7's 16x16 sheets were cut. */
-    static int sheetTileIndex(RenderContext.Capture capture, int q) {
-        double cu = 0, cv = 0;
-        for (int i = 0; i < 4; i++) {
-            cu += capture.get(q, i, 3) / 4;
-            cv += capture.get(q, i, 4) / 4;
-        }
-        int col = Mth.clamp((int) Math.floor(cu * 16), 0, 15), row = Mth.clamp((int) Math.floor(cv * 16), 0, 15);
-        return row * 16 + col;
-    }
-
-    /** The block atlas sprite of tile {@code index} of a 1.4.7 sprite sheet; null when the pack has no such tile. */
-    static TextureAtlasSprite sheetTile(String sheet, int index) {
-        var icon = dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, index, true);
-        String name = icon == null ? null : icon.mcc$modernName();
-        net.minecraft.resources.ResourceLocation rl = name == null ? null : net.minecraft.resources.ResourceLocation.tryParse(name);
-        if (rl == null) return null;
-        try {
-            var atlas = dev.modding.legacyconnector.core.client.StitchedAtlases.blocks();
-            TextureAtlasSprite found = atlas.getSprite(rl);
-            boolean missing = found.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
-            // a renderer that draws a tile of a sheet by UV (Xycraft's ores) on an ore's deepslate variant: the tile's deepslate form (see DeepSprites)
-            String deep = missing ? null : DeepSprites.sprite(name);
-            if (deep != null && !deep.equals(name)) {
-                net.minecraft.resources.ResourceLocation drl = net.minecraft.resources.ResourceLocation.tryParse(deep);
-                TextureAtlasSprite d = drl == null ? null : atlas.getSprite(drl);
-                if (d != null && !d.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation())) return d;
+    /**
+     * The opaque faces of a translucent pass that have a see-through face drawn over them in the same plane (a base texture with a fading or
+     * tinted one on top). 1.7.10 drew a block's faces in the order the renderer gave them; the modern translucent layer is sorted by distance,
+     * where two faces in one plane may come out the other way round, and the upper one then hides the base. In the cut-out layer, drawn
+     * before, the base is always there first and looks the same.
+     */
+    static List<BakedQuad> underlays(List<BakedQuad> quads, java.util.function.Predicate<TextureAtlasSprite> opaqueSprite) {
+        List<BakedQuad> out = null;
+        for (int i = 0; i < quads.size() - 1; i++) {
+            BakedQuad base = quads.get(i);
+            if (!opaqueColours(base)) continue;
+            float plane = plane(base);
+            for (int k = i + 1; k < quads.size(); k++) {
+                BakedQuad over = quads.get(k);
+                if (over.getDirection() != base.getDirection() || !(Math.abs(plane(over) - plane) < SAME_PLANE)) continue;
+                if (opaqueColours(over) && opaqueSprite.test(over.getSprite())) continue;
+                if (opaqueSprite.test(base.getSprite())) {
+                    if (out == null) out = new ArrayList<>();
+                    out.add(base);
+                }
+                break;
             }
-            return missing ? null : found;
-        } catch (RuntimeException e) {
-            return null;
         }
+        return out == null ? List.of() : out;
+    }
+
+    /** Renderers that lift the upper face off the base do so by a few thousandths of a block. */
+    private static final float SAME_PLANE = 0.01F;
+
+    private static boolean opaqueColours(BakedQuad quad) {
+        int[] data = quad.getVertices();
+        for (int i = 0; i < 4; i++) if (data[i * 8 + 3] >>> 24 != 255) return false;
+        return true;
+    }
+
+    /**
+     * Where a face that lies along an axis is on that axis; NaN (no plane in common with any other) for a slanted one. A base pulled in at
+     * some corners by less than {@link #SAME_PLANE}, so that the face over it wins, still counts as lying along the axis.
+     */
+    private static float plane(BakedQuad quad) {
+        int[] data = quad.getVertices();
+        int axis = quad.getDirection().getAxis().ordinal();
+        float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < 4; i++) {
+            float at = Float.intBitsToFloat(data[i * 8 + axis]);
+            min = Math.min(min, at);
+            max = Math.max(max, at);
+        }
+        return max - min < SAME_PLANE ? (min + max) / 2 : Float.NaN;
     }
 
     /**
@@ -232,28 +208,6 @@ final class IsbrhQuads {
             u += capture.get(first, i, 3) / 4;
             v += capture.get(first, i, 4) / 4;
             sb.append(String.format(" (%.4f,%.4f)", capture.get(first, i, 3), capture.get(first, i, 4)));
-        }
-        String sheet = capture.sheet(first);
-        if (sheet != null) {
-            // 1.4.7: these UVs are positions in the bound sheet image, not in the block atlas (looked up in the atlas they named whichever
-            // unrelated sprite happens to lie there): the sprite named is the one bake() maps the quad to
-            sb.append(" on 1.4.7 sheet ").append(sheet);
-            TextureAtlasSprite mapped = null;
-            String how;
-            try {
-                mapped = wholeSprite(sheet);
-                if (mapped != null) {
-                    how = "the whole image";
-                } else {
-                    int index = sheetTileIndex(capture, first);
-                    how = "tile " + index;
-                    mapped = sheetTile(sheet, index);
-                }
-            } catch (RuntimeException | LinkageError e) {
-                how = "lookup failed: " + e;
-            }
-            sb.append(", ").append(how).append(" -> ").append(mapped == null ? "no sprite of the pack for it" : "sprite " + mapped.contents().name());
-            return sb.toString();
         }
         try {
             var atlas = dev.modding.legacyconnector.core.client.StitchedAtlases.blocks();

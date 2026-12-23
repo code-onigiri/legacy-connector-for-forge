@@ -42,9 +42,13 @@ public final class RenderContext {
 
     /** {@code open}: the matrices this frame's legacy code pushed and has not popped yet (what the frame may still pop at its end). */
     private record Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked,
-            int kind, boolean exactDepthState, int[] open, boolean isolated) {
+            int kind, boolean exactDepthState, int[] open, boolean isolated, DrawOrder order) {
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind) {
             this(gui, pose, buffers, light, overlay, base, locked, kind, false, new int[1], false);
+        }
+        Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind, boolean exactDepthState,
+                int[] open, boolean isolated) {
+            this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, open, isolated, new DrawOrder());
         }
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind, boolean exactDepthState) {
             this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, new int[1], false);
@@ -53,11 +57,12 @@ public final class RenderContext {
 
     /** Matrix state owned by the caller of a GUI frame, including a surrounding legacy projection. */
     private record GuiMatrices(int mode, org.joml.Matrix4f projection, java.util.List<org.joml.Matrix4f> projectionStack,
-            org.joml.Matrix4f texture, java.util.List<org.joml.Matrix4f> textureStack) {}
+            org.joml.Matrix4f texture, java.util.List<org.joml.Matrix4f> textureStack, org.joml.Matrix4f basePose, org.joml.Matrix3f baseNormal) {}
 
     private static void beginMatrixScope(State s, PoseStack pose) {
         s.guiMatrices.push(new GuiMatrices(s.matrixMode, s.projection == null ? null : new org.joml.Matrix4f(s.projection),
-                copyMatrices(s.projectionStack), s.textureMatrix == null ? null : new org.joml.Matrix4f(s.textureMatrix), copyMatrices(s.textureStack)));
+                copyMatrices(s.projectionStack), s.textureMatrix == null ? null : new org.joml.Matrix4f(s.textureMatrix), copyMatrices(s.textureStack),
+                new org.joml.Matrix4f(pose.last().pose()), new org.joml.Matrix3f(pose.last().normal())));
         pose.pushPose();
     }
 
@@ -176,9 +181,11 @@ public final class RenderContext {
         /** Additive with the source weighted by alpha (GL_SRC_ALPHA, GL_ONE) rather than GL_ONE, GL_ONE. */
         boolean additiveAlpha;
         boolean lighting = true;
-        /** In a slot: the normal unlit quads get, halfway between the slot's two lights (see {@link #beginSlotItem}); null elsewhere. */
-        float[] slotNormal;
+        /** In a slot: the lights it is drawn with (see {@link #beginSlotItem}), else null. */
+        SlotLight slotLight;
         int forcedLight = -1;
+        /** The overlay (hurt red, flash white) of the living model being drawn in place of the frame's, or -1 ({@link #beginTint}). */
+        int tintOverlay = -1;
         /** The emulated active texture unit, relative to GL_TEXTURE0. */
         int activeUnit;
         /** GL textures legacy code bound on units 1-31 (index = unit; 0 for none): what a bound legacy program's samplers read (see LegacyProgramDraw). */
@@ -202,6 +209,8 @@ public final class RenderContext {
         int matrixMode = GL_MODELVIEW;
         /** The emulated texture matrix applied to legacy texture coordinates; null is the identity. */
         org.joml.Matrix4f textureMatrix;
+        /** A player skin of the modern square layout that legacy 64x32 model boxes are drawn with ({@link #bindModernSkin}). */
+        ResourceLocation squareSkin;
         final Deque<org.joml.Matrix4f> textureStack = new ArrayDeque<>();
         /** Emulated glTexGen per texture coordinate S, T, R, Q (end-portal style effects): enabled, mode, object and eye planes. */
         final boolean[] texGenOn = new boolean[4];
@@ -225,6 +234,10 @@ public final class RenderContext {
         com.mojang.blaze3d.vertex.VertexSorting savedSorting;
         org.joml.Matrix4f savedModelView;
         PoseStack.Pose foldedPose;
+        /** How far the folded base was moved to the old GUI depth ({@link LegacyGuiDepth}); taken back when the projection ends. */
+        float guiDepthShift;
+        /** The depth of {@link #foldedPose} when the projection began; NaN when the code had loaded the identity (see {@link LegacyGuiDepth#untouched}). */
+        float foldedDepth = Float.NaN;
         /** The legacy code loaded the identity into the model-view before starting its own projection (a HUD that draws in normalised coordinates). */
         boolean modelIdentityPending;
         /** Scratch for {@link #quad}: the corners with the texture matrix applied. */
@@ -503,6 +516,7 @@ public final class RenderContext {
     public static void end() {
         State s = st();
         Frame f = s.frames.pop();
+        f.order.end();
         GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
         if (s.cameraFrame == f) s.cameraFrame = null;
         try {
@@ -865,6 +879,19 @@ public final class RenderContext {
         return mc.renderBuffers().bufferSource();
     }
 
+    /** {@link #buffers(State)} for the geometry of a renderer in the world: its solid and blended types keep the order it draws them in ({@link DrawOrder}). */
+    private static MultiBufferSource orderedBuffers(State s) {
+        MultiBufferSource buffers = buffers(s);
+        Frame f = s.frames.peek();
+        if (f == null || f.gui != null || f.kind != KIND_WORLD || !RenderSystem.isOnRenderThread() || IrisState.compatShadowPass()) return buffers;
+        MultiBufferSource.BufferSource source = batched(IrisState.unwrapped(buffers));
+        return source == null ? buffers : type -> buffers.getBuffer(f.order.next(type, s.blend, buffers, source, held -> {
+            s.drawBuffer = null;
+            s.lineBuffer = null;
+            held.endLastBatch();
+        }));
+    }
+
     public static int light() {
         Frame f = frames().peek();
         return f == null ? LightTexture.FULL_BRIGHT : f.light;
@@ -878,7 +905,29 @@ public final class RenderContext {
 
     public static int overlay() {
         Frame f = frames().peek();
-        return f == null ? OverlayTexture.NO_OVERLAY : f.overlay;
+        return f == null ? OverlayTexture.NO_OVERLAY : overlay(st(), f);
+    }
+
+    private static int overlay(State s, Frame f) {
+        return s.tintOverlay >= 0 ? s.tintOverlay : f.overlay;
+    }
+
+    /**
+     * Lays the ARGB colour of a living renderer's {@code getColorMultiplier} over what is drawn until {@link #endTint}; false (nothing to end) when the
+     * colour has no alpha. A hurt model keeps its red, which the overlay texture cannot mix with white.
+     */
+    public static boolean beginTint(int argb) {
+        var tint = dev.modding.legacyconnector.core.client.LivingTint.of(argb);
+        if (tint == null) return false;
+        int row = overlay() >> 16;
+        st().tintOverlay = OverlayTexture.pack(tint.white(), row);
+        if (tint.coloured()) color(tint.r(), tint.g(), tint.b(), 1.0F);
+        return true;
+    }
+
+    public static void endTint() {
+        st().tintOverlay = -1;
+        color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     /** This thread's glBegin/glEnd vertices (GL11's immediate mode). */
@@ -946,6 +995,17 @@ public final class RenderContext {
         if (Minecraft.getInstance().getTextureManager() == null) return;
         RenderSystem.setShaderTexture(0, rl);
     }
+    /** Binds a modern square player skin for legacy 64x32 model UVs. */
+    public static void bindModernSkin(ResourceLocation skin) {
+        bindTexture(skin);
+        st().squareSkin = skin;
+    }
+
+    public static void endModernSkin() {
+        st().squareSkin = null;
+    }
+
+    private static final org.joml.Matrix4f UPPER_HALF = new org.joml.Matrix4f().scaling(1.0F, 0.5F, 1.0F);
 
     /**
      * Makes the texture legacy code bound (a binding that only lives in this context, see {@link #bindTexture}) the real GL
@@ -985,15 +1045,14 @@ public final class RenderContext {
         return st().sheet;
     }
 
-    /** Whether quads drawn now have their UVs read as positions in {@link #sheet()} and mapped onto the cut tiles (see {@code quad}). */
+    /** Legacy 1.7.10 renderers always use atlas UVs. */
     public static boolean sheetMapped() {
-        State s = st();
-        return s.capture == null && s.sheet != null && net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS.equals(s.texture) && has147Mods();
+        return false;
+    }
+    public static void setSheet(String path) {
+        st().sheet = null;
     }
 
-    public static void setSheet(String path) {
-        st().sheet = path;
-    }
 
     public static ResourceLocation texture() {
         return st().texture;
@@ -1357,40 +1416,19 @@ public final class RenderContext {
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
     }
 
-    private static java.lang.reflect.Field shaderLights;
-    private static boolean shaderLightsMissing;
-
     /**
-     * An item renderer starts drawing in a slot: unlit quads face halfway between the two shader lights the slot uses now (flat
-     * or 3D item lighting, both set before the item is drawn and flushed). {@link #endSlotItem} ends it.
+     * An item starts drawing in a slot: its surfaces get the brightness the old slot lights gave them ({@link SlotLight}). Returns what
+     * {@link #endSlotItem} puts back (an item renderer may draw another slot item).
      */
-    public static void beginSlotItem() {
-        st().slotNormal = slotLightNormal();
+    public static Object beginSlotItem() {
+        State s = st();
+        Object before = s.slotLight;
+        s.slotLight = SlotLight.current();
+        return before;
     }
 
-    public static void endSlotItem() {
-        st().slotNormal = null;
-    }
-
-    private static float[] slotLightNormal() {
-        if (shaderLightsMissing) return null;
-        try {
-            if (shaderLights == null) {
-                java.lang.reflect.Field f = dev.modding.legacyconnector.core.util.SrgReflect.field(RenderSystem.class, "shaderLightDirections");
-                f.setAccessible(true);
-                shaderLights = f;
-            }
-            org.joml.Vector3f[] lights = (org.joml.Vector3f[]) shaderLights.get(null);
-            if (lights == null || lights.length < 2 || lights[0] == null || lights[1] == null) return null;
-            org.joml.Vector3f sum = new org.joml.Vector3f(lights[0]).add(lights[1]);
-            if (sum.lengthSquared() < 1.0E-6F) return null;
-            sum.normalize();
-            return new float[] {sum.x, sum.y, sum.z};
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            shaderLightsMissing = true;
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("No shader light directions; unlit slot items keep the world normal", e);
-            return null;
-        }
+    public static void endSlotItem(Object before) {
+        st().slotLight = (SlotLight) before;
     }
 
     public static void setLighting(boolean on) {
@@ -1482,7 +1520,9 @@ public final class RenderContext {
         }
         RenderType type = geometryType(s);
         s.drawFormat = type.format();
-        return buffers(s).getBuffer(type);
+        VertexConsumer buffer = buffers(s).getBuffer(type);
+        if (s.squareSkin != null && s.squareSkin.equals(s.texture)) buffer = new TextureMatrixConsumer(buffer, UPPER_HALF);
+        return buffer;
     }
 
     private static RenderType geometryType(State s) {
@@ -1750,9 +1790,10 @@ public final class RenderContext {
     /** {@code cullable}: legacy culling applies (raw geometry; model boxes are drawn from both sides as before). */
     private static RenderType statedState(State s, RenderType base, boolean cullable) {
         Frame frame=s.frames.peek();boolean exactDepthState=frame!=null&&frame.exactDepthState;
-        // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
+        // Blended geometry drawn with glDepthMask(false) must not hide what is drawn behind it later: the game's own blended entity types write depth
+        // (armour behind the see-through body of an invisible teammate, AM2's lectern rays).
         boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
-                || !s.texture2d && s.blend && !s.depthWrite
+                || s.blend && !s.depthWrite
                 // a colour mask is carried wherever it is set: a type that carries one puts the host's mask back to all channels after
                 // it draws, so the next draw of a type that carried none wrote the masked channels (glPopAttrib(GL_ENABLE_BIT) between)
                 || s.colorWrite != 0xF;
@@ -1762,7 +1803,7 @@ public final class RenderContext {
         // GL_CULL_FACE on: the types draw both sides
         int cullFace = s.cull && cullable ? s.cullFace : -1;
         if (!depthState && !blendState && worldDepthFunc < 0 && cullFace < 0) return base;
-        // -1: the part is not carried, the base type's own state stays (a translucent type's depth writes are off)
+        // -1: the part is not carried, the base type's own state stays
         Stated key = new Stated(base, depthState ? s.depthFunc : -1, !depthState || s.depthWrite, depthState ? s.colorWrite : 0xF,
                 blendState ? s.blendSrc : NO_BLEND, blendState ? s.blendDst : NO_BLEND, worldDepthFunc, cullFace, cullFace < 0 ? 2305 : s.frontFace);
         RenderType known = STATED.get(key);
@@ -1901,10 +1942,6 @@ public final class RenderContext {
             int q = capture.add();
             capture.textures[q] = s.texture;
             capture.smooth[q] = s.standardFaces;
-            // a quad whose UVs came from an atlas icon is drawn against the atlas whatever sheet is bound by name: mapping its UVs as positions in the
-            // sheet lands on a wrong tile (leaves drawn by renderStandardBlock next to a fruit overlay drawn by tile index of the block's sheet)
-            boolean atlas = defaultSheets && (atlasUv(v0) || atlasUv(v1) || atlasUv(v2) || atlasUv(v3));
-            capture.sheets[q] = atlas ? null : s.sheet != null ? s.sheet : s.defaultSheet;
             // In double: captured positions are absolute block coordinates, made block-relative only when baked. Through a
             // float they were snapped to a float's step, 2 blocks at a Sable / Create Aeronautics plot (~20 million blocks
             // out): ChromatiCraft's crystals came out as skewed triangles and Thaumcraft's jar glass vanished on ships.
@@ -1919,17 +1956,6 @@ public final class RenderContext {
             capture.normals[q * 3 + 1] = tmp.y;
             capture.normals[q * 3 + 2] = tmp.z;
             return;
-        }
-        if (s.sheet != null && net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS.equals(s.texture) && has147Mods()) {
-            // 1.4.7 index sheet bound as the block atlas (a renderer that draws part of its model from /terrain.png: RedPower's gates in a slot): the
-            // UVs are positions in the 256x256 sheet, which the atlas does not have; they go to the tile the pack cut from it, as IsbrhQuads does for chunks
-            double[][] mapped = mapSheetUv(s.sheet, v0, v1, v2, v3);
-            if (mapped != null) {
-                v0 = mapped[0];
-                v1 = mapped[1];
-                v2 = mapped[2];
-                v3 = mapped[3];
-            }
         }
         // one buffer lookup per draw: the emulated state cannot change while a draw's quads are emitted
         VertexConsumer buffer = s.drawBuffer;
@@ -1948,33 +1974,6 @@ public final class RenderContext {
         emitCorner(s, buffer, last, overlay, v1, nx, ny, nz);
         emitCorner(s, buffer, last, overlay, v2, nx, ny, nz);
         emitCorner(s, buffer, last, overlay, v3, nx, ny, nz);
-    }
-
-    private static volatile Boolean any147;
-
-    /** Whether a 1.4.7 mod is loaded (only their renderers address the vanilla atlas by sheet positions). */
-    private static boolean has147Mods() {
-        Boolean known = any147;
-        if (known == null) {
-            known = dev.modding.legacyconnector.core.LegacyMods.ordered().stream().anyMatch(m -> "1.4.7".equals(m.version));
-            any147 = known;
-        }
-        return known;
-    }
-
-    /** The corners with their UVs moved from a 1.4.7 sheet's positions into the atlas sprite of the tile the quad lies on; null when the pack has no such tile. */
-    private static double[][] mapSheetUv(String sheet, double[] v0, double[] v1, double[] v2, double[] v3) {
-        double cu = (v0[3] + v1[3] + v2[3] + v3[3]) / 4, cv = (v0[4] + v1[4] + v2[4] + v3[4]) / 4;
-        int col = net.minecraft.util.Mth.clamp((int) Math.floor(cu * 16), 0, 15), row = net.minecraft.util.Mth.clamp((int) Math.floor(cv * 16), 0, 15);
-        var tile = IsbrhQuads.sheetTile(sheet, row * 16 + col);
-        if (tile == null) return null;
-        double[][] out = {v0.clone(), v1.clone(), v2.clone(), v3.clone()};
-        for (double[] c : out) {
-            double lu = net.minecraft.util.Mth.clamp(c[3] * 16.0 - col, 0.0, 1.0), lv = net.minecraft.util.Mth.clamp(c[4] * 16.0 - row, 0.0, 1.0);
-            c[3] = tile.getU0() + lu * (tile.getU1() - tile.getU0());
-            c[4] = tile.getV0() + lv * (tile.getV1() - tile.getV0());
-        }
-        return out;
     }
 
     private static void bound(double[] bounds, double[] p) {
@@ -2021,13 +2020,12 @@ public final class RenderContext {
             vc.uv((float) x[3], (float) x[4]);
             if (format == DefaultVertexFormat.NEW_ENTITY) vc.overlayCoords(overlay);
             vc.uv2(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT);
-            if (s.lighting && s.noOwnNormal && s.slotNormal != null && gui(s) == null) vc.normal(s.slotNormal[0], s.slotNormal[1], s.slotNormal[2]);
+            if (s.slotLight != null && gui(s) == null && (!s.lighting || s.noOwnNormal)) s.slotLight.unlit(vc);
             else if (!s.lighting && gui(s) == null) {
-                float[] n = s.slotNormal;
-                if (n != null) vc.normal(n[0], n[1], n[2]);
-                else if (s.flatSlot != null) vc.normal(s.flatSlot.normal(), 0.0F, 0.0F, 1.0F);
+                if (s.flatSlot != null) vc.normal(s.flatSlot.normal(), 0.0F, 0.0F, 1.0F);
                 else vc.normal(0.0F, 1.0F, 0.0F);
             }
+            else if (s.slotLight != null && gui(s) == null) s.slotLight.lit(vc, nx, ny, nz);
             else vc.normal(last.normal(), nx, ny, nz);
         }
         vc.endVertex();
@@ -2242,13 +2240,14 @@ public final class RenderContext {
         State s = st();
         VertexConsumer buffer = modelBuffer(s);
         // a legacy texture matrix (a model's 0-1 UVs mapped onto an atlas sprite by translate and scale in GL_TEXTURE mode) moves the UVs of the boxes
+        if (s.squareSkin != null && s.squareSkin.equals(s.texture)) buffer = new TextureMatrixConsumer(buffer, UPPER_HALF);
         return s.textureMatrix != null && s.texture2d && buffer != DISCARD ? new TextureMatrixConsumer(buffer, s.textureMatrix) : buffer;
     }
 
     private static VertexConsumer modelBuffer(State s) {
         // model boxes count as drawn geometry too (an inventory block handler drawing a TESR model: Thaumcraft's crystals)
         s.quadCount++;
-        MultiBufferSource buffers = buffers(s);
+        MultiBufferSource buffers = orderedBuffers(s);
         // GL_TEXTURE_2D off: the boxes are drawn in the current colour alone. Left on the bound texture they showed whatever was
         // bound last (Advanced Lightsabers' crystals, coloured but with another block's pixels)
         ResourceLocation texture = s.texture2d ? s.texture : WHITE_TEXTURE;
@@ -2256,13 +2255,13 @@ public final class RenderContext {
         // blended models keep their blending, as raw geometry does: Thaumcraft's infusion matrix draws its glowing runes as
         // a second additive cube over the stone one, which drew opaque
         if (s.blend && (!s.texture2d || gui(s) == null)) {
-            if (s.additive && IrisState.compatPack()) {
+            if (s.additive && IrisState.overridingShaders()) {
                 if (IrisState.compatShadowPass()) return DISCARD;
                 return buffers.getBuffer(programmed(s, statedState(s, LegacyRenderTypes.glow(texture, s.additiveAlpha, !s.additiveAlpha || s.depthTest), false)));
             }
             if (s.additiveAlpha) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), false), LegacyFixedFunction.Kind.EYES));
             if (s.additive) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveCutout(texture), false), LegacyFixedFunction.Kind.LIT));
-            if (IrisState.compatPack() && binaryAlphaOverlay(s)) {
+            if (IrisState.overridingShaders() && binaryAlphaOverlay(s)) {
                 // a lamp layer of a few texels drawn as plain alpha shows nothing in vanilla rendering (Doctor Octopus's claw lights:
                 // the eye cube sits inside the claw), but a shader pack's entity pass showed it as a solid red cube on every claw
                 if (TextureAlpha.sparse(texture)) return DISCARD;
@@ -2344,15 +2343,15 @@ public final class RenderContext {
         Frame f = s.frames.peek();
         int no = f == null ? 1 : f.gui != null ? 2 : f.buffers == null ? 3 : s.capture != null ? 4 : s.projection != null ? 5
                 : s.textureMatrix != null ? 6 : s.texGenMask != 0 ? 7 : s.bounds != null ? 8 : s.matrixMode != GL_MODELVIEW ? 9
-                : s.activeUnit != 0 ? 10 : s.immediate.isDrawing() ? 11 : !s.itemBrightness.isEmpty() ? 12 : s.frames.size() > 4 ? 13
+                : s.activeUnit != 0 ? 10 : s.immediate.isDrawing() ? 11 : !s.itemBrightness.isEmpty() || s.slotLight != null ? 12 : s.frames.size() > 4 ? 13
                 : IrisState.compatShadowPass() ? 14 : 0;
         if (no != 0) {
             NOT_ELIGIBLE[no]++;
             return null;
         }
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
-                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
+                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
+                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
 
@@ -2366,7 +2365,7 @@ public final class RenderContext {
         State s = st();
         Frame top = s.frames.peek();
         PoseStack pose = new PoseStack();
-        Frame f = new Frame(null, pose, recorder, top.light, top.overlay, pose.last(), false, top.kind, top.exactDepthState);
+        Frame f = new Frame(null, pose, recorder, top.light, overlay(s, top), pose.last(), false, top.kind, top.exactDepthState);
         BakeRun r = new BakeRun(s, pose, f);
         s.frames.push(f);
         s.bakeColor = 1;
@@ -2476,8 +2475,8 @@ public final class RenderContext {
 
     private static BakeState bakeStateNow(State s, Frame f) {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
-                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
+                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
+                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
 
@@ -2605,7 +2604,14 @@ public final class RenderContext {
         if (s.matrixMode == GL_TEXTURE) {
             s.textureMatrix = new org.joml.Matrix4f(m);
         } else if (s.matrixMode == GL_PROJECTION) {
-            if (beginProjection(s)) setProjection(s, m);
+            if (!beginProjection(s)) return;
+            // also after glPushMatrix, which begins the projection without replacing it; not once the code has set up a model-view of its own
+            if (s.guiDepthShift == 0 && gui(s) != null && !m.equals(s.savedProjection) && s.foldedPose != null && pose(s).last() == s.foldedPose
+                    && LegacyGuiDepth.untouched(s.foldedPose.pose(), s.foldedDepth)) {
+                s.guiDepthShift = LegacyGuiDepth.shift(s.foldedPose.pose());
+                s.foldedPose.pose().translateLocal(0, 0, s.guiDepthShift);
+            }
+            setProjection(s, m);
         } else if (s.projection == null && pose(s) != null && m.equals(new org.joml.Matrix4f())) {
             // glPushMatrix, glLoadIdentity, then glMatrixMode(GL_PROJECTION): the identity belongs to the projection the code is about to
             // start; beginProjection puts it into the pose (the HUD pass sits at a raised depth that a projection of its own would clip)
@@ -2616,6 +2622,29 @@ public final class RenderContext {
             pose(s).last().pose().set(m);
             pose(s).last().normal().identity();
         }
+    }
+
+    /**
+     * {@code EntityRenderer.setupOverlayRendering}: the GUI's projection and model-view again, over a cleared depth buffer, whatever the code did to
+     * the matrices before (a HUD that scaled its own part, or projected with a matrix of its own). As glLoadIdentity did, it replaces the matrices in
+     * place: a later glPopMatrix still pops. Outside a GUI frame there is no GUI pass to return to, and nothing changes.
+     */
+    public static void mcc$setupOverlay() {
+        State s = st();
+        Frame f = s.frames.peek();
+        if (f == null || f.gui == null || !f.isolated || !RenderSystem.isOnRenderThread()) return;
+        GuiMatrices scope = s.guiMatrices.peek();
+        if (scope == null) return;
+        flushBatch(s);
+        if (s.projection != null) setProjection(s, s.savedProjection);
+        PoseStack.Pose top = f.pose.last();
+        top.pose().set(scope.basePose);
+        top.normal().set(scope.baseNormal);
+        // a projection still emulated keeps the modern model-view in the pose; one that was already in force around this frame is in the base pose
+        if (s.projection != null && scope.projection == null) top.pose().mulLocal(s.savedModelView);
+        s.modelIdentityPending = false;
+        s.matrixMode = GL_MODELVIEW;
+        RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, net.minecraft.client.Minecraft.ON_OSX);
     }
 
     /** glMultMatrix, glOrtho and glFrustum (and translate/rotate/scale) in the texture or projection mode; false in the model-view mode. */
@@ -2656,6 +2685,7 @@ public final class RenderContext {
             s.foldedPose.pose().identity();
             s.foldedPose.normal().identity();
         }
+        s.foldedDepth = s.modelIdentityPending ? Float.NaN : s.foldedPose.pose().m32();
         s.modelIdentityPending = false;
         var stack = RenderSystem.getModelViewStack();
         stack.pushPose();
@@ -2670,7 +2700,19 @@ public final class RenderContext {
         } finally {
             s.projection = new org.joml.Matrix4f(m);
             RenderSystem.setProjectionMatrix(s.projection, s.savedSorting);
+            if (s.guiDepthShift != 0 && s.foldedPose != null && m.equals(s.savedProjection)) {
+                // the game's own projection again (an inner glPopMatrix): what is drawn now belongs at the game's depth
+                s.foldedPose.pose().translateLocal(0, 0, -s.guiDepthShift);
+                s.guiDepthShift = 0;
+            }
         }
+    }
+
+    /** The current pose as the modern renderer sees it: without the base model-view a legacy projection still in force put into it. */
+    static org.joml.Matrix4f modernPose() {
+        State s = st();
+        org.joml.Matrix4f m = new org.joml.Matrix4f(pose(s).last().pose());
+        return s.projection == null ? m : LegacyGuiDepth.unfold(m, s.savedModelView, s.guiDepthShift);
     }
 
     /** Puts the modern projection and model-view back (the legacy code popped its projection, or the frame ended). */
@@ -2687,10 +2729,12 @@ public final class RenderContext {
                     RenderSystem.applyModelViewMatrix();
                 } finally {
                     // The folded base may sit below the top pose when legacy code pops projection first.
-                    if (s.foldedPose != null) s.foldedPose.pose().mulLocal(new org.joml.Matrix4f(s.savedModelView).invert());
+                    if (s.foldedPose != null) LegacyGuiDepth.unfold(s.foldedPose.pose(), s.savedModelView, s.guiDepthShift);
                     s.projection = null;
                     s.projectionStack.clear();
                     s.foldedPose = null;
+                    s.guiDepthShift = 0;
+                    s.foldedDepth = Float.NaN;
                 }
             }
         }

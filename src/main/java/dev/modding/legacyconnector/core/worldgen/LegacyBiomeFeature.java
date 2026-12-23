@@ -37,7 +37,7 @@ public class LegacyBiomeFeature extends Feature<NoneFeatureConfiguration> {
                 try {
                     any |= h.decorate(ctx);
                 } catch (RuntimeException | LinkageError e) {
-                    dev.modding.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy biome decoration failed at {}", ctx.origin(), e);
+                    GenerationFailures.report(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "biome decoration", null, ctx.origin().toShortString(), e);
                 }
             }
             return any;

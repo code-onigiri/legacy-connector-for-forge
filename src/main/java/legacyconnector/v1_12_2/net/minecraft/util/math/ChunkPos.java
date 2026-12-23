@@ -85,4 +85,9 @@ public class ChunkPos {
     public int getRegionPositionZ() {
         return z & 31;
     }
+
+    /** 1.8: the middle of the chunk at that height. */
+    public BlockPos getCenterBlock(int y) {
+        return getBlock(8, y, 8);
+    }
 }

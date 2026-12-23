@@ -6,9 +6,14 @@ import java.util.Objects;
 import java.util.List;
 import legacyconnector.v1_12_2.crafttweaker.api.item.IIngredient;
 import legacyconnector.v1_12_2.crafttweaker.api.item.IItemStack;
+import legacyconnector.v1_12_2.crafttweaker.api.item.IngredientStack;
+import legacyconnector.v1_12_2.crafttweaker.api.liquid.ILiquidDefinition;
+import legacyconnector.v1_12_2.crafttweaker.api.liquid.ILiquidStack;
 import legacyconnector.v1_12_2.crafttweaker.api.oredict.IOreDictEntry;
+import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack;
 import net.minecraft.nbt.CompoundTag;
 import dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122;
 
@@ -103,6 +108,26 @@ public final class CraftTweakerMC {
             if (!base.isEmpty()) result.setTag(base);
             return result;
         }
+    }
+
+    private record LiquidValue(FluidStack stack) implements ILiquidStack {
+        @Override public ILiquidDefinition getDefinition() {
+            String name = stack.getFluid().getName();
+            return () -> name;
+        }
+        @Override public Object getInternal() { return stack; }
+        @Override public int getAmount() { return stack.amount; }
+    }
+
+    public static FluidStack getLiquidStack(ILiquidStack value) {
+        if (value == null) return null;
+        Object internal = value.getInternal();
+        if (internal instanceof FluidStack stack) return stack.copy();
+        return null;
+    }
+
+    public static ILiquidStack getILiquidStack(FluidStack stack) {
+        return stack == null ? null : new LiquidValue(stack.copy());
     }
 
     // Early 1.12 registry callbacks can create stacks before the modern registry has their flattened item.

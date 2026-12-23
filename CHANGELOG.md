@@ -1,5 +1,15 @@
 # Changelog / 変更履歴
 
+## Unreleased / 未リリース
+
+### English
+- Backported updates through [Legacy Connector `7a59574d72`](https://github.com/KyleBeep/Legacy-Connector/commit/7a59574d72) for the existing 1.7.10 and 1.12.2 families. Changes include dimension travel, entity data persistence, 1.12.2 advancements and JEI recipe transfer.
+- Added limits for legacy network data and a Java deserialization filter. See [CONFIG.md](CONFIG.md) for `legacy.deserializationFilter`.
+
+### 日本語
+- [本家 `7a59574d72`](https://github.com/KyleBeep/Legacy-Connector/commit/7a59574d72) までの更新から、既存の 1.7.10 系・1.12.2 系向けにディメンション移動、エンティティデータの保存、1.12.2 の進捗や JEI のレシピ転送などを移植しました。
+- 旧 MOD の通信データにサイズ制限を設け、Java のデシリアライズにフィルターを追加しました。設定は [CONFIG.md](CONFIG.md) の `legacy.deserializationFilter` を参照してください。
+
 ## 0.6.0-forge1.20.1-0.2.9-alpha
 
 ### English

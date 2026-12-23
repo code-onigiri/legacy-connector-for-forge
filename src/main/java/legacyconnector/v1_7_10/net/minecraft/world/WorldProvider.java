@@ -359,7 +359,7 @@ public class WorldProvider {
 
     /** Forge: whether hostile and peaceful mobs spawn naturally in this dimension (it also stops the spawner of a matching world). */
     public void setAllowedSpawnTypes(boolean allowHostile, boolean allowPeaceful) {
-        if (worldObj != null) worldObj.setAllowedSpawnTypes(allowHostile, allowPeaceful);
+        if (worldObj != null) worldObj.mcc$applySpawnTypes(allowHostile, allowPeaceful);
     }
 
     /** Forge: whether a player may be placed here at the column (the overworld wants grass on top). */
@@ -390,5 +390,14 @@ public class WorldProvider {
     /** Forge: the dimension a player who dies here respawns in (the overworld). */
     public int getRespawnDimension(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP player) {
         return 0;
+    }
+
+    /** Phantom field {@code unnatural} (1.0 and 1.1 {@code isAlternateDimension}): true in dimensions without a day, where beds, clocks and compasses do not work. */
+    public static boolean mcc$get$mcc125$unnatural(WorldProvider p) {
+        return !p.isSurfaceWorld();
+    }
+
+    /** Dropped: a mod's own dimension that sets it is still judged by its isSurfaceWorld(). */
+    public static void mcc$set$mcc125$unnatural(WorldProvider p, boolean v) {
     }
 }

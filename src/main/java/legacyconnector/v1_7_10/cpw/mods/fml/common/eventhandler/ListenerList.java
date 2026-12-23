@@ -1,5 +1,8 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,6 +12,15 @@ import java.util.List;
  * (OpenBlocks dumps the death-drop handlers to find out who takes a player's items).
  */
 public class ListenerList {
+    private static final MethodHandle INVOKE;
+    static {
+        try {
+            INVOKE = MethodHandles.lookup().findVirtual(IEventListener.class, "invoke", MethodType.methodType(void.class, Event.class));
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
     private final Class<? extends Event> eventType;
 
     public ListenerList() {
@@ -35,18 +47,24 @@ public class ListenerList {
                 out.add(p);
                 current = p;
             }
-            out.add(new ASMEventHandler(view, p));
+            out.add(view.owner() instanceof IEventListener direct ? direct : new ASMEventHandler(view, p));
         }
         return out.toArray(new IEventListener[0]);
     }
 
-    /** Listeners are registered through {@link EventBus#register}; direct additions are not supported. */
+    /** A listener added to this event on bus {@code id} directly, as Forge's own list took it; posted in its priority's place. */
     public void register(int id, EventPriority priority, IEventListener listener) {
+        EventBus bus = EventBus.mcc$byId(id);
+        if (bus != null) bus.mcc$registerDirect(listener, eventType, 4 - priority.ordinal(), INVOKE.bindTo(listener));
     }
 
     public void unregister(int id, IEventListener listener) {
+        EventBus bus = EventBus.mcc$byId(id);
+        if (bus != null) bus.mcc$unregisterDirect(listener, eventType);
     }
 
     public static void unregisterAll(int id, IEventListener listener) {
+        EventBus bus = EventBus.mcc$byId(id);
+        if (bus != null) bus.unregister(listener);
     }
 }

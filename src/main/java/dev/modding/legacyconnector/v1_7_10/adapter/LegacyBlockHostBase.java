@@ -146,11 +146,7 @@ public interface LegacyBlockHostBase {
 
     VoxelShape mcc$super$getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context);
 
-    void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation);
-
     float mcc$super$getFriction(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.Entity entity);
-
-    float mcc$super$getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion);
 
     int mcc$super$getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction direction);
 
@@ -166,13 +162,19 @@ public interface LegacyBlockHostBase {
 
     void mcc$super$onBlockExploded(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.Explosion explosion);
 
+    float mcc$super$getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion);
+
     boolean mcc$super$canDropFromExplosion(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion);
 
     int mcc$super$getExpDrop(BlockState state, LevelReader level, RandomSource randomSource, BlockPos pos, int fortuneLevel, int silkTouchLevel);
 
     boolean mcc$super$canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @javax.annotation.Nullable Direction direction);
 
+    boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, Direction direction);
+
     BlockState mcc$super$rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation);
+
+    void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation);
 
     float mcc$super$getEnchantPowerBonus(BlockState state, LevelReader level, BlockPos pos);
 

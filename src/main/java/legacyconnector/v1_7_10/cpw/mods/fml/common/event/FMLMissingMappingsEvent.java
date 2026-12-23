@@ -11,8 +11,8 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /**
- * A world saved with ids that no longer exist. Ids are not persisted by number here, so nothing is ever missing and the
- * event normally carries no mappings; mods that handle it (Railcraft, BuildCraft, Thermal Expansion) see an empty list.
+ * A world saved with names its mods do not register any more, posted by {@code core/MissingContent}. Ids are not persisted by number here:
+ * {@code id} is only a running number.
  * The structure is the legacy one (mappings by mod id, each with an action and a remap target) so mods that build the
  * event themselves (BuildCraft's blueprint mapping registry) work.
  */

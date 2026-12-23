@@ -57,4 +57,12 @@ public class FlatLayerInfo {
         if (meta > 0) s = s + ":" + meta;
         return s;
     }
+
+    /** The same layer with another thickness. */
+    FlatLayerInfo mcc$withCount(int count) {
+        FlatLayerInfo out = new FlatLayerInfo(version, count, null);
+        out.layerMaterial = layerMaterial;
+        out.layerMinimumY = layerMinimumY;
+        return out;
+    }
 }

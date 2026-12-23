@@ -19,4 +19,10 @@ public class GuiIngameForge extends GuiIngame {
     public static boolean renderObjective = true;
     public static boolean renderHealthMount = true;
     public static boolean renderJumpBar = true;
+
+    public legacyconnector.v1_7_10.net.minecraft.client.gui.ScaledResolution getResolution() {
+        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        return new legacyconnector.v1_7_10.net.minecraft.client.gui.ScaledResolution(
+                (legacyconnector.v1_7_10.net.minecraft.client.Minecraft) null, window.getWidth(), window.getHeight());
+    }
 }

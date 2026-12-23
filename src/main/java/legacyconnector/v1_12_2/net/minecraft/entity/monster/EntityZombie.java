@@ -135,6 +135,65 @@ public class EntityZombie extends EntityMob {
         setSize(0.6F * size, 1.95F * size);
     }
 
+    // ------------------------------------------------------------------ 1.8 to 1.10: the villager zombie was a value of this class
+
+    /** 1.8 to 1.10: whether this is a zombie villager. */
+    public boolean isVillager() {
+        var z = mcc$zombie();
+        if (z != null && !mcc$hosted()) return dev.modding.legacyconnector.core.EntityKinds.typeOf(z) == net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER;
+        Integer type = dataManager.get(VILLAGER_TYPE);
+        return type != null && type > 0;
+    }
+
+    /** 1.8: makes it a zombie villager of any profession, or a plain zombie. */
+    public void setVillager(boolean villager) {
+        if (villager != isVillager()) mcc$setVillager(villager, -1);
+    }
+
+    /** 1.9: makes it a zombie villager of that profession (1.12's ids 0 to 5). */
+    public void setVillagerType(int profession) {
+        mcc$setVillager(true, profession);
+    }
+
+    /** 1.9 and 1.10, Forge: the same with the profession itself; null for a plain zombie. */
+    public void setVillagerType(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession profession) {
+        mcc$setVillager(profession != null, legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getId(profession));
+    }
+
+    /** 1.9: the profession's id. */
+    public int getVillagerType() {
+        if (mcc$entity instanceof net.minecraft.world.entity.monster.ZombieVillager v && !mcc$hosted()) {
+            return legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager.mcc$legacyProfession(v.getVillagerData().getProfession());
+        }
+        Integer type = dataManager.get(VILLAGER_TYPE);
+        return type == null ? 0 : Math.max(type - 1, 0);
+    }
+
+    /** 1.9 and 1.10, Forge: the profession, null for a plain zombie. */
+    public legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession getVillagerTypeForge() {
+        return isVillager() ? legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(getVillagerType()) : null;
+    }
+
+    private void mcc$setVillager(boolean villager, int profession) {
+        var z = mcc$zombie();
+        if (z == null || mcc$hosted()) {
+            dataManager.set(VILLAGER_TYPE, villager ? Math.max(profession, 0) + 1 : 0);
+            return;
+        }
+        dev.modding.legacyconnector.core.EntityKinds.become(z, villager ? net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER
+                : net.minecraft.world.entity.EntityType.ZOMBIE, e -> {
+            if (e != mcc$entity) dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this, e);
+            if (profession >= 0 && e instanceof net.minecraft.world.entity.monster.ZombieVillager v) {
+                v.setVillagerData(v.getVillagerData().setProfession(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager.mcc$modernProfession(profession)));
+            }
+        });
+    }
+
+    /** 1.8 to 1.10 (and 1.12's zombie villager): whether it is being cured. */
+    public boolean isConverting() {
+        return mcc$entity instanceof net.minecraft.world.entity.monster.ZombieVillager v && !mcc$hosted() && v.isConverting();
+    }
+
     @Override
     protected int getExperiencePoints(EntityPlayer player) {
         if (isChild()) experienceValue = (int) (experienceValue * 2.5F);

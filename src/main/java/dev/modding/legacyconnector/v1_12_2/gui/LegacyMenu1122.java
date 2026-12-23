@@ -81,6 +81,11 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         }
     }
 
+    /** Whether the mod's container handles slot clicks itself ({@code slotClick} overridden). */
+    public boolean mcc$handlesClicks() {
+        return overridesSlotClick;
+    }
+
     public Container legacy() {
         return legacy;
     }

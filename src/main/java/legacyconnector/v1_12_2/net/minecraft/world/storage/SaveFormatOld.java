@@ -140,6 +140,15 @@ public class SaveFormatOld implements ISaveFormat {
         return false;
     }
 
+    /**
+     * Converts an old-format world. The worlds the game lists are never old-format ({@link #isOldMapFormat} is false: 1.21.1 upgrades Anvil
+     * worlds itself and cannot read McRegion ones), so there is nothing to convert, as 1.12.2 answered for an Anvil world.
+     */
+    @Override
+    public boolean convertMapFormat(String filename, legacyconnector.v1_12_2.net.minecraft.util.IProgressUpdate progressCallback) {
+        return false;
+    }
+
     @Override
     public boolean canLoadWorld(String folderName) {
         return new File(savesDirectory, folderName).isDirectory();

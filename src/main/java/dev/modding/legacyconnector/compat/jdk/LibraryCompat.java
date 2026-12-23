@@ -18,6 +18,62 @@ public final class LibraryCompat {
         GL20.glShaderSource(shader, new String(bytes, StandardCharsets.UTF_8));
     }
 
+    /** LWJGL 2's {@code LWJGLUtil.getPlatform()}: 1 Linux (and other Unixes), 2 macOS, 3 Windows. */
+    public static int lwjglPlatform() {
+        String os = System.getProperty("os.name", "");
+        return os.startsWith("Windows") ? 3 : os.startsWith("Mac OS X") || os.startsWith("Darwin") ? 2 : 1;
+    }
+
+    public static String lwjglPlatformName() {
+        return switch (lwjglPlatform()) {
+            case 3 -> "windows";
+            case 2 -> "macosx";
+            default -> "linux";
+        };
+    }
+
+    /** LWJGL 2's check of a GL function pointer. */
+    public static void checkFunctionAddress(long pointer) {
+        if (pointer == 0L) throw new IllegalStateException("Function is not supported");
+    }
+
+    public static void checkDirect(java.nio.ByteBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.ShortBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.CharBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.IntBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.LongBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.FloatBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    public static void checkDirect(java.nio.DoubleBuffer buffer) {
+        requireDirect(buffer.isDirect());
+    }
+
+    private static void requireDirect(boolean direct) {
+        if (!direct) throw new IllegalArgumentException("Buffer is not direct");
+    }
+
+    /** A JOML older than the game's could take the first three components of a {@code Vector4d}. */
+    public static org.joml.Vector3d set(org.joml.Vector3d vector, org.joml.Vector4dc from) {
+        return vector.set(from.x(), from.y(), from.z());
+    }
+
     public static boolean isComplete(GameProfile profile) {
         return profile.getId() != null && profile.getName() != null && !profile.getName().isBlank();
     }
@@ -197,5 +253,10 @@ public final class LibraryCompat {
     /** LWJGL 2's {@code PointerBuffer.getBuffer()}: the buffer's memory as bytes (LWJGL 3 has no such accessor). */
     public static ByteBuffer pointerBufferGetBuffer(org.lwjgl.PointerBuffer buffer) {
         return org.lwjgl.system.MemoryUtil.memByteBuffer(buffer.address(), buffer.capacity() * org.lwjgl.system.Pointer.POINTER_SIZE);
+    }
+
+    /** Gson's {@code new LinkedTreeMap(comparator)}, which accepted null values. */
+    public static <K, V> com.google.gson.internal.LinkedTreeMap<K, V> linkedTreeMap(java.util.Comparator<? super K> comparator) {
+        return new com.google.gson.internal.LinkedTreeMap<>(comparator, true);
     }
 }

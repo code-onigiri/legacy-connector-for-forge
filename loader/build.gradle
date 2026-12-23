@@ -95,6 +95,7 @@ dependencies {
     testRuntimeOnly "com.google.guava:guava:31.1-jre"
     testRuntimeOnly "it.unimi.dsi:fastutil:8.5.9"
     testRuntimeOnly "org.apache.commons:commons-lang3:3.12.0"
+    testRuntimeOnly "com.mojang:logging:1.2.7"
 }
 
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath

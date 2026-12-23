@@ -106,6 +106,11 @@ public class PlayerInteractEvent extends PlayerEvent {
             this.hitVec = hitVec;
         }
 
+        /** 1.9 and 1.10's form, with the held stack. */
+        public RightClickBlock(EntityPlayer player, EnumHand hand, ItemStack stack, BlockPos pos, EnumFacing face, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d hitVec) {
+            this(player, hand, pos, face, hitVec);
+        }
+
         public legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d getHitVec() {
             return hitVec;
         }

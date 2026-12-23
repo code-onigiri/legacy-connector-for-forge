@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
  * are legal.
  */
 public class LegacyWorldGenFeature extends Feature<NoneFeatureConfiguration> {
-    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Implemented by each legacy family's world generator bridge. */
     public interface Decorator {
@@ -70,12 +69,7 @@ public class LegacyWorldGenFeature extends Feature<NoneFeatureConfiguration> {
                 try {
                     d.decorate(level, chunkX, chunkZ, level.getSeed());
                 } catch (RuntimeException | LinkageError e) {
-                    int n = FAILURES.incrementAndGet();
-                    if (n <= 3) {
-                        dev.modding.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy world generator failed in chunk {},{}", chunkX, chunkZ, e);
-                    } else if (n % 200 == 0) {
-                        dev.modding.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy world generators failed {} times so far (last: {})", n, e.toString());
-                    }
+                    GenerationFailures.report(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "chunk decoration", null, "chunk " + chunkX + "," + chunkZ, e);
                 }
             }
             return true;

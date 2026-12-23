@@ -34,6 +34,12 @@ public final class VillageSelfTest {
             log.info("VILLAGE TEST SUMMARY: 0 villages, 0 legacy pieces, 0 blocks of mods in them, 0 overlapping, 0 away from a street, 0 vanilla buildings (skipped: no legacy village handler registered)");
             return;
         }
+        for (var h : dev.modding.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+            if (dev.modding.legacyconnector.v1_7_10.bridge.LegacyVillageAdditions.buildsVanillaPiece(h)) {
+                log.info("VILLAGE TEST: handler {} adds vanilla's own piece {}: the modern village keeps its own layout, so it builds nothing and the test does not wait for it",
+                        h.getClass().getName(), h.getComponentClass().getSimpleName());
+            }
+        }
         ServerLevel level = server.overworld();
         BlockPos found = level.findNearestMapStructure(StructureTags.VILLAGE, level.getSharedSpawnPos(), 60, false);
         if (found == null) {
@@ -176,10 +182,15 @@ public final class VillageSelfTest {
                 villages, pieces, modBlocks, overlaps, streetless, vanillaPieces);
     }
 
-    /** The registered village creation handlers none of whose buildings is among the elements seen so far. */
+    /**
+     * The registered village creation handlers none of whose buildings is among the elements seen so far. Handlers that add one of vanilla's
+     * own 1.7.10 pieces are left out: the layer does not add those to the modern village ({@code LegacyVillageAdditions.buildsVanillaPiece}),
+     * so waiting for them only visits the most villages every time.
+     */
     private static java.util.List<String> missing(java.util.Set<String> built) {
         java.util.List<String> out = new java.util.ArrayList<>();
         for (var h : dev.modding.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+            if (dev.modding.legacyconnector.v1_7_10.bridge.LegacyVillageAdditions.buildsVanillaPiece(h)) continue;
             String key = dev.modding.legacyconnector.v1_7_10.bridge.LegacyVillagePoolElement.key(h);
             boolean seen = false;
             for (String e : built) if (e.contains("[" + key + " in ")) seen = true;

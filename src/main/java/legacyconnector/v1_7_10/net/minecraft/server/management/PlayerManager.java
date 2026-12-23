@@ -123,10 +123,21 @@ public class PlayerManager {
             if (chunk != null) holder.broadcastChanges(chunk);
         }
 
+        /** Sends the chunk to a player whose own view does not hold it and keeps it up to date there (a camera far away); the view's own chunks are the game's. */
         public void addPlayer(EntityPlayerMP player) {
+            var here = mcc$here(player);
+            if (here != null) dev.modding.legacyconnector.core.ExtraChunkTracking.watch(level.getChunkSource().chunkMap, here, new ChunkPos(chunkX, chunkZ));
         }
 
+        /** Takes a chunk of {@link #addPlayer} back; a chunk of the player's own view stays. */
         public void removePlayer(EntityPlayerMP player) {
+            var here = mcc$here(player);
+            if (here != null) dev.modding.legacyconnector.core.ExtraChunkTracking.unwatch(level.getChunkSource().chunkMap, here, new ChunkPos(chunkX, chunkZ));
+        }
+
+        private net.minecraft.server.level.ServerPlayer mcc$here(EntityPlayerMP player) {
+            var here = player == null ? null : player.mcc$serverPlayer();
+            return here != null && here.connection != null && here.level() == level ? here : null;
         }
 
         public void processChunk() {

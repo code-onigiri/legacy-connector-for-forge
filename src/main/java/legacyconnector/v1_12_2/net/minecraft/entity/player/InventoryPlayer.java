@@ -272,6 +272,27 @@ public class InventoryPlayer implements IInventory {
                 && a.getCount() < getInventoryStackLimit();
     }
 
+    /** 1.8: whether any slot holds the item. */
+    public boolean hasItem(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack s = getStackInSlot(i);
+            if (s != null && !s.isEmpty() && s.getItem() == item) return true;
+        }
+        return false;
+    }
+
+    /** 1.8: takes one of the item from the first slot that has it. */
+    public boolean consumeInventoryItem(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack s = getStackInSlot(i);
+            if (s != null && !s.isEmpty() && s.getItem() == item) {
+                decrStackSize(i, 1);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasItemStack(ItemStack stack) {
         if (mcc$own != null) {
             if (stack == null || stack.isEmpty()) return false;

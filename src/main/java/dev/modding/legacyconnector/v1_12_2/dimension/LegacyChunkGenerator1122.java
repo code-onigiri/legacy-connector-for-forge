@@ -35,14 +35,13 @@ import org.slf4j.LoggerFactory;
  * structures and ores from {@code populate} plus the mods' {@code IWorldGenerator}s, run on the generation region (the mod's world
  * object writes into the region on that thread, see {@code World.mcc$enterRegion}).
  */
-public class LegacyChunkGenerator1122 extends ChunkGenerator {
+public class LegacyChunkGenerator1122 extends ChunkGenerator implements dev.modding.legacyconnector.core.worldgen.LegacyPopulation {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
     public static final Codec<LegacyChunkGenerator1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("dimension").forGetter(g -> g.dimension),
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource),
             Codec.STRING.optionalFieldOf("world_type", "").forGetter(g -> g.worldType)).apply(i, LegacyChunkGenerator1122::new));
 
-    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
     private final int dimension;
     /** Name of the legacy world type this generator is the overworld of ("" for a mod dimension; then {@code dimension} is its id, else 0). */
     private final String worldType;
@@ -108,14 +107,14 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
      * build their terrain in parallel on the generation threads (C2ME's or the game's). A 1.12 generator keeps most of its working state
      * (random, noise buffers, carvers, structure maps) in its own fields, but mods also keep per-chunk state on shared objects (biomes
      * are singletons: the Betweenlands' biome generators hold their noise and the chunk's biome grid), and then two instances at once
-     * build wrong terrain. So a dimension earns lanes: {@link #lanesCheck} builds test chunks on one instance and again on several at
-     * once, and lanes are used only when every chunk comes out the same. Lanes only ever run beside each other (the read side of
+     * build wrong terrain. So a dimension earns lanes: {@link LaneCheck} builds test chunks on one instance and again on several at once,
+     * and lanes are used only when every chunk comes out the same. Until then the first instance builds everything. Lanes only ever run beside each other (the read side of
      * {@link #order}); the first instance's terrain, population and structure replay take the write side, so they never overlap a lane.
      * The first instance keeps population: it replays each lane chunk's structure starts through {@code recreateStructures}, the hook 1.12
      * itself runs for chunks loaded from disk, so its {@code populate} places the same structure pieces as when it built every chunk.
      */
     private final java.util.concurrent.locks.ReentrantReadWriteLock order = new java.util.concurrent.locks.ReentrantReadWriteLock(true);
-    /** 0: not checked, 1: checking, 2: lanes on, 3: lanes off. */
+    /** 0: not checked, 1: checking (the first instance builds everything), 2: lanes on, 3: lanes off. */
     private volatile int lanesChecked;
     private static final int LANES;
     static {
@@ -135,8 +134,8 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
     private IChunkGenerator borrowLane(IChunkGenerator first) {
         if (lanesOff || LANES <= 1) return null;
         if (lanesChecked != 2) {
-            if (lanesChecked == 0) lanesCheck(first);
-            if (lanesChecked != 2) return null;
+            if (lanesChecked == 0) startLaneCheck(first);
+            return null;
         }
         IChunkGenerator lane = idleLanes.poll();
         if (lane != null) return lane;
@@ -145,10 +144,13 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
             return null;
         }
         IChunkGenerator made;
+        order.writeLock().lock(); // never beside a slice of the lane check, or another instance at work
         try {
             made = create(false);
         } catch (RuntimeException | LinkageError e) {
             made = null;
+        } finally {
+            order.writeLock().unlock();
         }
         // a provider that hands out its one generator (or another kind) cannot have lanes: everything stays on the first instance
         if (made == null || made == first || made.getClass() != first.getClass()) {
@@ -159,80 +161,160 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         return made;
     }
 
+    /** Work the lane check may do in one session, in milliseconds: a generator too slow for it stays on one instance. */
+    private static final long LANE_CHECK_LIMIT = 60_000;
+    /** This long without a chunk wanted from this generator counts as a quiet moment, in nanoseconds. */
+    private static final long QUIET = 250_000_000L;
+    /** One slice of a lane check at a time over all dimensions: two dimensions of one mod may share state that lanes of one do not. */
+    private static final java.util.concurrent.locks.ReentrantLock LANE_CHECKS = new java.util.concurrent.locks.ReentrantLock();
+    /** Chunks being built or decorated now, or waiting for it. */
+    private final java.util.concurrent.atomic.AtomicInteger wanted = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile long lastWanted = System.nanoTime();
+    private volatile LaneCheck laneCheck;
+
+    private void chunkDone() {
+        lastWanted = System.nanoTime();
+        wanted.decrementAndGet();
+    }
+
+    private boolean quiet() {
+        return wanted.get() == 0 && System.nanoTime() - lastWanted > QUIET;
+    }
+
+    private synchronized void startLaneCheck(IChunkGenerator first) {
+        if (lanesChecked != 0 || first != legacy || attached == null) return;
+        lanesChecked = 1;
+        LaneCheck check = laneCheck = new LaneCheck(first, attached);
+        Thread t = new Thread(check, "Legacy Connector terrain lane check");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        t.start();
+    }
+
     /**
-     * Whether this dimension's generator builds the same terrain on several instances at once: 64 chunks far from anything (structure
-     * starts there are the same ones the world would find) on one instance, then twice on {@code min(LANES, 8)} instances from as many
-     * threads. Runs once, holding the write side of {@link #order}: no real chunk is built while it runs.
+     * Finds out whether this dimension may use lanes, on its own thread, without keeping a chunk waiting: the answer of earlier sessions
+     * when nothing it depends on has changed ({@code TerrainLaneKey}), and {@code TerrainLaneCheck} in moments when no chunk of this
+     * generator is wanted, each slice alone under the write side of {@link #order}. A kept yes is checked again in the background until
+     * enough sessions agree; a check that says no takes the lanes away.
      */
-    private void lanesCheck(IChunkGenerator first) {
-        synchronized (this) {
-            if (lanesChecked != 0) return;
-            lanesChecked = 1;
+    private final class LaneCheck implements Runnable, dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Gate {
+        private final IChunkGenerator first;
+        private final net.minecraft.server.level.ServerLevel level;
+        volatile boolean cancelled;
+
+        LaneCheck(IChunkGenerator first, net.minecraft.server.level.ServerLevel level) {
+            this.first = first;
+            this.level = level;
         }
-        boolean same = false;
-        String why = "";
-        long t0 = System.nanoTime();
-        order.writeLock().lock();
-        try {
-            int threads = Math.max(2, Math.min(LANES, 8));
-            int[][] chunks = new int[64][];
-            for (int i = 0; i < 64; i++) chunks[i] = new int[] {187_500 + (i % 8) * 3, -187_500 + (i / 8) * 3};
-            IChunkGenerator reference = create(false);
-            if (reference == null || reference == first || reference.getClass() != first.getClass()) {
-                why = "its world provider gives no second chunk generator";
-            } else {
-                int[] want = new int[64];
-                for (int i = 0; i < 64; i++) want[i] = terrainHash(reference.generateChunk(chunks[i][0], chunks[i][1]));
-                same = true;
-                for (int round = 0; round < 2 && same; round++) {
-                    IChunkGenerator[] gens = new IChunkGenerator[threads];
-                    for (int k = 0; k < threads; k++) gens[k] = create(false);
-                    int[] got = new int[64];
-                    Throwable[] failed = new Throwable[1];
-                    Thread[] workers = new Thread[threads];
-                    for (int k = 0; k < threads; k++) {
-                        final int lane = k;
-                        workers[k] = new Thread(() -> {
-                            try {
-                                for (int i = 63 - lane; i >= 0; i -= threads) got[i] = terrainHash(gens[lane].generateChunk(chunks[i][0], chunks[i][1]));
-                            } catch (Throwable e) {
-                                failed[0] = e;
-                            }
-                        }, "Legacy Connector terrain lane check");
-                        workers[k].start();
-                    }
-                    for (Thread w : workers) w.join();
-                    if (failed[0] != null) {
-                        same = false;
-                        why = "a test chunk failed on a lane: " + failed[0];
-                    } else {
-                        int differ = 0;
-                        for (int i = 0; i < 64; i++) if (got[i] != want[i]) differ++;
-                        if (differ > 0) {
-                            same = false;
-                            why = differ + " of 64 test chunks came out different when built at once (the generator shares state between instances)";
+
+        private boolean over() {
+            var server = level.getServer();
+            return cancelled || !server.isRunning() || net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != server
+                    || server.getLevel(level.dimension()) != level;
+        }
+
+        @Override
+        public boolean enter() throws InterruptedException {
+            while (!over()) {
+                if (quiet()) {
+                    LANE_CHECKS.lock();
+                    order.writeLock().lock();
+                    if (quiet() && !over()) return true;
+                    leave();
+                }
+                Thread.sleep(50);
+            }
+            return false;
+        }
+
+        @Override
+        public void leave() {
+            order.writeLock().unlock();
+            LANE_CHECKS.unlock();
+        }
+
+        /** Null when something the answer depends on cannot be read: then nothing is kept and nothing kept is used. */
+        private String key() {
+            try {
+                World world = WorldBridge1122.wrap(level);
+                return dev.modding.legacyconnector.core.worldgen.TerrainLaneKey.ofWorld(level).add("dimension", dimension).add("world type", worldType)
+                        .add("generator", first.getClass().getName()).add("provider", World.mcc$get$provider(world).getClass().getName())
+                        .add("options", world.getWorldInfo().getGeneratorOptions()).add("lanes", LANES).hex();
+            } catch (java.io.IOException | RuntimeException | LinkageError e) {
+                LOG.debug("1.12.2 dimension {}: no key for a kept terrain lane answer", dimension, e);
+                return null;
+            }
+        }
+
+        /** Sets the state unless the generator was made again meanwhile. */
+        private boolean set(boolean lanes) {
+            synchronized (LegacyChunkGenerator1122.this) {
+                if (cancelled) return false;
+                if (!lanes) lanesOff = true;
+                lanesChecked = lanes ? 2 : 3;
+                return true;
+            }
+        }
+
+        @Override
+        public void run() {
+            try {
+                check();
+            } catch (RuntimeException | LinkageError e) {
+                if (set(false)) LOG.warn("1.12.2 dimension {}: terrain is built by one generator instance: the check failed", dimension, e);
+            }
+        }
+
+        private void check() {
+            var answers = new dev.modding.legacyconnector.core.worldgen.TerrainLaneAnswers(
+                    net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve(".legacyconnector").resolve("terrain-lanes"),
+                    level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize() + " " + level.dimension().location());
+            String key = key();
+            var kept = answers.read(key);
+            if (kept != null) {
+                if (!set(kept.yes())) return;
+                if (kept.yes()) LOG.info("1.12.2 dimension {}: terrain is built by up to {} generator instances at once (checked in {} earlier session(s))", dimension, LANES, kept.sessions());
+                else LOG.info("1.12.2 dimension {}: terrain is built by one generator instance: an earlier session found that its instances share state", dimension);
+                if (kept.settled()) return;
+            }
+            var outcome = new dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck<>(first,
+                    new dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Generators<IChunkGenerator>() {
+                        @Override
+                        public IChunkGenerator create() {
+                            return LegacyChunkGenerator1122.this.create(false);
                         }
+
+                        @Override
+                        public int build(IChunkGenerator generator, int chunkX, int chunkZ) {
+                            return terrainHash(generator.generateChunk(chunkX, chunkZ));
+                        }
+                    }, Math.min(LANES, 8), LANE_CHECK_LIMIT).run(this);
+            var answer = outcome.answer();
+            if (answer == dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Answer.CANCELLED || over()) return;
+            boolean same = answer == dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Answer.SAME;
+            // a kept yes outlives a check that ran out of time, nothing else
+            if (kept != null && answer == dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Answer.TOO_SLOW) return;
+            if (!set(same)) return;
+            if (same) {
+                LOG.info("1.12.2 dimension {}: terrain is built by up to {} generator instances at once (checked in {} ms of quiet moments, at most {} ms at a time)",
+                        dimension, LANES, outcome.workMillis(), outcome.longestMillis());
+            } else {
+                LOG.info("1.12.2 dimension {}: terrain is built by one generator instance: {} (after {} ms of quiet moments, at most {} ms at a time)",
+                        dimension, outcome.why(), outcome.workMillis(), outcome.longestMillis());
+            }
+            try {
+                if (same || answer == dev.modding.legacyconnector.core.worldgen.TerrainLaneCheck.Answer.DIFFERENT) {
+                    // a config file changed while the check ran: it is not known which one the generators saw
+                    if (key != null && key.equals(key())) {
+                        answers.write(key, new dev.modding.legacyconnector.core.worldgen.TerrainLaneAnswers.Answer(same, same ? (kept == null ? 1 : kept.sessions() + 1) : 0));
+                        return;
                     }
                 }
+                if (!same) answers.forget();
+            } catch (java.io.IOException e) {
+                LOG.warn("1.12.2 dimension {}: the terrain lane answer could not be kept in {}: {}", dimension, answers.file(), e.toString());
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            why = "interrupted";
-            same = false;
-        } catch (RuntimeException | LinkageError e) {
-            why = "the check failed: " + e;
-            same = false;
-        } finally {
-            order.writeLock().unlock();
         }
-        if (same) {
-            LOG.info("1.12.2 dimension {}: terrain is built by up to {} generator instances at once (checked in {} ms)", dimension, LANES,
-                    (System.nanoTime() - t0) / 1_000_000);
-        } else {
-            lanesOff = true;
-            LOG.info("1.12.2 dimension {}: terrain is built by one generator instance: {}", dimension, why);
-        }
-        lanesChecked = same ? 2 : 3;
     }
 
     private static int terrainHash(Chunk chunk) {
@@ -260,6 +342,60 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         return legacy();
     }
 
+    private static final ThreadLocal<Boolean> LOCATING = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /** The mod generator's own answer to {@code getNearestStructurePos}; null when it has none, or asks the game itself while it answers. */
+    public legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos mcc$nearestStructure(World world, String name,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, boolean findUnexplored) {
+        if (LOCATING.get() || name == null || pos == null) return null;
+        IChunkGenerator generator = legacy();
+        if (generator == null) return null;
+        LOCATING.set(Boolean.TRUE);
+        try {
+            return dev.modding.legacyconnector.core.worldgen.LegacySearches.run(generator, name, pos.getX(), pos.getZ(), !findUnexplored,
+                    () -> generator.getNearestStructurePos(world, name, pos, findUnexplored));
+        } catch (RuntimeException | LinkageError e) {
+            dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("legacy getNearestStructurePos", generator, e);
+            return null;
+        } finally {
+            LOCATING.set(Boolean.FALSE);
+        }
+    }
+
+    /**
+     * Eyes of ender, explorer maps and {@code /locate} for vanilla structures: 1.12.2 asked the dimension's generator by name ("Stronghold", "Village"...). What the mod's
+     * generator does not find is looked for by the modern game, like every other structure.
+     */
+    @Override
+    public com.mojang.datafixers.util.Pair<BlockPos, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> findNearestMapStructure(
+            net.minecraft.server.level.ServerLevel level, net.minecraft.core.HolderSet<net.minecraft.world.level.levelgen.structure.Structure> structures, BlockPos pos,
+            int radius, boolean skipKnown) {
+        if (LOCATING.get()) return super.findNearestMapStructure(level, structures, pos, radius, skipKnown);
+        java.util.Map<String, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> byName = new java.util.LinkedHashMap<>();
+        for (var holder : structures) {
+            String name = holder.unwrapKey().map(k -> dev.modding.legacyconnector.v1_12_2.bridge.Structures1122.nameOf(k.location())).orElse(null);
+            if (name != null) byName.putIfAbsent(name, holder);
+        }
+        com.mojang.datafixers.util.Pair<BlockPos, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> best = null;
+        if (!byName.isEmpty()) {
+            World world = WorldBridge1122.wrap(level);
+            var from = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos);
+            for (var entry : byName.entrySet()) {
+                var at = mcc$nearestStructure(world, entry.getKey(), from, skipKnown);
+                if (at != null && (best == null || at.mcc$modern().distSqr(pos) < best.getFirst().distSqr(pos))) {
+                    best = com.mojang.datafixers.util.Pair.of(at.mcc$modern(), entry.getValue());
+                }
+            }
+        }
+        if (best == null) return super.findNearestMapStructure(level, structures, pos, radius, skipKnown);
+        var others = structures.stream().filter(h -> h.unwrapKey().map(k -> dev.modding.legacyconnector.v1_12_2.bridge.Structures1122.nameOf(k.location())).isEmpty()).toList();
+        if (!others.isEmpty()) {
+            var other = super.findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(others), pos, radius, skipKnown);
+            if (other != null && other.getFirst().distSqr(pos) < best.getFirst().distSqr(pos)) best = other;
+        }
+        return best;
+    }
+
     /** The mod's chunk generator (created once, from the provider of the dimension's level). */
     private synchronized IChunkGenerator legacy() {
         if (legacy == null && !failed) {
@@ -269,6 +405,7 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                 try {
                     World world = WorldBridge1122.wrap(level);
                     legacy = World.mcc$get$provider(world).createChunkGenerator();
+                    attached = level;
                     if (legacy == null) {
                         LOG.warn("The world provider of 1.12.2 dimension {} has no chunk generator", dimension);
                         failed = true;
@@ -314,7 +451,6 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                         order.readLock().unlock();
                         idleLanes.add(lane);
                     }
-                    // the first instance learns the chunk's structure starts, as for a chunk loaded from disk (its populate places them)
                     if (generated != null) {
                         order.writeLock().lock();
                         try {
@@ -330,67 +466,85 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                     dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.time("dimension " + dimension + " generateChunk", System.nanoTime() - t0);
                 }
             } catch (RuntimeException | LinkageError e) {
-                LOG.error("1.12.2 dimension {} failed to generate chunk {},{}", dimension, cx, cz, e);
-                return chunk;
+            dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "terrain of 1.12.2 dimension " + dimension, generator, "chunk " + cx + "," + cz, e);
+            return chunk;
+        }
+        dev.modding.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.adopt(generated, chunk);
+        ChunkPrimer primer = generated == null ? null : generated.mcc$primer();
+        if (primer == null) return chunk;
+        long copyStart = System.nanoTime();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // a legacy state converts to the same modern state every time (getMetaFromState is mod code): once per distinct state, not per block
+        java.util.Map<Object, BlockState> converted = new java.util.IdentityHashMap<>();
+        var relief = relief();
+        BlockState[][] columns = relief == null ? null : new BlockState[256][256];
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = 0; y < 256; y++) {
+                    if (!primer.mcc$isSet(x, y, z)) continue;
+                    BlockState state;
+                    try {
+                        var legacyState = primer.getBlockState(x, y, z);
+                        state = converted.get(legacyState);
+                        if (state == null) {
+                            state = StatesBridge1122.toModern(legacyState);
+                            if (legacyState != null && state != null) converted.put(legacyState, state);
+                        }
+                    } catch (RuntimeException | LinkageError e) {
+                        continue;
+                    }
+                    if (state == null || state.isAir()) continue;
+                    if (columns != null) columns[x * 16 + z][y] = state;
+                    else chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), state, false);
+                }
             }
-            dev.modding.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.adopt(generated, chunk);
-            ChunkPrimer primer = generated == null ? null : generated.mcc$primer();
-            if (primer == null) return chunk;
-            long copyStart = System.nanoTime();
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            // a legacy state converts to the same modern state every time (getMetaFromState is mod code): once per distinct state, not per block
-            java.util.Map<Object, BlockState> converted = new java.util.IdentityHashMap<>();
-            var relief = relief();
-            BlockState[][] columns = relief == null ? null : new BlockState[256][256];
+        }
+        if (columns != null) {
+            relief.apply(columns, cx << 4, cz << 4);
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
+                    BlockState[] col = columns[x * 16 + z];
                     for (int y = 0; y < 256; y++) {
-                        if (!primer.mcc$isSet(x, y, z)) continue;
-                        BlockState state;
-                        try {
-                            var legacyState = primer.getBlockState(x, y, z);
-                            state = converted.get(legacyState);
-                            if (state == null) {
-                                state = StatesBridge1122.toModern(legacyState);
-                                if (legacyState != null && state != null) converted.put(legacyState, state);
-                            }
-                        } catch (RuntimeException | LinkageError e) {
-                            continue;
-                        }
-                        if (state == null || state.isAir()) continue;
-                        if (columns != null) columns[x * 16 + z][y] = state;
-                        else chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), state, false);
+                        if (col[y] != null && !col[y].isAir()) chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), col[y], false);
                     }
                 }
             }
-            if (columns != null) {
-                relief.apply(columns, cx << 4, cz << 4);
-                for (int x = 0; x < 16; x++) {
-                    for (int z = 0; z < 16; z++) {
-                        BlockState[] col = columns[x * 16 + z];
-                        for (int y = 0; y < 256; y++) {
-                            if (col[y] != null && !col[y].isAir()) chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), col[y], false);
-                        }
-                    }
+        }
+        // the overworld of a world type reaches down to -64 in 1.21.1, legacy terrain starts at y=0: deepslate and a bedrock floor under a solid column
+        int min = chunk.getMinBuildHeight();
+        if (!worldType.isEmpty() && min < 0) {
+            BlockState deep = net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState();
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    if (chunk.getBlockState(pos.set((cx << 4) + x, 0, (cz << 4) + z)).isAir()) continue;
+                    for (int y = -1; y > min; y--) chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), deep, false);
+                    chunk.setBlockState(pos.set((cx << 4) + x, min, (cz << 4) + z), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), false);
                 }
             }
-            // the overworld of a world type reaches down to -64 in 1.21.1, legacy terrain starts at y=0: deepslate and a bedrock floor under a solid column
-            int min = chunk.getMinBuildHeight();
-            if (!worldType.isEmpty() && min < 0) {
-                BlockState deep = net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState();
-                for (int x = 0; x < 16; x++) {
-                    for (int z = 0; z < 16; z++) {
-                        if (chunk.getBlockState(pos.set((cx << 4) + x, 0, (cz << 4) + z)).isAir()) continue;
-                        for (int y = -1; y > min; y--) chunk.setBlockState(pos.set((cx << 4) + x, y, (cz << 4) + z), deep, false);
-                        chunk.setBlockState(pos.set((cx << 4) + x, min, (cz << 4) + z), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), false);
-                    }
-                }
+        }
+        if (dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.timing()) {
+            dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.time("dimension " + dimension + " copy of the primer", System.nanoTime() - copyStart);
+        }
+        return chunk;
+        });
+    }
+
+    /** Diagnostics (env LC_POPULATE_AUDIT=1): how often each chunk position is populated; a count above one is logged. */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> POPULATE_AUDIT = System.getenv("LC_POPULATE_AUDIT") != null ? new java.util.concurrent.ConcurrentHashMap<>() : null;
+    private static final java.util.concurrent.atomic.AtomicInteger POPULATE_CALLS = new java.util.concurrent.atomic.AtomicInteger();
+
+    private void auditPopulate(int cx, int cz) {
+        int n = POPULATE_AUDIT.merge(((long) cx << 32) ^ (cz & 0xFFFFFFFFL), 1, Integer::sum);
+        int calls = POPULATE_CALLS.incrementAndGet();
+        if (n > 1) LOG.info("populate audit: dimension {} chunk {},{} populated {} times", dimension, cx, cz, n);
+        if (calls % 250 == 0) {
+            int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+            for (long k : POPULATE_AUDIT.keySet()) {
+                int kx = (int) (k >> 32) ^ 0, kz = (int) k;
+                minX = Math.min(minX, kx); maxX = Math.max(maxX, kx); minZ = Math.min(minZ, kz); maxZ = Math.max(maxZ, kz);
             }
-            if (dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.timing()) {
-                dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.time("dimension " + dimension + " copy of the primer", System.nanoTime() - copyStart);
-            }
-            return chunk;
-        }, Util.backgroundExecutor());
+            LOG.info("populate audit: dimension {}: {} calls, {} distinct chunks, x {}..{}, z {}..{}", dimension, calls, POPULATE_AUDIT.size(), minX, maxX, minZ, maxZ);
+        }
     }
 
     @Override
@@ -398,12 +552,17 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         IChunkGenerator generator = legacy();
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
         WorldGenLevel previous = World.mcc$enterRegion(level);
+        wanted.incrementAndGet();
         try {
             try {
                 dev.modding.legacyconnector.v1_12_2.bridge.WorldEvents1122.earlyLoad(level, cx, cz);
             } catch (RuntimeException | LinkageError e) {
-                LOG.error("1.12.2 dimension {}: chunk load events failed before chunk {}", dimension, chunk.getPos(), e);
+                dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "chunk load events of 1.12.2 dimension " + dimension, null, "chunk " + chunk.getPos(), e);
             }
+            if (POPULATE_AUDIT != null) auditPopulate(cx, cz);
+            // blocks the populators of other chunks put into this one go in first, as 1.12 had them in the chunk already: placed at the chunk's load
+            // they came after everything built here since and cut into it
+            dev.modding.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, cx, cz);
             if (generator != null) {
                 try {
                     long t0 = System.nanoTime();
@@ -419,18 +578,18 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                         dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.time("dimension " + dimension + " populate", System.nanoTime() - t0);
                     }
                 } catch (RuntimeException | LinkageError e) {
-                    int n = FAILURES.incrementAndGet();
-                    if (n <= 3 || n % 200 == 0) LOG.error("1.12.2 dimension {} failed to populate chunk {} ({} failures so far)", dimension, chunk.getPos(), n, e);
+                    dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "population of 1.12.2 dimension " + dimension, generator, "chunk " + chunk.getPos(), e);
                 }
             }
             // GameRegistry.generateWorld ran the mods' IWorldGenerators right after the provider's populate, in every dimension
             try {
                 dev.modding.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.decorateModDimension(level, cx, cz);
             } catch (RuntimeException | LinkageError e) {
-                LOG.error("1.12.2 dimension {}: world generators failed in chunk {}", dimension, chunk.getPos(), e);
+                dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "world generators in 1.12.2 dimension " + dimension, null, "chunk " + chunk.getPos(), e);
             }
         } finally {
             World.mcc$leaveRegion(previous);
+            chunkDone();
         }
     }
 

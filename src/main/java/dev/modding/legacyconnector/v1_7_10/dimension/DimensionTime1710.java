@@ -26,14 +26,18 @@ public final class DimensionTime1710 {
     private static final ThreadLocal<Boolean> ACTIVE = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<ResourceKey<Level>, Boolean> LEGACY = new ConcurrentHashMap<>();
 
-    /** Per provider class: overrides calculateCelestialAngle, getMoonPhase, resetRainAndThunder. */
+    /** Per provider class: overrides calculateCelestialAngle, getMoonPhase, resetRainAndThunder, setAllowedSpawnTypes, canDoLightning, canDoRainSnowIce. */
     private static final ClassValue<boolean[]> OVERRIDES = new ClassValue<>() {
         @Override
         protected boolean[] computeValue(Class<?> type) {
             return new boolean[] {declares(type, "calculateCelestialAngle", long.class, float.class), declares(type, "getMoonPhase", long.class),
-                    declares(type, "resetRainAndThunder")};
+                    declares(type, "resetRainAndThunder"), declares(type, "setAllowedSpawnTypes", boolean.class, boolean.class),
+                    declares(type, "canDoLightning", legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk.class),
+                    declares(type, "canDoRainSnowIce", legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk.class)};
         }
     };
+
+    private static final java.util.Set<String> HOOK_FAILURES = ConcurrentHashMap.newKeySet();
 
     private DimensionTime1710() {}
 
@@ -128,6 +132,49 @@ public final class DimensionTime1710 {
             return nativePhase;
         } finally {
             ACTIVE.set(Boolean.FALSE);
+        }
+    }
+
+    /** The server set which mobs may spawn (start, change of difficulty, a dimension made later): Forge asked each dimension's provider. */
+    public static void spawnTypes(net.minecraft.server.level.ServerLevel level, boolean hostile, boolean peaceful) {
+        if (!legacyDimension(level)) return;
+        WorldProvider provider = null;
+        try {
+            provider = provider(level, World.mcc$wrap(level));
+            if (provider != null && OVERRIDES.get(provider.getClass())[3]) provider.setAllowedSpawnTypes(hostile, peaceful);
+        } catch (RuntimeException | LinkageError e) {
+            failed(provider, "setAllowedSpawnTypes", e);
+        }
+    }
+
+    /** Whether lightning may strike in a chunk ({@code canDoLightning}). */
+    public static boolean lightning(Level level, int chunkX, int chunkZ) {
+        return weatherIn(level, chunkX, chunkZ, 4);
+    }
+
+    /** Whether water freezes and snow falls in a chunk ({@code canDoRainSnowIce}). */
+    public static boolean snowAndIce(Level level, int chunkX, int chunkZ) {
+        return weatherIn(level, chunkX, chunkZ, 5);
+    }
+
+    private static boolean weatherIn(Level level, int chunkX, int chunkZ, int hook) {
+        if (!legacyDimension(level)) return true;
+        WorldProvider provider = null;
+        try {
+            World view = World.mcc$wrap(level);
+            provider = provider(level, view);
+            if (provider == null || !OVERRIDES.get(provider.getClass())[hook]) return true;
+            var chunk = view.getChunkFromChunkCoords(chunkX, chunkZ);
+            return hook == 4 ? provider.canDoLightning(chunk) : provider.canDoRainSnowIce(chunk);
+        } catch (RuntimeException | LinkageError e) {
+            failed(provider, hook == 4 ? "canDoLightning" : "canDoRainSnowIce", e);
+            return true;
+        }
+    }
+
+    private static void failed(WorldProvider provider, String hook, Throwable e) {
+        if (provider != null && HOOK_FAILURES.add(provider.getClass().getName() + "#" + hook)) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").warn("{} of {} failed (logged once)", hook, provider.getClass().getName(), e);
         }
     }
 

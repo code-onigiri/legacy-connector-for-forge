@@ -23,6 +23,11 @@ public abstract class BlockEntityTypeExtraBlocksMixin implements BlockEntityType
         legacyconnector$extraBlocks.add(block);
     }
 
+    @Override
+    public boolean legacyconnector$addedBlock(Block block) {
+        return legacyconnector$extraBlocks.contains(block);
+    }
+
     @Inject(method = "isValid", at = @At("RETURN"), cancellable = true, require = 0)
     private void legacyconnector$extraValid(BlockState state, CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValueZ() && !legacyconnector$extraBlocks.isEmpty() && legacyconnector$extraBlocks.contains(state.getBlock())) cir.setReturnValue(true);

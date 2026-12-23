@@ -243,7 +243,26 @@ public abstract class Entity implements ICommandSender {
     /** How much less this entity is pushed by collisions (0: fully, 1: not at all). */
     public float entityCollisionReduction;
     public boolean forceSpawn;
+    /** Phantom: blocks are not placed into this entity's box (boats, carts, living entities); the modern entity's {@code blocksBuilding}. */
+    @Deprecated
     public boolean preventEntitySpawning;
+    private boolean mcc$preventSpawning;
+
+    public static boolean mcc$get$preventEntitySpawning(Entity e) {
+        return e.mcc$entity != null ? e.mcc$entity.blocksBuilding : e.mcc$preventSpawning;
+    }
+
+    public static void mcc$set$preventEntitySpawning(Entity e, boolean value) {
+        e.mcc$preventSpawning = value;
+        if (e.mcc$entity != null) e.mcc$entity.blocksBuilding = value;
+    }
+
+    /** A host given to the entity after its constructor ran. */
+    public final void mcc$hosted(net.minecraft.world.entity.Entity host) {
+        this.mcc$entity = host;
+        if (mcc$preventSpawning) host.blocksBuilding = true;
+    }
+
     public boolean isImmuneToFire;
 
     /** Modern entity this view represents (null for a legacy entity that is not in a world yet). */
@@ -274,7 +293,10 @@ public abstract class Entity implements ICommandSender {
         dev.modding.legacyconnector.v1_7_10.entity.LegacyHost host = dev.modding.legacyconnector.v1_7_10.entity.LegacyHosts.takeBinding();
         // An exact vanilla class (new EntityGhast(world)) is a view of the real modern entity.
         net.minecraft.world.entity.Entity vanilla = host == null ? dev.modding.legacyconnector.v1_7_10.entity.VanillaEntities.create(this, world) : null;
-        if (vanilla != null) EntityBridge.bind(this, vanilla);
+        if (vanilla != null) {
+            EntityBridge.bind(this, vanilla);
+            dev.modding.legacyconnector.core.EntityKinds.made(vanilla);
+        }
         else if (host == null && world != null) host = dev.modding.legacyconnector.v1_7_10.entity.LegacyHosts.adopt(this, world);
         if (host != null) this.mcc$entity = host.mcc$self();
         entityInit();
@@ -289,6 +311,7 @@ public abstract class Entity implements ICommandSender {
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("EntityConstructing handler failed for {}: {}", getClass().getName(), e.toString());
         }
+        mcc$initExtended();
     }
 
     /** View constructor used by the bridge for existing modern entities. */
@@ -362,13 +385,24 @@ public abstract class Entity implements ICommandSender {
     private java.util.Map<String, legacyconnector.v1_7_10.net.minecraftforge.common.IExtendedEntityProperties> mcc$extended;
 
     public String registerExtendedProperties(String identifier, legacyconnector.v1_7_10.net.minecraftforge.common.IExtendedEntityProperties properties) {
-        if (identifier == null || properties == null) return identifier;
+        if (identifier == null || properties == null) return "";
         if (mcc$extended == null) mcc$extended = new java.util.LinkedHashMap<>();
         String id = identifier;
         for (int i = 1; mcc$extended.containsKey(id); i++) id = identifier + i;
         mcc$extended.put(id, properties);
-        properties.init(this, mcc$get$worldObj(this));
         return id;
+    }
+
+    /** Forge: the properties registered during EntityConstructing are told their entity once, after all of them are registered; later ones are not. */
+    private void mcc$initExtended() {
+        if (mcc$extended == null) return;
+        for (var e : new java.util.ArrayList<>(mcc$extended.entrySet())) {
+            try {
+                e.getValue().init(this, mcc$get$worldObj(this));
+            } catch (RuntimeException | LinkageError x) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Extended properties {} failed to initialize: {}", e.getKey(), x.toString());
+            }
+        }
     }
 
     public legacyconnector.v1_7_10.net.minecraftforge.common.IExtendedEntityProperties getExtendedProperties(String identifier) {
@@ -396,6 +430,15 @@ public abstract class Entity implements ICommandSender {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Extended properties {} failed to load: {}", id, e.toString());
             }
         });
+    }
+
+    /**
+     * A player back from the End goes on with the old player's properties, which are told their new entity (Forge's clonePlayer); after a death mods copy
+     * them themselves in PlayerEvent.Clone.
+     */
+    public final void mcc$takeOverExtended(Entity old) {
+        mcc$extended = old.mcc$extended;
+        mcc$initExtended();
     }
 
     public final boolean mcc$hasExtended() {
@@ -441,11 +484,33 @@ public abstract class Entity implements ICommandSender {
 
     public static double mcc$get$posY(Entity e) {
         var m = e.mcc$entity;
+        if (m != null && e.mcc$posYPending == e.mcc$posYPending) return e.mcc$posYPending;
         return m != null ? m.getY() + e.mcc$yShift() : e.mcc$local_posY;
+    }
+
+    /**
+     * A {@code posY} written by legacy code on a player whose {@code moveEntity} a coremod took over ({@link #mcc$posYFromBox}), held until
+     * the next move; NaN: none.
+     */
+    private double mcc$posYPending = Double.NaN;
+
+    /**
+     * 1.7.10 derived {@code posY} from the bounding box at the end of every {@code moveEntity}: a {@code posY} field write moved neither the
+     * box nor the player, it only held until the next move. A coremod that takes the player's movement over relies on that (Player API's
+     * movement mods lower {@code posY} after each move while the box stays on the ground); the modern position is where the box comes
+     * from, so on those players such a write is held for legacy reads only. {@link #setPosition} still moves the player.
+     */
+    private static boolean mcc$posYFromBox(net.minecraft.world.entity.Entity m) {
+        return m instanceof net.minecraft.world.entity.player.Player && dev.modding.legacyconnector.core.swap.ClassSwaps.ACTIVE
+                && dev.modding.legacyconnector.core.swap.PlayerSwapRuntime.wants(m, dev.modding.legacyconnector.core.swap.SwapSlot.MOVE);
     }
 
     public static void mcc$set$posY(Entity e, double v) {
         var m = e.mcc$entity;
+        if (m != null && mcc$posYFromBox(m)) {
+            e.mcc$posYPending = v;
+            return;
+        }
         if (m != null) {
             mcc$writePos(e, m, m.getX(), v - e.mcc$yShift(), m.getZ());
         } else {
@@ -715,6 +780,42 @@ public abstract class Entity implements ICommandSender {
         }
     }
 
+    /** Phantom field: the chunk (section) the entity is in. */
+    @Deprecated
+    public int chunkCoordX;
+
+    public static int mcc$get$chunkCoordX(Entity e) {
+        return net.minecraft.util.Mth.floor(mcc$get$posX(e)) >> 4;
+    }
+
+    public static void mcc$set$chunkCoordX(Entity e, int v) {
+        // follows the position
+    }
+
+    /** Phantom field: the chunk (section) the entity is in. */
+    @Deprecated
+    public int chunkCoordY;
+
+    public static int mcc$get$chunkCoordY(Entity e) {
+        return net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.floor(mcc$get$posY(e)) >> 4, 0, 15);
+    }
+
+    public static void mcc$set$chunkCoordY(Entity e, int v) {
+        // follows the position
+    }
+
+    /** Phantom field: the chunk (section) the entity is in. */
+    @Deprecated
+    public int chunkCoordZ;
+
+    public static int mcc$get$chunkCoordZ(Entity e) {
+        return net.minecraft.util.Mth.floor(mcc$get$posZ(e)) >> 4;
+    }
+
+    public static void mcc$set$chunkCoordZ(Entity e, int v) {
+        // follows the position
+    }
+
     public static int mcc$get$ticksExisted(Entity e) {
         var m = e.mcc$entity;
         return m != null ? m.tickCount : e.mcc$local_ticksExisted;
@@ -844,13 +945,29 @@ public abstract class Entity implements ICommandSender {
 
     public static float mcc$get$width(Entity e) {
         var m = e.mcc$entity;
+        if (m instanceof net.minecraft.world.entity.player.Player p) return mcc$legacyPlayerSize(p, false);
         return m != null ? m.getBbWidth() : e.mcc$local_width;
+    }
+
+    /**
+     * A player's size as 1.7.10 code reads it: the same in every pose (1.7.10 had no crouching or swimming size), i.e. a legacy write's size
+     * while one holds and the standing size otherwise, so a mod that adds to the height and later takes the same amount off writes the
+     * default back (which ends its override).
+     */
+    private static float mcc$legacyPlayerSize(net.minecraft.world.entity.player.Player p, boolean height) {
+        float set = height ? dev.modding.legacyconnector.core.LegacyEntitySizes.storedHeight(p) : dev.modding.legacyconnector.core.LegacyEntitySizes.storedWidth(p);
+        if (set == set) return set;
+        var standing = p.getDimensions(net.minecraft.world.entity.Pose.STANDING);
+        return height ? standing.height : standing.width;
     }
 
     public static void mcc$set$width(Entity e, float v) {
         var m = e.mcc$entity;
         if (m != null) {
-            // read-only in modern Minecraft;
+            // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
+            var host = e.mcc$host();
+            if (host != null) host.mcc$setSize(v, m.getBbHeight());
+            else dev.modding.legacyconnector.v1_7_10.entity.EntitySizes1710.setWidth(m, v);
         } else {
             e.mcc$local_width = v;
         }
@@ -858,13 +975,17 @@ public abstract class Entity implements ICommandSender {
 
     public static float mcc$get$height(Entity e) {
         var m = e.mcc$entity;
+        if (m instanceof net.minecraft.world.entity.player.Player p) return mcc$legacyPlayerSize(p, true);
         return m != null ? m.getBbHeight() : e.mcc$local_height;
     }
 
     public static void mcc$set$height(Entity e, float v) {
         var m = e.mcc$entity;
         if (m != null) {
-            // read-only in modern Minecraft;
+            // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
+            var host = e.mcc$host();
+            if (host != null) host.mcc$setSize(m.getBbWidth(), v);
+            else dev.modding.legacyconnector.v1_7_10.entity.EntitySizes1710.setHeight(m, v);
         } else {
             e.mcc$local_height = v;
         }
@@ -1185,6 +1306,11 @@ public abstract class Entity implements ICommandSender {
         this.mcc$world = world;
     }
 
+    /** Lifts the entity out of the blocks it stands in and stops it (a player at a new place). */
+    protected void preparePlayerToSpawn() {
+        dev.modding.legacyconnector.core.SpawnPlacement.liftToFreeSpace(mcc$entity);
+    }
+
     public void setDead() {
         if (mcc$entity != null) mcc$entity.discard();
         else mcc$set$isDead(this, true);
@@ -1196,6 +1322,7 @@ public abstract class Entity implements ICommandSender {
 
     /** Legacy y is {@code posY}: the modern feet y plus {@link #mcc$posYShift} (eye level for the local player, mid-height for carts). */
     public void setPosition(double x, double y, double z) {
+        mcc$posYPending = Double.NaN;
         if (mcc$entity != null) mcc$entity.setPos(x, y - mcc$placeShift(), z);
         else {
             mcc$set$posX(this, x);
@@ -1264,6 +1391,7 @@ public abstract class Entity implements ICommandSender {
             try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, dev.modding.legacyconnector.core.swap.SwapSlot.MOVE)) {
                 mcc$entity.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(dx, dy, dz));
             }
+            mcc$posYPending = Double.NaN; // 1.7.10 took posY from the moved box here
         } else setPosition(mcc$x() + dx, mcc$y() + dy, mcc$z() + dz);
     }
 
@@ -1504,7 +1632,9 @@ public abstract class Entity implements ICommandSender {
 
     /** Forge: whether the entity counts as {@code type} for natural spawning limits. */
     public boolean isCreatureType(EnumCreatureType type, boolean forSpawnCount) {
-        return false;
+        return type != null && (type.getCreatureClass() != null && type.getCreatureClass().isAssignableFrom(getClass())
+                // a modern mod's mob has no legacy class of its own: its category answers
+                || mcc$entity != null && getClass() == EntityBridge.LivingView.class && type.mcc$modern() == mcc$entity.getClassification(forSpawnCount));
     }
 
     public boolean isInWater() {
@@ -1584,6 +1714,7 @@ public abstract class Entity implements ICommandSender {
 
     /** Forge: the stack middle-click picks for this entity: its spawn egg (damage = entity id) when it has one, else nothing. */
     public ItemStack getPickedResult(legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition target) {
+        if (this instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart cart) return cart.getCartItem();
         Integer id = EntityList.classToIDMapping.get(getClass());
         if (id != null && EntityList.entityEggs.containsKey(id)) return new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Items.spawn_egg, 1, id);
         return null;
@@ -1605,6 +1736,36 @@ public abstract class Entity implements ICommandSender {
         return item;
     }
 
+    private boolean mcc$legacyConstructorArgsTaken;
+
+    /**
+     * The arguments of the 1.7.10 constructor this object stands for, once per object (null after the first call, and when the class gives none): a
+     * coremod's code inserted at the end of that constructor runs with them at the end of the shim's constructors (loader
+     * {@code CoremodConstructorTails}; Player API creates its per-player objects there).
+     */
+    public Object[] mcc$takeLegacyConstructorArgs() {
+        if (mcc$legacyConstructorArgsTaken) return null;
+        mcc$legacyConstructorArgsTaken = true;
+        return mcc$legacyConstructorArgs();
+    }
+
+    /** {@link #mcc$takeLegacyConstructorArgs()} in the shape of the constructor {@code desc} (legacy names) the coremod changed: an older version's. */
+    public Object[] mcc$takeLegacyConstructorArgs(String desc) {
+        if (mcc$legacyConstructorArgsTaken) return null;
+        mcc$legacyConstructorArgsTaken = true;
+        return mcc$legacyConstructorArgs(desc);
+    }
+
+    /** The arguments for the constructor {@code desc}; the 1.7.10 constructor's unless a class knows an older shape. */
+    protected Object[] mcc$legacyConstructorArgs(String desc) {
+        return mcc$legacyConstructorArgs();
+    }
+
+    /** The arguments of the 1.7.10 constructor this object stands for; classes whose legacy constructor coremods change give them. */
+    protected Object[] mcc$legacyConstructorArgs() {
+        return null;
+    }
+
     public void setSize(float width, float height) {
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
@@ -1616,8 +1777,8 @@ public abstract class Entity implements ICommandSender {
                 mcc$bbLive.maxY = mcc$bbLive.minY + height;
                 mcc$bbLive.maxZ = mcc$bbLive.minZ + width;
             }
-        } else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
-            // players and vanilla mobs: the modern entity takes its size from its type and pose, so the size is kept on the side
+        } else {
+            // players, vanilla mobs and other modern entities: the modern entity takes its size from its type and pose, so the size is an override
             dev.modding.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
         }
         // 1.7.10 picked the tracker's position rounding from the width (HBM's TrackerUtil reads it)
@@ -1785,10 +1946,26 @@ public abstract class Entity implements ICommandSender {
     }
 
     public boolean isInsideOfMaterial(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
-        if (mcc$entity == null) return false;
-        if (material == legacyconnector.v1_7_10.net.minecraft.block.material.Material.water) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
-        if (material == legacyconnector.v1_7_10.net.minecraft.block.material.Material.lava) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
-        return false;
+        if (mcc$entity == null || material == null) return false;
+        if (material == legacyconnector.v1_7_10.net.minecraft.block.material.Material.water && mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return true;
+        if (material == legacyconnector.v1_7_10.net.minecraft.block.material.Material.lava && mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA)) return true;
+        // any other block by its material, a mod's fluid (of the water material, too) by how full it is
+        World world = mcc$get$worldObj(this);
+        if (world == null) return false;
+        double eyes = mcc$entity.getEyeY();
+        int x = (int) Math.floor(mcc$entity.getX()), y = (int) Math.floor(eyes), z = (int) Math.floor(mcc$entity.getZ());
+        var block = world.getBlock(x, y, z);
+        if (block == null || block.getMaterial() != material) return false;
+        // the game's own liquids are answered above, with their surface
+        var liquid = mcc$entity.level().getFluidState(new net.minecraft.core.BlockPos(x, y, z));
+        if (liquid.is(net.minecraft.tags.FluidTags.WATER) || liquid.is(net.minecraft.tags.FluidTags.LAVA)) return false;
+        return !(block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.IFluidBlock fluid)
+                || mcc$eyesInFluid(eyes, y, fluid.getFilledPercentage(world, x, y, z));
+    }
+
+    /** Forge's rule for a fluid block: filled from the bottom, or from the top when the share is negative (a gas). */
+    static boolean mcc$eyesInFluid(double eyes, int y, float filled) {
+        return filled < 0 ? eyes > y + (1 + filled) : eyes < y + filled;
     }
 
     public void copyDataFrom(Entity other, boolean full) {
@@ -1919,8 +2096,13 @@ public abstract class Entity implements ICommandSender {
             else modern.moveTo(mcc$entity.position());
         }
         var host = mcc$host();
-        if (host != null) host.mcc$superThunderHit(level, modern);
-        else mcc$entity.thunderHit(level, modern);
+        if (host != null) {
+            // 1.7.10 Entity.onStruckByLightning: fire damage (none for an isImmuneToFire entity: Witchery's Elle spawns inside a bolt and stays at full health),
+            // one more tick of fire, and eight seconds of burning when it was not burning. The modern thunderHit hurts with the lightning source, which fire immunity does not stop.
+            dealFireDamage(5);
+            mcc$entity.setRemainingFireTicks(mcc$entity.getRemainingFireTicks() + 1);
+            if (mcc$entity.getRemainingFireTicks() == 0) setFire(8);
+        } else mcc$entity.thunderHit(level, modern);
     }
 
     // ------------------------------------------------------------------ riding
@@ -1960,6 +2142,11 @@ public abstract class Entity implements ICommandSender {
     /** Forge: whether the rider is drawn sitting. */
     public boolean shouldRiderSit() {
         return true;
+    }
+
+    /** Forge: whether the rider is thrown off when its head is under water (living mounts, which vanilla asked by their class; not before 1.6). */
+    public boolean shouldDismountInWater(Entity rider) {
+        return this instanceof EntityLivingBase && dev.modding.legacyconnector.core.WaterMounts.letsGo(getClass());
     }
 
     /** Forge: whether the rider may interact with the world while riding (only through this entity otherwise). */

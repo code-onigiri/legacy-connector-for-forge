@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** The modern item for one metadata variant of a 1.12.2 item. */
-public class Legacy1122Item extends net.minecraft.world.item.Item {
+public class Legacy1122Item extends net.minecraft.world.item.Item implements dev.modding.legacyconnector.util.HeldStackSwap.Hosted {
     /** Volatile: a registry override rebinds it ({@link #mcc$rebind}). */
     private volatile Item legacy;
     private final int meta;
@@ -216,6 +216,25 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return super.getEquipmentSlot(stack);
     }
 
+    /** 1.12's armor slots asked {@code Item.isValidArmor(stack, slot, entity)}: an item without an armor slot of its own may be worn, an armor piece may refuse. */
+    @Override
+    public boolean canEquip(ItemStack stack, net.minecraft.world.entity.EquipmentSlot armorType, net.minecraft.world.entity.Entity entity) {
+        legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot slot = switch (armorType) {
+            case HEAD -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD;
+            case CHEST -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.CHEST;
+            case LEGS -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.LEGS;
+            case FEET -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.FEET;
+            default -> null;
+        };
+        if (slot == null) return super.canEquip(stack, armorType, entity);
+        try {
+            return legacy.isValidArmor(dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack), slot,
+                    entity == null ? null : dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(entity));
+        } catch (RuntimeException | LinkageError e) {
+            return super.canEquip(stack, armorType, entity);
+        }
+    }
+
     /**
      * The item's attribute modifiers per slot (armor points and toughness of armor, attack damage and speed of weapons, mods' own
      * modifiers) from the legacy getAttributeModifiers(slot, stack). Without this every legacy armor gave 0 armor and every weapon
@@ -298,6 +317,12 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     @Override
     public boolean onEntitySwing(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
         return cb().swing && cb().entitySwing(stack, entity);
+    }
+
+    /** Whether the hook is asked about every replaced stack (it may carry client state over), see HeldStackSwap. */
+    @Override
+    public boolean legacyconnector$ownReequipHook() {
+        return cb().reequip;
     }
 
     /** Forge's Item.shouldCauseReequipAnimation: whether a changed stack in hand lowers and raises the held item. */
@@ -388,6 +413,48 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return cb().effect ? cb().effect(stack, modern) : modern;
     }
 
+    /** Reading a stack-dependent maximum converts the stack, which reads its damage: nested reads answer the component's value. */
+    private static final ThreadLocal<Boolean> READING_MAX = new ThreadLocal<>();
+
+    private boolean stackDurability() {
+        return dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(legacy);
+    }
+
+    /** A stack-dependent maximum ({@code Item.getMaxDamage(ItemStack)} of the legacy item): Tinkers' tools read theirs from their stats. */
+    @Override
+    public int getMaxDamage(ItemStack stack) {
+        if (legacy == null || READING_MAX.get() != null) return super.getMaxDamage(stack);
+        READING_MAX.set(Boolean.TRUE);
+        try {
+            if (!stackDurability()) {
+                int max = legacy.getMaxDamage();
+                return max > 0 && legacy.isDamageable() ? max + 1 : 0;
+            }
+            return Math.max(0, legacy.getMaxDamage(dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack)));
+        } catch (RuntimeException | LinkageError e) {
+            return super.getMaxDamage(stack);
+        } finally {
+            READING_MAX.remove();
+        }
+    }
+
+    /** With a stack-dependent maximum the damage is kept as the legacy item set it: 1.12 stored it as it was, the legacy item clamps it itself. */
+    @Override
+    public int getDamage(ItemStack stack) {
+        if (!stackDurability()) return super.getDamage(stack);
+        return stack.hasTag() ? Math.max(0, stack.getTag().getInt("Damage")) : 0;
+    }
+
+    @Override
+    public void setDamage(ItemStack stack, int damage) {
+        if (!stackDurability()) {
+            super.setDamage(stack, damage);
+            return;
+        }
+        if (damage > 0) stack.getOrCreateTag().putInt("Damage", damage);
+        else stack.removeTagKey("Damage");
+    }
+
     @Override
     public boolean isBarVisible(ItemStack stack) {
         Boolean legacyBar = cb().durabilityBar ? cb().durabilityBar(stack) : null;
@@ -455,7 +522,8 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
             int t = cb().burnTime(stack);
             if (t >= 0) return t;
         }
-        return super.getBurnTime(stack, recipeType);
+        int t = super.getBurnTime(stack, recipeType);
+        return t > 0 ? t : cb().classBurnTime();
     }
 
     @Override
@@ -464,8 +532,18 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     }
 
     @Override
+    public boolean isRepairable(ItemStack stack) {
+        return super.isRepairable(stack) && cb().combinable();
+    }
+
+    @Override
     public boolean isValidRepairItem(ItemStack stack, ItemStack repairCandidate) {
         return cb().repair ? cb().repairable(stack, repairCandidate) : super.isValidRepairItem(stack, repairCandidate);
+    }
+
+    @Override
+    public boolean canDisableShield(ItemStack stack, ItemStack shield, net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.entity.LivingEntity attacker) {
+        return cb().disablesShield(stack, shield, entity, attacker);
     }
 
     @Override

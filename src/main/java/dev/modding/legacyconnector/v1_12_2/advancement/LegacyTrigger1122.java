@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
  * ({@code CriteriaTriggers.register(new MyTrigger())}). The criterion carries the trigger's id and the original {@code conditions} JSON; when a
  * player's advancements start listening, the mod's {@link ICriterionTrigger#deserializeInstance} parses the conditions and the mod's trigger
  * gets the legacy listener ({@code addListener}). The mod keeps firing its trigger from its own code, as in 1.12; the legacy listener's grant
- * awards the criterion of the modern advancement. A trigger the mod never registered does nothing (logged once).
+ * awards the criterion of the modern advancement. A trigger the mod never registered does nothing (logged once). A criterion of an advancement a
+ * mod built in code carries a reference to the instance the mod built instead of conditions ({@link BuiltAdvancements1122}).
  */
 public final class LegacyTrigger1122 implements CriterionTrigger<LegacyTrigger1122.Instance> {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Advancements1122");
@@ -104,7 +105,9 @@ public final class LegacyTrigger1122 implements CriterionTrigger<LegacyTrigger11
         ICriterionInstance parsed;
         try {
             JsonObject json = instance.conditions().isJsonObject() ? instance.conditions().getAsJsonObject() : new JsonObject();
-            parsed = legacy.deserializeInstance(json, CONTEXT);
+            // an advancement a mod built in code: its trigger gets the instance the mod built (BuiltAdvancements1122)
+            ICriterionInstance built = json.has(BuiltAdvancements1122.REF) ? BuiltAdvancements1122.instance(json.get(BuiltAdvancements1122.REF).getAsString()) : null;
+            parsed = built != null ? built : legacy.deserializeInstance(json, CONTEXT);
         } catch (RuntimeException | LinkageError e) {
             if (REPORTED.add(instance.trigger() + "!")) LOG.warn("Cannot read the conditions of the advancement trigger {}: {}", instance.trigger(), e.toString());
             return;

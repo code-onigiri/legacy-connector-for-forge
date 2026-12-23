@@ -36,7 +36,11 @@ Configuration file / 設定ファイル: `config/legacyconnector.properties` (UT
 | `blocks.names` | `string` | `default` | Custom block/item name mappings (`default` or `none`). |
 | `effects.names` | `string` | `default` | Custom potion/effect name mappings (`default` or `none`). |
 | `combat.legacyArmor` | `boolean` | `true` | Apply 1.7.10 armor damage reduction rules to worn 1.7.10 armor pieces. |
-| `combat.legacyAttacks` | `boolean` | `true` | Disable 1.9+ attack cooldown and sweep attack for 1.7.10 legacy weapons. |
+| `items.modernCombat` | `boolean` | `true` | Use modern attack speeds and sword sweeps for 1.7.10 swords and tools. |
+| `combat.legacyAttacks` | `boolean` | `true` | When `items.modernCombat=false`, remove the cooldown and sweep for legacy weapons. |
+| `worldgen.deniedKinds` | `boolean` | `true` | Respect legacy population event vetoes for dungeons and ice. |
+| `legacy.biomeClimate` | `boolean` | `true` | Apply legacy changes to vanilla biome temperature, rainfall and water color. |
+| `legacy.deserializationFilter` | `string` | `enforce` | Restrict Java deserialization in legacy mods. `log` reports without blocking; `off` disables protection. |
 | `worldgen.modernDimensionTerrain` | `string` | `false` | Modern noise terrain for legacy dimensions: `false`, `eligible`, or `true`. |
 | `worldgen.dimensionRelief` | `string` | *(empty)* | Extra terrain relief per dimension (`dimId=blocks` or `default`). |
 
@@ -74,6 +78,10 @@ Configuration file / 設定ファイル: `config/legacyconnector.properties` (UT
 | `blocks.names` | `string` | `default` | ブロック/アイテム名マッピング（`default` または `none`）。 |
 | `effects.names` | `string` | `default` | ポーション効果名マッピング（`default` または `none`）。 |
 | `combat.legacyArmor` | `boolean` | `true` | 1.7.10 防具装備時に 1.7.10 のダメージ軽減計算式を適用します。 |
-| `combat.legacyAttacks` | `boolean` | `true` | 1.7.10 武器の攻撃クールダウンおよび範囲攻撃を無効化します。 |
+| `items.modernCombat` | `boolean` | `true` | 1.7.10 の剣や道具に現行の攻撃速度と剣の範囲攻撃を適用します。 |
+| `combat.legacyAttacks` | `boolean` | `true` | `items.modernCombat=false` のとき、旧武器の攻撃クールダウンと範囲攻撃を無効化します。 |
+| `worldgen.deniedKinds` | `boolean` | `true` | 旧MODが生成イベントで禁止したダンジョンと氷の生成を止めます。 |
+| `legacy.biomeClimate` | `boolean` | `true` | 旧MODによるバニラバイオームの気温、降水量、水の色の変更を反映します。 |
+| `legacy.deserializationFilter` | `string` | `enforce` | 旧MODのJavaデシリアライズを制限します。`log` は記録のみ、`off` は保護を無効にします。 |
 | `worldgen.modernDimensionTerrain` | `string` | `false` | レガシーディメンションへの現代ノイズ地形適用（`false` / `eligible` / `true`）。 |
 | `worldgen.dimensionRelief` | `string` | *(空)* | ディメンション別の追加起伏量（`dimId=blocks` または `default`）。 |

@@ -52,6 +52,7 @@ public final class WorldGenBridge {
         if (!hooked) {
             hooked = true;
             LegacyWorldGenFeature.addDecorator(WorldGenBridge::decorate);
+            dev.modding.legacyconnector.core.worldgen.DeniedKinds.addSource(TerrainEvents1710.KINDS);
             // the 1.7.10 world reports every write to InPlaceStructureGuard: what the generators build becomes locatable
             dev.modding.legacyconnector.core.worldgen.LegacyGenerators.addObservableSource(WorldGenBridge::features);
             // the structure classes inside those generators are structures of their own (/locate tells them apart, /place builds them)
@@ -176,7 +177,7 @@ public final class WorldGenBridge {
         try {
             EventBridge1710.earlyLoad(level, chunkX, chunkZ);
         } catch (RuntimeException | LinkageError ex) {
-            LOG.warn("1.7.10 chunk load events failed before decorating chunk {},{}: {}", chunkX, chunkZ, ex.toString());
+            dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.7.10 chunk load events", null, "chunk " + chunkX + "," + chunkZ, ex);
         }
         Random fmlRandom = new Random(worldSeed);
         long chunkSeed = chunkSeed(worldSeed, chunkX, chunkZ);
@@ -206,12 +207,8 @@ public final class WorldGenBridge {
                     }
                 }
             } catch (RuntimeException | LinkageError ex) {
-                dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 world generator", e.generator, ex);
-                int n = DIMENSION_FAILURES.incrementAndGet();
-                if (n <= 3 || n % 200 == 0) {
-                    LOG.error("Legacy world generator {} failed in chunk {},{}{} ({} failures so far)", e.generator.getClass().getName(),
-                            chunkX, chunkZ, modDimension ? " of a mod dimension" : "", n, ex);
-                }
+                dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.7.10 world generator", e.generator,
+                        "chunk " + chunkX + "," + chunkZ + " of " + level.getLevel().dimension().location(), ex);
             } finally {
                 dev.modding.legacyconnector.core.worldgen.GenAudit.end(audit);
             }
@@ -220,7 +217,6 @@ public final class WorldGenBridge {
         DeepLayer1710.runUncovered(level, world, chunkX, chunkZ, chunkSeed, modDimension);
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger DIMENSION_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen");
 
     private static final IChunkProvider DUMMY = new IChunkProvider() {

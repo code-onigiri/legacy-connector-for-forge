@@ -3,6 +3,8 @@ package dev.modding.legacyconnector.v1_12_2.bridge;
 import dev.modding.legacyconnector.core.Ids;
 import dev.modding.legacyconnector.core.registry.LegacyRegistrar;
 import java.util.Arrays;
+import legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute;
+import net.minecraft.world.entity.MobType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -33,6 +35,22 @@ public final class Enchantments1122 {
                 @Override public int getMaxCost(int level) { return old.getMaxEnchantability(level); }
                 @Override public boolean isTreasureOnly() { return old.isTreasureEnchantment(); }
                 @Override public boolean isCurse() { return old.isCurse(); }
+                @Override public float getDamageBonus(int level, MobType type) {
+                    return old.calcDamageByCreature(level, type == MobType.UNDEAD ? EnumCreatureAttribute.UNDEAD
+                            : type == MobType.ARTHROPOD ? EnumCreatureAttribute.ARTHROPOD
+                            : type == MobType.ILLAGER ? EnumCreatureAttribute.ILLAGER : EnumCreatureAttribute.UNDEFINED);
+                }
+                @Override public int getDamageProtection(int level, net.minecraft.world.damagesource.DamageSource source) {
+                    return old.calcModifierDamage(level, legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(source));
+                }
+                @Override public void doPostHurt(net.minecraft.world.entity.LivingEntity user, net.minecraft.world.entity.Entity attacker, int level) {
+                    if (EntityBridge1122.wrap(user) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase view)
+                        old.onUserHurt(view, EntityBridge1122.wrap(attacker), level);
+                }
+                @Override public void doPostAttack(net.minecraft.world.entity.LivingEntity user, net.minecraft.world.entity.Entity target, int level) {
+                    if (EntityBridge1122.wrap(user) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase view)
+                        old.onEntityDamaged(view, EntityBridge1122.wrap(target), level);
+                }
                 @Override public boolean isAllowedOnBooks() { return old.isAllowedOnBooks(); }
                 @Override public boolean canEnchant(ItemStack stack) { return old.canApply(Stacks1122.view(stack)); }
                 @Override public boolean canApplyAtEnchantingTable(ItemStack stack) {

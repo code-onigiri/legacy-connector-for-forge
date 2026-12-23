@@ -115,7 +115,7 @@ public abstract class BlockLeaves extends Block implements legacyconnector.v1_12
         return 20;
     }
 
-    /** Forge: a sapling by chance (better with fortune). */
+    /** Forge: a sapling by chance (better with fortune), and what {@code dropApple} spawns. */
     @Override
     public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
         Random rand = world instanceof World w ? w.rand : new Random();
@@ -127,6 +127,12 @@ public abstract class BlockLeaves extends Block implements legacyconnector.v1_12
         if (rand.nextInt(chance) == 0) {
             Item item = getItemDropped(state, rand, fortune);
             if (item != null && item != legacyconnector.v1_12_2.net.minecraft.init.Items.AIR) drops.add(new ItemStack(item, 1, damageDropped(state)));
+        }
+        if (world instanceof World w) {
+            int apple = 200;
+            if (fortune > 0) apple = Math.max(40, apple - (10 << fortune));
+            int appleChance = apple;
+            drops.addAll(mcc$captureSpawns(() -> dropApple(w, pos, state, appleChance)));
         }
     }
 

@@ -285,4 +285,9 @@ public class MathHelper {
     public static double pct(double value, double min, double max) {
         return (value - min) / (max - min);
     }
+
+    /** The angle brought into 0 (included) to {@code modulus} (excluded), also for negative angles. */
+    public static int normalizeAngle(int angle, int modulus) {
+        return Math.floorMod(angle, modulus);
+    }
 }

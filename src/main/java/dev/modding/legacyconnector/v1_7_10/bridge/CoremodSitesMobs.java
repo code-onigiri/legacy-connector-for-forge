@@ -89,9 +89,9 @@ public final class CoremodSitesMobs {
      * returns the name. The modern place is the end of {@code Villager.getAmbientSound/getHurtSound/getDeathSound}.
      */
     public static final Site VILLAGER_SOUND = CoremodSites.site("villager sound", new Class<?>[] {String.class, VILLAGER},
-            "net/minecraft/entity/passive/EntityVillager.func_70639_aQ()Ljava/lang/String;#tail",
+            CoremodSites.withSwapped("net/minecraft/entity/passive/EntityVillager.func_70639_aQ()Ljava/lang/String;#tail",
             "net/minecraft/entity/passive/EntityVillager.func_70621_aR()Ljava/lang/String;#tail",
-            "net/minecraft/entity/passive/EntityVillager.func_70673_aS()Ljava/lang/String;#tail").returns(String.class);
+            "net/minecraft/entity/passive/EntityVillager.func_70673_aS()Ljava/lang/String;#tail")).returns(String.class);
 
     /** ItemFlintAndSteel.onItemUse: the hook stands in for the "fire.ignite" sound name. Returns the name. Place: the sounds of {@code FlintAndSteelItem.useOn}. */
     public static final Site FLINT_SOUND = CoremodSites.site("flint and steel sound", new Class<?>[0],
@@ -185,7 +185,11 @@ public final class CoremodSitesMobs {
     }
 
     private static void attributesSetUp(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
-        if (e.loadedFromDisk() || !(e.getEntity() instanceof Mob mob) || !(e.getLevel() instanceof ServerLevel)) return;
+        if (!e.loadedFromDisk() && e.getLevel() instanceof ServerLevel) joined(e.getEntity());
+    }
+
+    static void joined(net.minecraft.world.entity.Entity entity) {
+        if (!(entity instanceof Mob mob)) return;
         Object legacy = null;
         for (ForClass f : ATTRIBUTES) {
             if (!f.modern().isInstance(mob) || !f.site().active()) continue;

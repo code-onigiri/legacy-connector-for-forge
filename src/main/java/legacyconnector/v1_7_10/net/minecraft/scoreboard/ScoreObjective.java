@@ -13,6 +13,16 @@ public class ScoreObjective {
         this.modern = modern;
     }
 
+    /** 1.7.10's own constructor: an objective that is not registered with the scoreboard. */
+    public ScoreObjective(Scoreboard scoreboard, String name, IScoreObjectiveCriteria criteria) {
+        this(scoreboard, new Objective(scoreboard.mcc$modern(), name, mcc$criteria(criteria), Component.literal(name),
+                mcc$criteria(criteria).getDefaultRenderType()));
+    }
+
+    private static net.minecraft.world.scores.criteria.ObjectiveCriteria mcc$criteria(IScoreObjectiveCriteria criteria) {
+        return criteria instanceof ScoreDummyCriteria c ? c.mcc$modern() : net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY;
+    }
+
     public Scoreboard getScoreboard() {
         return scoreboard;
     }

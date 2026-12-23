@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.Mixin;
 
 /**
  * Model JSON files a mod reads itself (BuildCraft's variable-expression models: {@code "from": ["4 + y * 2", ...]} next to {@code "variables"},
- * {@code "rules"} or {@code "inlines"}) sit in {@code models/} beside the vanilla ones, and the game's model manager tries to load every file
- * there. Such a file is no model the game can use, and nothing in the game references it, so it loads as an empty model (the mod reads the file
+ * {@code "rules"} or {@code "inlines"}; Forge 1.12.2 model loaders whose {@code "overrides"} are no vanilla ones) sit in {@code models/} beside the
+ * vanilla ones, and the game's model manager tries to load every file there. Such a file is no model the game can use, and nothing in the game references it, so it loads as an empty model (the mod reads the file
  * through the resource manager itself) instead of logging a failed model load for each. Any other malformed model still fails as before.
  */
 @Mixin(BlockModel.Deserializer.class)
@@ -31,12 +31,23 @@ public abstract class BlockExpressionModelMixin {
         } catch (RuntimeException e) {
             if (json != null && json.isJsonObject()) {
                 JsonObject o = json.getAsJsonObject();
-                if (o.has("variables") || o.has("rules") || o.has("inlines")) {
-                    LEGACYCONNECTOR$LOG.debug("Model JSON with expressions left to its mod: {}", e.toString());
+                if (o.has("variables") || o.has("rules") || o.has("inlines") || legacyconnector$ownOverrides(o)) {
+                    LEGACYCONNECTOR$LOG.debug("Model JSON left to its mod: {}", e.toString());
                     return new BlockModel(null, List.of(), Map.of(), true, null, ItemTransforms.NO_TRANSFORMS, List.of());
                 }
             }
             throw e;
         }
+    }
+
+    /** Vanilla's {@code overrides} are a list whose entries each name a model; one that only forgot it (nothing beside the predicate) is a broken model as before. */
+    private static boolean legacyconnector$ownOverrides(JsonObject model) {
+        JsonElement overrides = model.get("overrides");
+        if (overrides == null || !overrides.isJsonArray()) return overrides != null;
+        for (JsonElement e : overrides.getAsJsonArray()) {
+            if (!e.isJsonObject() || e.getAsJsonObject().has("model")) continue;
+            for (String key : e.getAsJsonObject().keySet()) if (!key.equals("predicate")) return true;
+        }
+        return false;
     }
 }

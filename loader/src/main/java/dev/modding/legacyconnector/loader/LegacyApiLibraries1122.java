@@ -64,7 +64,7 @@ public final class LegacyApiLibraries1122 {
             try {
                 add(path, workDir, modern, jars, units);
             } catch (IOException | RuntimeException e) {
-                LOG.warn("Legacy Connector: skipping API library {}: {}", path, e.toString());
+                LOG.warn("Legacy Connector: skipping API library {}: {}", ArchivePaths.shown(path), e.toString());
             }
         }
         return units;
@@ -73,7 +73,7 @@ public final class LegacyApiLibraries1122 {
     private static void add(Path path, Path workDir, Set<String> modern, List<LegacyJar> jars, List<SideBySide.Unit> units) throws IOException {
         LegacyJar source = LegacyJarInspector.inspect(path);
         if (source == null || source.version != LegacyVersion.V1_12_2 || !source.hasMods()) {
-            LOG.warn("Legacy Connector: {} is not a Forge 1.12.2 mod with an identifiable API package", path);
+            LOG.warn("Legacy Connector: {} is not a Forge 1.12.2 mod with an identifiable API package", ArchivePaths.shown(path));
             return;
         }
         String id = source.mods.get(0).modernId();
@@ -128,7 +128,7 @@ public final class LegacyApiLibraries1122 {
                     }
                 }
             }
-            extractTextures(path, workDir.resolve("assets"));
+            extractAssets(path, workDir.resolve("assets"));
             if (!Files.exists(jarPath) || Files.mismatch(tmp, jarPath) != -1) {
                 Files.move(tmp, jarPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
@@ -164,17 +164,17 @@ public final class LegacyApiLibraries1122 {
     }
 
     /**
-     * The API jar's textures ({@code assets/<ns>/textures/**}), extracted to {@code <work dir>/assets/<ns>/textures/**}: the library itself is classes only
-     * and no mod, so no resource pack covers it, but add-ons name its textures (TAIGA's molten fluids draw {@code tconstruct:blocks/fluids/molten_metal}).
+     * The API jar's textures, texts and item models, extracted to {@code <work dir>/assets/<ns>/**}: the library itself is classes only
+     * and no mod, so no resource pack covers it, but add-ons draw its textures (TAIGA's molten fluids are {@code tconstruct:blocks/fluids/molten_metal}) and show its names.
      * The runtime serves the folder as a pack (GameResourcesFolderPack, "API library textures"). Files already there with the same size are kept.
      */
-    private static void extractTextures(Path source, Path assets) throws IOException {
+    private static void extractAssets(Path source, Path assets) throws IOException {
         int written = 0;
         try (ZipFile zip = new ZipFile(source.toFile())) {
             for (var entry : zip.stream().toList()) {
                 if (entry.isDirectory()) continue;
                 try (var in = zip.getInputStream(entry)) {
-                    written += extractTexture(entry.getName(), entry.getSize(), in, assets);
+                    written += extractAsset(entry.getName(), entry.getSize(), in, assets);
                 }
             }
             // textures of the ContainedDeps jars nested in the library, as its classes
@@ -183,19 +183,22 @@ public final class LegacyApiLibraries1122 {
                 if (dep == null) dep = zip.getEntry("META-INF/libraries/" + nested);
                 if (dep == null) continue;
                 try (var in = new java.util.zip.ZipInputStream(zip.getInputStream(dep))) {
-                    for (ZipEntry e; (e = in.getNextEntry()) != null; ) if (!e.isDirectory()) written += extractTexture(e.getName(), -1, in, assets);
+                    for (ZipEntry e; (e = in.getNextEntry()) != null; ) if (!e.isDirectory()) written += extractAsset(e.getName(), -1, in, assets);
                 }
             }
         }
-        if (written > 0) LOG.info("Legacy Connector: extracted {} texture file(s) of API library {} for the add-ons that draw them", written, source.getFileName());
+        if (written > 0) LOG.info("Legacy Connector: extracted {} asset file(s) of API library {} for its add-ons", written, source.getFileName());
     }
 
-    /** One entry: copied when it is {@code assets/<ns>/textures/**} and not already there with the same size; 1 when written. */
-    private static int extractTexture(String name, long size, java.io.InputStream in, Path assets) throws IOException {
+    /** Item models and {@code materials/} (Tinkers' looks of its materials) are read by the library's own model loaders when an add-on's item is drawn. */
+    private static final List<String> EXTRACTED = List.of("textures/", "lang/", "models/item/", "materials/");
+
+    /** One entry: copied when it is in one of the folders above and not already there with the same size; 1 when written. */
+    private static int extractAsset(String name, long size, java.io.InputStream in, Path assets) throws IOException {
         if (!name.startsWith("assets/") || name.contains("..")) return 0;
         String rel = name.substring("assets/".length());
         int slash = rel.indexOf('/');
-        if (slash <= 0 || !rel.startsWith("textures/", slash + 1)) return 0;
+        if (slash <= 0 || EXTRACTED.stream().noneMatch(folder -> rel.startsWith(folder, slash + 1))) return 0;
         Path target = assets.resolve(rel).normalize();
         if (!target.startsWith(assets)) return 0;
         byte[] bytes = in.readAllBytes();

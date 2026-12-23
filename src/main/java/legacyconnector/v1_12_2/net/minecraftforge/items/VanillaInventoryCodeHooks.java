@@ -43,4 +43,35 @@ public class VanillaInventoryCodeHooks {
         IItemHandler handler = te.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side);
         return handler == null ? null : org.apache.commons.lang3.tuple.ImmutablePair.of(handler, te);
     }
+
+    /**
+     * A hopper pulling one item out of the item handler above it: null when there is none (the hopper then looks for an inventory itself),
+     * else whether an item moved.
+     */
+    public static Boolean extractHook(legacyconnector.v1_12_2.net.minecraft.tileentity.IHopper dest) {
+        var above = getItemHandler(dest.getWorld(), dest.getXPos(), dest.getYPos() + 1.0D, dest.getZPos(), EnumFacing.DOWN);
+        if (above == null) return null;
+        IItemHandler source = above.getLeft();
+        for (int from = 0; from < source.getSlots(); from++) {
+            ItemStack offered = source.extractItem(from, 1, true);
+            if (offered.isEmpty()) continue;
+            for (int to = 0; to < dest.getSizeInventory(); to++) {
+                if (!dest.isItemValidForSlot(to, offered)) continue;
+                ItemStack held = dest.getStackInSlot(to);
+                boolean room = held.isEmpty() || held.getCount() < Math.min(held.getMaxStackSize(), dest.getInventoryStackLimit())
+                        && ItemHandlerHelper.canItemStacksStack(offered, held);
+                if (!room) continue;
+                ItemStack taken = source.extractItem(from, 1, false);
+                if (held.isEmpty()) {
+                    dest.setInventorySlotContents(to, taken);
+                } else {
+                    held.grow(1);
+                    dest.setInventorySlotContents(to, held);
+                }
+                dest.markDirty();
+                return true;
+            }
+        }
+        return false;
+    }
 }

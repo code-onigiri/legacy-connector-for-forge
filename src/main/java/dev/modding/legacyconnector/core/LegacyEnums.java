@@ -21,15 +21,11 @@ public final class LegacyEnums {
 
     private LegacyEnums() {}
 
-    /** Parameter types inferred from the values (boxed types matched against primitive constructor parameters). */
+    /** Parameter types inferred from the values, by what reflection accepts (Forge built the constant reflectively): the closest constructor. */
     public static <T extends Enum<?>> T add(Class<T> enumType, String enumName, Object... paramValues) {
         if (!Enum.class.isAssignableFrom(enumType)) return addPseudo(enumType, enumName, null, paramValues);
-        for (Constructor<?> c : enumType.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != paramValues.length + 2) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(p, 2, p.length);
-            if (matches(user, paramValues)) return add(enumType, enumName, user, paramValues);
-        }
+        Class<?>[] user = closest(enumType.getDeclaredConstructors(), 2, paramValues);
+        if (user != null) return add(enumType, enumName, user, paramValues);
         LOG.warn("No constructor of {} matches {} for {}", enumType.getName(), java.util.Arrays.toString(paramValues), enumName);
         return null;
     }
@@ -54,12 +50,8 @@ public final class LegacyEnums {
     }
 
     public static Object addClassConstant(Class<?> type, String name, Object[] values) {
-        for (Constructor<?> constructor : type.getConstructors()) {
-            Class<?>[] signature = constructor.getParameterTypes();
-            if (signature.length != values.length + 1 || signature[0] != String.class) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(signature, 1, signature.length);
-            if (matches(user, values)) return addClassConstant(type, name, user, values);
-        }
+        Class<?>[] user = closest(type.getConstructors(), 1, values);
+        if (user != null) return addClassConstant(type, name, user, values);
         throw new IllegalArgumentException("No matching constructor for " + type.getName() + "." + name);
     }
 
@@ -217,11 +209,11 @@ public final class LegacyEnums {
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             // no values(): just construct
         }
+        Class<?>[] wanted = paramTypes != null ? paramTypes : closest(type.getDeclaredConstructors(), 1, paramValues);
         for (Constructor<?> c : type.getDeclaredConstructors()) {
             Class<?>[] p = c.getParameterTypes();
-            if (p.length != paramValues.length + 1 || p[0] != String.class) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(p, 1, p.length);
-            if (paramTypes != null ? !java.util.Arrays.equals(user, paramTypes) : !matches(user, paramValues)) continue;
+            if (wanted == null || p.length != paramValues.length + 1 || p[0] != String.class) continue;
+            if (!java.util.Arrays.equals(java.util.Arrays.copyOfRange(p, 1, p.length), wanted)) continue;
             try {
                 c.setAccessible(true);
                 Object[] args = new Object[p.length];
@@ -312,17 +304,23 @@ public final class LegacyEnums {
         }
     }
 
-    private static boolean matches(Class<?>[] types, Object[] values) {
-        for (int i = 0; i < types.length; i++) {
-            Object v = values[i];
-            Class<?> t = types[i].isPrimitive() ? box(types[i]) : types[i];
-            if (v != null && !t.isInstance(v)) return false;
-            if (v == null && types[i].isPrimitive()) return false;
+    /**
+     * The parameters after the first {@code lead} (the name, then for a real enum the ordinal) of the constructor that takes the values with the
+     * least widening, or null when none does.
+     */
+    private static Class<?>[] closest(Constructor<?>[] constructors, int lead, Object[] values) {
+        Class<?>[] best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (Constructor<?> c : constructors) {
+            Class<?>[] p = c.getParameterTypes();
+            if (p.length != values.length + lead || p[0] != String.class || lead == 2 && p[1] != int.class) continue;
+            Class<?>[] user = java.util.Arrays.copyOfRange(p, lead, p.length);
+            int d = ReflectiveArguments.distance(user, values);
+            if (d >= 0 && d < bestDistance) {
+                best = user;
+                bestDistance = d;
+            }
         }
-        return true;
-    }
-
-    private static Class<?> box(Class<?> p) {
-        return MethodType.methodType(p).wrap().returnType();
+        return best;
     }
 }

@@ -223,7 +223,7 @@ public final class CoremodSitesClientGui {
         if (!CreativeTabBridge.isLegacyTab(net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab))) return;
         try {
             boolean op = mc.options.operatorItemsTab().get() && mc.player.canUseGameMasterBlocks();
-            tab.buildContents(new CreativeModeTab.ItemDisplayParameters(mc.player.connection.enabledFeatures(), op, mc.level.registryAccess()));
+            tab.buildContents(CreativeTabBridge.relistParameters(mc.player.connection.enabledFeatures(), op, mc.level.registryAccess()));
         } catch (RuntimeException | LinkageError ex) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("Listing the creative tab again failed: {}", ex.toString());
         }

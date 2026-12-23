@@ -534,6 +534,11 @@ public class Block {
         return this.opaque;
     }
 
+    /** What furnaces, dispensers and chests turn away from, as 1.7.10 read the opaque field. */
+    public final boolean mcc$turnsFronts() {
+        return mcc$vanilla != null ? isOpaqueCube() : isFullBlock();
+    }
+
     public boolean isCollidable() {
         return true;
     }
@@ -1558,7 +1563,18 @@ public class Block {
     }
 
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        var drops = mcc$modernDrops(world, x, y, z, metadata, fortune, true);
+        if (drops != null) return drops;
         ArrayList<ItemStack> ret = new ArrayList<>();
+        int count = quantityDropped(metadata, fortune, world.rand);
+        for (int i = 0; i < count; i++) {
+            Item item = getItemDropped(metadata, world.rand, fortune);
+            if (item != null) ret.add(new ItemStack(item, 1, damageDropped(metadata)));
+        }
+        return ret;
+    }
+
+    private ArrayList<ItemStack> mcc$modernDrops(World world, int x, int y, int z, int metadata, int fortune, boolean asBefore) {
         // Only the server thread can query live loot. Generation and pathfinding workers may hold locks
         // the server needs to answer a chunk request; use the shell's 1.7.10 drops on those threads.
         if (mcc$vanilla != null && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel
@@ -1570,22 +1586,24 @@ public class Block {
                 var state = dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(this, metadata);
                 var current = serverLevel.getBlockState(pos);
                 if (current.getBlock() == state.getBlock()) state = current;
-                for (var drop : net.minecraft.world.level.block.Block.getDrops(state, serverLevel, pos, serverLevel.getBlockEntity(pos))) {
-                    ItemStack legacy = ItemStack.mcc$wrap(drop);
+                var tool = net.minecraft.world.item.ItemStack.EMPTY;
+                if (fortune > 0) {
+                    tool = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_PICKAXE);
+                    tool.enchant(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE, fortune);
+                }
+                ArrayList<ItemStack> ret = new ArrayList<>();
+                for (var drop : net.minecraft.world.level.block.Block.getDrops(state, serverLevel, pos, serverLevel.getBlockEntity(pos), null, tool)) {
+                    var ore = asBefore ? dev.modding.legacyconnector.core.OldOreDrops.asBefore(state, drop) : null;
+                    ItemStack legacy = ItemStack.mcc$wrap(ore == null ? drop : ore);
                     // an empty loot roll wraps to null; legacy callers iterate the list without checks (IC2's explosions)
                     if (legacy != null && legacy.getItem() != null) ret.add(legacy);
                 }
                 return ret;
             } catch (RuntimeException | LinkageError e) {
-                ret.clear(); // fall back to the shell's own answer
+                return null; // fall back to the shell's own answer
             }
         }
-        int count = quantityDropped(metadata, fortune, world.rand);
-        for (int i = 0; i < count; i++) {
-            Item item = getItemDropped(metadata, world.rand, fortune);
-            if (item != null) ret.add(new ItemStack(item, 1, damageDropped(metadata)));
-        }
-        return ret;
+        return null;
     }
 
     public final void dropBlockAsItem(World world, int x, int y, int z, int meta, int fortune) {
@@ -1594,7 +1612,8 @@ public class Block {
 
     public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
         if (world.isRemote) return;
-        for (ItemStack stack : getDrops(world, x, y, z, meta, fortune)) {
+        var drops = mcc$modernDrops(world, x, y, z, meta, fortune, false);
+        for (ItemStack stack : drops != null ? drops : getDrops(world, x, y, z, meta, fortune)) {
             if (world.rand.nextFloat() <= chance) dropBlockAsItem(world, x, y, z, stack);
         }
     }

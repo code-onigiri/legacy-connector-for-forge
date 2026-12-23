@@ -35,6 +35,18 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         }
     }
 
+    /** Also gives the health back; the server owns it, so nothing happens to it on a client. */
+    @Override
+    public void preparePlayerToSpawn() {
+        super.preparePlayerToSpawn();
+        if (mcc$entity == null || mcc$entity.level().isClientSide()) return;
+        setHealth(getMaxHealth());
+        ((net.minecraft.world.entity.LivingEntity) mcc$entity).deathTime = 0;
+    }
+
+    /** The objects of the 1.0 to 1.4.7 player hook API for this player ({@code PlayerHooks.Bases}). */
+    public Object mcc$hookBases;
+
     /**
      * The eye above {@code posY}. A mod's {@link #eyeHeight} counts from 1.7.10's default (0.12); {@code posY} here is the feet (the client's own
      * player, whose posY is at eye level, answers in {@code EntityPlayerSP}), so the eye is the modern eye height plus the mod's change: the raw
@@ -108,6 +120,14 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         throw new IllegalStateException("Cannot create a stand-in player without a server");
     }
 
+    /** A player's active items are the four armour pieces (boots first), without the held item a mob's have. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.item.ItemStack[] getLastActiveItems() {
+        var out = new legacyconnector.v1_7_10.net.minecraft.item.ItemStack[4];
+        for (int i = 0; i < 4; i++) out[i] = getEquipmentInSlot(i + 1);
+        return out;
+    }
+
     public Player mcc$player() {
         return (Player) mcc$entity;
     }
@@ -141,6 +161,10 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
             dev.modding.legacyconnector.v1_7_10.bridge.GuiBridge.openManual(sp, mp.currentWindowId, c);
             mp.mcc$unhostedContainer = sp instanceof net.minecraftforge.common.util.FakePlayer
                     && c != null && !(c instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerPlayer) ? c : null;
+        } else if (p.mcc$entity instanceof Player m && m.level() != null && m.level().isClientSide && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            // the client half of a container opened by hand: the mod's messages name the window id of the open container
+            dev.modding.legacyconnector.v1_7_10.client.ClientGui.assignContainer(m, c == p.mcc$inventoryContainer
+                    || c instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerPlayer ? null : c);
         }
     }
 
@@ -224,7 +248,10 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public void addExhaustion(float amount) {
-        mcc$player().causeFoodExhaustion(amount);
+        // a swapped player's modern causeFoodExhaustion asks this method: the guard lets the base's call through to the vanilla rule
+        try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), dev.modding.legacyconnector.core.swap.SwapSlot.EXHAUSTION)) {
+            mcc$player().causeFoodExhaustion(amount);
+        }
     }
 
     public void addExperience(int amount) {
@@ -269,6 +296,14 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
             case EAST -> 180.0F;
             default -> 0.0F;
         };
+    }
+
+    /** Opens the crafting window for the block at the position (it closes when that is no crafting table, as in 1.7.10). */
+    public void displayGUIWorkbench(int x, int y, int z) {
+        if (!(mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+        sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.CraftingMenu(id, inventory,
+                net.minecraft.world.inventory.ContainerLevelAccess.create(sp.level(), pos)), net.minecraft.network.chat.Component.translatable("container.crafting")));
     }
 
     /** Opens the anvil window for the block at the position (a mod's own anvil block is accepted too). */
@@ -550,7 +585,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public ChunkCoordinates getBedLocation() {
-        return null;
+        return mcc$entity == null ? null : getBedLocation(mcc$get$dimension(this));
     }
 
     /** Ticks the player has been asleep (0 when awake). */
@@ -570,7 +605,8 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         addStat(stat, 1);
     }
 
-    private static final String ACHIEVEMENTS_TAG = "legacyconnector_achievements";
+    /** The record's key; the record itself is Achievements1710's (under PlayerPersisted, kept through death). */
+    private static final String ACHIEVEMENTS_TAG = dev.modding.legacyconnector.v1_7_10.bridge.Achievements1710.RECORD_TAG;
 
     /** Achievements earned are remembered in the player's persistent data; other stats count in the modern statistics. */
     public boolean hasAchievementUnlocked(legacyconnector.v1_7_10.net.minecraft.stats.Achievement achievement) {
@@ -599,10 +635,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
             }
             return;
         }
-        var data = mcc$player().getPersistentData();
-        var list = data.getList(ACHIEVEMENTS_TAG, 8);
-        list.add(net.minecraft.nbt.StringTag.valueOf(achievement.statId));
-        data.put(ACHIEVEMENTS_TAG, list);
+        dev.modding.legacyconnector.v1_7_10.bridge.Achievements1710.record(mcc$player(), achievement.statId);
         if (mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
             // the generated advancement announces it (vanilla toast and chat line); vanilla's own achievements are the game's
             // advancements already. Only an achievement without an advancement keeps 1.7.10's line, in chat.
@@ -819,21 +852,30 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     @Override
     public ChunkCoordinates getPlayerCoordinates() {
         BlockPos p = mcc$player().blockPosition();
-        return new ChunkCoordinates(p.getX(), p.getY(), p.getZ());
+        // 1.7.10's server player answered half a block up (standing on a slab, it is in the block above)
+        int y = mcc$player().level().isClientSide() ? p.getY() : net.minecraft.util.Mth.floor(mcc$player().getY() + 0.5D);
+        return new ChunkCoordinates(p.getX(), y, p.getZ());
     }
 
+    /** The particles of an enchanted hit around the target. */
     public void onEnchantmentCritical(legacyconnector.v1_7_10.net.minecraft.entity.Entity target) {
+        if (mcc$entity != null && target != null && target.mcc$entity != null) mcc$player().magicCrit(target.mcc$entity);
     }
 
+    /** The player's spawn point in that dimension; the modern player has one, so none in the others. */
     public legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates getBedLocation(int dimension) {
         if (mcc$entity instanceof net.minecraft.server.level.ServerPlayer sp && sp.getRespawnPosition() != null) {
+            var level = dev.modding.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(sp.server, dimension);
+            if (level == null || level.dimension() != sp.getRespawnDimension()) return null;
             var pos = sp.getRespawnPosition();
             return new legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates(pos.getX(), pos.getY(), pos.getZ());
         }
         return null;
     }
 
+    /** The particles of a critical hit around the target. */
     public void onCriticalHit(legacyconnector.v1_7_10.net.minecraft.entity.Entity target) {
+        if (mcc$entity != null && target != null && target.mcc$entity != null) mcc$player().crit(target.mcc$entity);
     }
 
     /** Drops a stack from the player (the legacy dropPlayerItem): thrown forward, or scattered when {@code scatter}. */
@@ -943,6 +985,52 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         else p.mcc$local_lastPortalTime = v;
     }
 
+    /** Phantom field: the bed the player sleeps in. */
+    @Deprecated
+    public ChunkCoordinates playerLocation;
+
+    public static ChunkCoordinates mcc$get$playerLocation(EntityPlayer e) {
+        var bed = e.mcc$entity instanceof Player m ? m.getSleepingPos().orElse(null) : null;
+        return bed == null ? e.mcc$bed : new ChunkCoordinates(bed.getX(), bed.getY(), bed.getZ());
+    }
+
+    /** The place a mod wrote as the bed of a player that is awake. */
+    private ChunkCoordinates mcc$bed;
+
+    /** Moves the bed a sleeping player lies in. */
+    public static void mcc$set$playerLocation(EntityPlayer e, ChunkCoordinates v) {
+        e.mcc$bed = v;
+        if (v != null && e.mcc$entity instanceof Player m && m.isSleeping()) m.setSleepingPos(new BlockPos(v.posX, v.posY, v.posZ));
+    }
+
+    /** Phantom field: 1.2.5's name of what {@link #getFoodStats} returns. */
+    @Deprecated
+    public FoodStats foodStats;
+
+    public static FoodStats mcc$get$foodStats(EntityPlayer e) {
+        return e.getFoodStats();
+    }
+
+    public static void mcc$set$foodStats(EntityPlayer e, FoodStats v) {
+        // the food stays the game's
+    }
+
+    /** Phantom field: in bed. */
+    @Deprecated
+    public boolean sleeping;
+
+    public static boolean mcc$get$sleeping(EntityPlayer e) {
+        return e.mcc$entity instanceof Player m && m.isSleeping();
+    }
+
+    /** A mod puts the player to sleep where it stands, or wakes it by the flag alone. Without a bed there the game wakes it again on its next tick, as 1.7.10 did. */
+    public static void mcc$set$sleeping(EntityPlayer e, boolean v) {
+        if (!(e.mcc$entity instanceof Player m)) return;
+        var bed = mcc$get$playerLocation(e);
+        dev.modding.legacyconnector.core.InPlaceSleep.set(m, v);
+        if (!v) e.mcc$bed = bed;
+    }
+
     public static int mcc$get$xpCooldown(EntityPlayer p) {
         return p.mcc$player().takeXpDelay;
     }
@@ -1021,5 +1109,15 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     /** 1.2.5 {@code EntityPlayer.resetHeight()}: back to the standing height (mods that shrank the player to crawl restore it). */
     public void resetHeight() {
         if (mcc$player() != null) mcc$player().refreshDimensions();
+    }
+
+    /** 1.0 and 1.1 {@code dropPlayerItem}, which returned nothing. */
+    public void mcc125$dropItem(ItemStack stack) {
+        dropPlayerItemWithRandomChoice(stack, false);
+    }
+
+    /** 1.0 and 1.1 {@code dropPlayerItemWithRandomChoice}, which returned nothing. */
+    public void mcc125$dropItem(ItemStack stack, boolean randomly) {
+        dropPlayerItemWithRandomChoice(stack, randomly);
     }
 }

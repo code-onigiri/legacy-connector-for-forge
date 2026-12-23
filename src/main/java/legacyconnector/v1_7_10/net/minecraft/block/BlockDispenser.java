@@ -56,4 +56,22 @@ public class BlockDispenser extends legacyconnector.v1_7_10.net.minecraft.block.
     public static legacyconnector.v1_7_10.net.minecraft.util.EnumFacing getFacingDirection(int meta) {
         return legacyconnector.v1_7_10.net.minecraft.util.EnumFacing.getFront(meta & 7);
     }
+
+    /** Faces away from a solid neighbour (south without one), whatever metadata the block was written with. The game's own blocks: World.setBlock. */
+    @Override
+    public void onBlockAdded(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (world.isRemote || mcc$vanilla != null) return;
+        var facing = dev.modding.legacyconnector.core.LegacyFrontFacing.fromWalls(side ->
+                world.getBlock(x + side.getStepX(), y, z + side.getStepZ()).mcc$turnsFronts());
+        world.setBlockMetadataWithNotify(x, y, z, facing.get3DDataValue(), 2);
+    }
+
+    /** Turns the front to the placer and hands a renamed item's name to the tile entity. */
+    @Override
+    public void onBlockPlacedBy(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase placer, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        world.setBlockMetadataWithNotify(x, y, z, BlockPistonBase.determineOrientation(world, x, y, z, placer), 2);
+        if (stack != null && stack.hasDisplayName()
+                && world.getTileEntity(x, y, z) instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityDispenser tile) tile.func_146018_a(stack.getDisplayName());
+    }
 }

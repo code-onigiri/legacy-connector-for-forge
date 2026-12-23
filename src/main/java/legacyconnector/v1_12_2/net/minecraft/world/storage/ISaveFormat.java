@@ -22,6 +22,9 @@ public interface ISaveFormat {
 
     boolean isOldMapFormat(String saveName);
 
+    /** Converts a world of the old (McRegion) format; true when it was converted. */
+    boolean convertMapFormat(String filename, legacyconnector.v1_12_2.net.minecraft.util.IProgressUpdate progressCallback);
+
     boolean canLoadWorld(String folderName);
 
     java.io.File getFile(String saveName, String filePath);

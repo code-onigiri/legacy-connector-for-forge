@@ -9,6 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraft.network.Packet;
 import legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
+import dev.modding.legacyconnector.core.LegacyTravel;
 import dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /** The server's online players: a view over the modern player list. */
@@ -135,6 +136,17 @@ public class PlayerList {
     public boolean canSendCommands(GameProfile profile) {
         var m = modern();
         return m != null && m.isOp(profile);
+    }
+
+    /** Makes the profile an operator at the server's op level. */
+    public void addOp(GameProfile profile) {
+        var m = modern();
+        if (m != null && profile != null) m.op(profile);
+    }
+
+    public void removeOp(GameProfile profile) {
+        var m = modern();
+        if (m != null && profile != null) m.deop(profile);
     }
 
     public UserListOps getOppedPlayers() {
@@ -292,20 +304,30 @@ public class PlayerList {
         if (sp == null) return;
         var target = dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(sp.server, dimensionIn);
         if (target == null) return;
-        if (target != sp.serverLevel()) sp.teleportTo(target, sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
-        if (teleporter != null) {
+        dev.modding.legacyconnector.v1_12_2.bridge.Travel1122.run(() -> mcc$transfer(player, sp, target, teleporter));
+    }
+
+    private static void mcc$transfer(EntityPlayerMP player, net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel target,
+            legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
+        LegacyTravel.go(target, net.minecraft.server.level.ServerPlayer::serverLevel,
+                () -> target == sp.serverLevel() ? sp : LegacyTravel.move(sp, target, sp.getX(), sp.getY(), sp.getZ()), teleporter == null ? null : there -> {
             if (dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
             legacyconnector.v1_12_2.net.minecraft.world.Teleporter.mcc$loadDestination(target, sp.getX(), sp.getZ());
             teleporter.placeEntity(dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target), player, sp.getYRot());
-            // the teleporter moved the server-side player: tell its client where it is now
-            sp.connection.teleport(sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
-        }
+        }, dev.modding.legacyconnector.v1_12_2.bridge.Travel1122::syncPosition);
     }
 
     /** Moves a (non-player) entity between the worlds, then lets the teleporter place it. */
     public void transferEntityToWorld(legacyconnector.v1_12_2.net.minecraft.entity.Entity entityIn, int lastDimension,
             legacyconnector.v1_12_2.net.minecraft.world.WorldServer oldWorldIn, legacyconnector.v1_12_2.net.minecraft.world.WorldServer toWorldIn,
             legacyconnector.v1_12_2.net.minecraft.world.Teleporter teleporter) {
+        transferEntityToWorld(entityIn, lastDimension, oldWorldIn, toWorldIn, (legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter) teleporter);
+    }
+
+    /** Forge's form for any teleporter. A modern non-player entity is copied into the other level, so the teleporter places the copy. */
+    public void transferEntityToWorld(legacyconnector.v1_12_2.net.minecraft.entity.Entity entityIn, int lastDimension,
+            legacyconnector.v1_12_2.net.minecraft.world.WorldServer oldWorldIn, legacyconnector.v1_12_2.net.minecraft.world.WorldServer toWorldIn,
+            legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
         if (entityIn == null || toWorldIn == null || !(toWorldIn.mcc$level() instanceof net.minecraft.server.level.ServerLevel target)) return;
         var m = entityIn.mcc$modern();
         if (m == null) return;
@@ -378,5 +400,36 @@ public class PlayerList {
         }
         EntityPlayerMP v = view(fresh);
         return v != null ? v : playerIn;
+    }
+
+    public void addWhitelistedPlayer(GameProfile profile) {
+        var m = modern();
+        if (m != null) m.getWhiteList().add(new net.minecraft.server.players.UserWhiteListEntry(profile));
+    }
+
+    public void removePlayerFromWhitelist(GameProfile profile) {
+        var m = modern();
+        if (m != null) m.getWhiteList().remove(profile);
+    }
+
+    public String[] getWhitelistedPlayerNames() {
+        var m = modern();
+        return m == null ? new String[0] : m.getWhiteListNames();
+    }
+
+    /** The names (uuid file names) of the players with saved data. */
+    public String[] getAvailablePlayerDat() {
+        return legacyconnector.v1_12_2.net.minecraft.world.storage.IPlayerFileData.mcc$server().getAvailablePlayerDat();
+    }
+
+    /** Moves the player to the dimension through that world's own teleporter (nether and end portals did this). */
+    public void changePlayerDimension(EntityPlayerMP player, int dimensionIn) {
+        var sp = player == null ? null : player.mcc$serverPlayer();
+        if (sp == null) return;
+        var target = dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(sp.server, dimensionIn);
+        if (target == null) return;
+        transferPlayerToDimension(player, dimensionIn,
+                dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer world
+                        ? world.getDefaultTeleporter() : null);
     }
 }

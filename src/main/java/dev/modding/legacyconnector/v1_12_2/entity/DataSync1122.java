@@ -64,6 +64,7 @@ final class DataSync1122 {
             for (var e : entries) {
                 try {
                     legacy.notifyDataManagerChange(e.getKey());
+                    legacy.onDataWatcherUpdate(e.getKey().getId());
                 } catch (RuntimeException | LinkageError ex) {
                     // a mod reacting to a value it cannot handle yet
                 }

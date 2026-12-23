@@ -183,7 +183,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 }
             }
         } catch (RuntimeException | LinkageError e) {
-            LOG.error("Dimension {} failed to generate chunk {},{}", dev.modding.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), cx, cz, e);
+            dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "terrain of dimension " + LegacyDimensions.label(dimension), provider, "chunk " + cx + "," + cz, e);
             return chunk;
         }
         if (generated == null || !generated.mcc$hasArrays()) {
@@ -407,7 +407,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             try {
                 dev.modding.legacyconnector.v1_7_10.bridge.EventBridge1710.earlyLoad(level, chunk.getPos().x, chunk.getPos().z);
             } catch (RuntimeException | LinkageError e) {
-                LOG.warn("Dimension {}: chunk load events failed before chunk {}: {}", dimension, chunk.getPos(), e.toString());
+                dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "chunk load events of dimension " + dimension, null, "chunk " + chunk.getPos(), e);
             }
             boolean intercepted = false;
             // blocks that populators of neighbouring chunks wrote into this one earlier (a tree that grew across the border) go in first,
@@ -430,7 +430,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                         }
                     }
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.error("Dimension {} failed to populate chunk {}", dev.modding.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), chunk.getPos(), e);
+                    dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "population of dimension " + LegacyDimensions.label(dimension), provider, "chunk " + chunk.getPos(), e);
                 }
             }
             // Chunk.populateChunk ran the mods' IWorldGenerators right after the provider's populate, in every dimension
@@ -467,7 +467,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             try {
                 skip |= i.intercept(world, chunkX, chunkZ, provider);
             } catch (RuntimeException | LinkageError e) {
-                LOG.error("Population hook {} failed in dimension {} at chunk {},{}", i, dimension, chunkX, chunkZ, e);
+                dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "population hook of dimension " + dimension, i, "chunk " + chunkX + "," + chunkZ, e);
             }
         }
         return skip;

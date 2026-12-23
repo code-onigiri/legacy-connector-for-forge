@@ -259,8 +259,20 @@ public class MobSpawnerBaseLogic {
         // the modern spawner holds the mob in its own spawn data; a legacy spawn entry (Roguelike Dungeons sets one right after the name) must leave it with an id
         if (entity != null && host != null && entity.entityTypeName != null) {
             EntityType<?> type = typeFor(entity.entityTypeName);
-            if (type != null) host.setEntityId(type, RandomSource.create());
+            if (type == null) return;
+            host.setEntityId(type, RandomSource.create());
+            // the entry is the whole mob (equipment, name, a mod's own keys), not only its id
+            var next = host.getSpawner().nextSpawnData;
+            if (next == null) return;
+            var spawned = next.getEntityToSpawn();
+            for (String key : List.copyOf(spawned.getAllKeys())) spawned.remove(key);
+            spawned.merge(mcc$data(entity, type));
+            host.setChanged();
         }
+    }
+
+    private static net.minecraft.nbt.CompoundTag mcc$data(WeightedRandomMinecart entry, EntityType<?> type) {
+        return dev.modding.legacyconnector.v1_7_10.bridge.SpawnerEntities1710.entity(type, entry.field_98222_b == null ? null : entry.field_98222_b.mcc$modern());
     }
 
     // ------------------------------------------------------------------ where it is (mods' subclasses override these)
@@ -407,6 +419,15 @@ public class MobSpawnerBaseLogic {
     // ------------------------------------------------------------------ saving
 
     public void readFromNBT(NBTTagCompound tag) {
+        if (host != null && !tag.hasKey("EntityId", 8) && tag.getCompoundTag("SpawnData").hasKey("entity", 10)) {
+            // a spawner saved by the game itself
+            randomEntity = null;
+            potentialEntitySpawns = null;
+            cachedEntity = null;
+            host.getSpawner().load(host.getLevel(), host.getBlockPos(), tag.mcc$modern());
+            host.setChanged();
+            return;
+        }
         entityTypeName = tag.getString("EntityId");
         mcc$set$spawnDelay(this, tag.getShort("Delay"));
         if (tag.hasKey("SpawnPotentials", 9)) {
@@ -435,8 +456,24 @@ public class MobSpawnerBaseLogic {
             modern.remove("EntityId");
             modern.remove("SpawnData");
             modern.remove("SpawnPotentials");
+            if (potentialEntitySpawns != null) {
+                var entries = new net.minecraft.nbt.ListTag();
+                for (Object o : potentialEntitySpawns) {
+                    WeightedRandomMinecart entry = (WeightedRandomMinecart) o;
+                    EntityType<?> type = typeFor(entry.entityTypeName);
+                    if (type == null) continue;
+                    var data = new net.minecraft.nbt.CompoundTag();
+                    data.put("entity", mcc$data(entry, type));
+                    var made = new net.minecraft.nbt.CompoundTag();
+                    made.putInt("weight", Math.max(1, entry.itemWeight));
+                    made.put("data", data);
+                    entries.add(made);
+                }
+                if (!entries.isEmpty()) modern.put("SpawnPotentials", entries);
+            }
             host.getSpawner().load(host.getLevel(), host.getBlockPos(), modern);
-            setEntityName(entityTypeName.isEmpty() ? "Pig" : entityTypeName);
+            if (getRandomEntity() != null) setRandomEntity(getRandomEntity());
+            else setEntityName(entityTypeName.isEmpty() ? "Pig" : entityTypeName);
             host.setChanged();
         }
     }

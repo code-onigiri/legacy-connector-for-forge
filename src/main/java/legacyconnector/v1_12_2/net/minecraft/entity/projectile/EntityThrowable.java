@@ -24,7 +24,10 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
     private legacyconnector.v1_12_2.net.minecraft.block.Block inTile;
     protected boolean inGround;
     public int throwableShake;
+    /** Phantom: who threw it ({@link #mcc$get$thrower}; of a view of a modern projectile, that projectile's owner). */
+    @Deprecated
     protected EntityLivingBase thrower;
+    private EntityLivingBase mcc$thrower;
     private String throwerName;
     private int ticksInGround;
     private int ticksInAir;
@@ -43,7 +46,7 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
 
     public EntityThrowable(World world, EntityLivingBase thrower) {
         this(world, thrower.mcc$x(), thrower.mcc$y() + thrower.getEyeHeight() - 0.10000000149011612D, thrower.mcc$z());
-        this.thrower = thrower;
+        mcc$thrower = thrower;
         // a view of a vanilla projectile (snowball, pearl, ...) credits its thrower (kills, ender pearl teleports)
         if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.Projectile p && thrower.mcc$entity != null) p.setOwner(thrower.mcc$entity);
     }
@@ -252,7 +255,7 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
         tag.setString("inTile", key == null ? "" : key.toString());
         tag.setByte("shake", (byte) throwableShake);
         tag.setByte("inGround", (byte) (inGround ? 1 : 0));
-        if ((throwerName == null || throwerName.isEmpty()) && thrower instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer) throwerName = thrower.getName();
+        if ((throwerName == null || throwerName.isEmpty()) && mcc$get$thrower(this) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p) throwerName = p.getName();
         tag.setString("ownerName", throwerName == null ? "" : throwerName);
     }
 
@@ -265,10 +268,10 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
         inTile = tile.isEmpty() ? null : legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromName(tile);
         throwableShake = tag.getByte("shake") & 255;
         inGround = tag.getByte("inGround") == 1;
-        thrower = null;
+        mcc$thrower = null;
         throwerName = tag.getString("ownerName");
         if (throwerName != null && throwerName.isEmpty()) throwerName = null;
-        thrower = getThrower();
+        mcc$thrower = getThrower();
     }
 
     public EntityLivingBase getThrower() {
@@ -276,14 +279,48 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
             var owner = p.getOwner();
             return owner == null ? null : dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(owner) instanceof EntityLivingBase l ? l : null;
         }
-        if (thrower == null && throwerName != null && !throwerName.isEmpty() && mcc$entity != null) {
+        if (mcc$thrower == null && throwerName != null && !throwerName.isEmpty() && mcc$entity != null) {
             for (var p : mcc$entity.level().players()) {
                 if (p.getGameProfile().getName().equals(throwerName)
                         && dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityLivingBase l) {
-                    thrower = l;
+                    mcc$thrower = l;
                 }
             }
         }
-        return thrower;
+        return mcc$thrower;
+    }
+
+    public static EntityLivingBase mcc$get$thrower(EntityThrowable e) {
+        if (!e.mcc$hosted() && e.mcc$entity instanceof net.minecraft.world.entity.projectile.Projectile p) {
+            return dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p.getOwner()) instanceof EntityLivingBase l ? l : null;
+        }
+        return e.mcc$thrower;
+    }
+
+    public static void mcc$set$thrower(EntityThrowable e, EntityLivingBase v) {
+        e.mcc$thrower = v;
+        if (!e.mcc$hosted() && e.mcc$entity instanceof net.minecraft.world.entity.projectile.Projectile p) dev.modding.legacyconnector.core.entity.ProjectileOwner.set(p, v == null ? null : v.mcc$entity);
+    }
+
+    /** 1.8: the constructor with a thrower also threw the entity, at {@link #getVelocity()} along the thrower's look plus {@link #getInaccuracy()} degrees of pitch. */
+    protected EntityThrowable(World world, EntityLivingBase thrower, Void thrown) {
+        this(world, thrower);
+        mcc$throw18(thrower);
+    }
+
+    protected final void mcc$throw18(EntityLivingBase from) {
+        float yaw = mcc$get$rotationYaw(from) * 0.017453292F, pitch = mcc$get$rotationPitch(from) * 0.017453292F;
+        setPosition(mcc$x() - MathHelper.cos(yaw) * 0.16F, mcc$y(), mcc$z() - MathHelper.sin(yaw) * 0.16F);
+        shoot(-MathHelper.sin(yaw) * MathHelper.cos(pitch), -MathHelper.sin(pitch + getInaccuracy() * 0.017453292F), MathHelper.cos(yaw) * MathHelper.cos(pitch), getVelocity(), 1.0F);
+    }
+
+    /** 1.8: the speed the thrower's constructor throws it at. */
+    protected float getVelocity() {
+        return 1.5F;
+    }
+
+    /** 1.8: degrees added to the thrower's pitch. */
+    protected float getInaccuracy() {
+        return 0.0F;
     }
 }

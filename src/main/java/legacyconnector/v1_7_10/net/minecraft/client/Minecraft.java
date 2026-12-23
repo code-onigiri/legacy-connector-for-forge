@@ -12,6 +12,12 @@ import dev.modding.legacyconnector.v1_7_10.client.ClientGui;
 /** {@code Minecraft.getMinecraft()} as a view over the modern client. Changing fields are phantoms with accessors. */
 public class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
+    /**
+     * The game's static instance under its own name: mods read it by field position (1.2.5's ModLoader.getMinecraftInstance took field
+     * 1, and GuiAPI and AudioMod copied it), which {@code LegacyFieldOrder} answers by name.
+     */
+    @SuppressWarnings("unused")
+    private static Minecraft theMinecraft = INSTANCE;
 
     /** Phantom: the game's render thread (profilers sample it: sparkNH). */
     @Deprecated
@@ -29,6 +35,8 @@ public class Minecraft {
     public GuiScreen currentScreen;
     @Deprecated
     public int displayWidth;
+    /** Read through {@link #mcc$get$debug}; declared so that a mod that writes it links, as for the other virtual fields. */
+    public String debug;
     @Deprecated
     public int displayHeight;
     /** Phantom: what the crosshair is on (block or entity), null when nothing. */
@@ -290,11 +298,20 @@ public class Minecraft {
     }
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
-        return mc().screen == null && mc().mouseHandler.isMouseGrabbed();
+        // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || dev.modding.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
     public static void mcc$set$inGameHasFocus(Minecraft m, boolean focus) {
         // the game owns the mouse grab; setIngameFocus/setIngameNotInFocus do the switching
+    }
+
+    /**
+     * {@code Minecraft.debug}: the frame rate text of the debug screen, "60 fps, 12 chunk updates"; mods read the number in front of it (a map that
+     * draws less often at a low rate). The chunk updates are not counted.
+     */
+    public static String mcc$get$debug(Minecraft m) {
+        return net.minecraft.client.Minecraft.getInstance().getFps() + " fps, 0 chunk updates";
     }
 
     /**
@@ -310,11 +327,20 @@ public class Minecraft {
     }
 
     public static int mcc$get$displayWidth(Minecraft m) {
-        return mc().getWindow().getWidth();
+        return dev.modding.legacyconnector.client.LegacyDisplaySize.width();
+    }
+
+    /** A mod sizes the world it is about to draw itself ({@code entityRenderer.renderWorld}) with these; see LegacyDisplaySize. */
+    public static void mcc$set$displayWidth(Minecraft m, int width) {
+        dev.modding.legacyconnector.client.LegacyDisplaySize.setWidth(width);
     }
 
     public static int mcc$get$displayHeight(Minecraft m) {
-        return mc().getWindow().getHeight();
+        return dev.modding.legacyconnector.client.LegacyDisplaySize.height();
+    }
+
+    public static void mcc$set$displayHeight(Minecraft m, int height) {
+        dev.modding.legacyconnector.client.LegacyDisplaySize.setHeight(height);
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.audio.SoundHandler getSoundHandler() {
@@ -397,6 +423,32 @@ public class Minecraft {
     public void displayGuiScreen(GuiScreen screen) {
         ClientGui.display(screen);
     }
+
+    /** Phantom field: 1.6.4 and older; later {@link #isGamePaused()}. */
+    @Deprecated
+    public boolean isGamePaused;
+
+    public static boolean mcc$get$isGamePaused(Minecraft e) {
+        return mc().isPaused();
+    }
+
+    public static void mcc$set$isGamePaused(Minecraft e, boolean v) {
+        // the game pauses by its screen
+    }
+
+    /** Phantom field: false once the game is closing. */
+    @Deprecated
+    public boolean running;
+
+    public static boolean mcc$get$running(Minecraft e) {
+        return mc().isRunning();
+    }
+
+    public static void mcc$set$running(Minecraft e, boolean v) {
+        if (!v) mc().stop();
+    }
+
+    public static final boolean isRunningOnMac = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
 
     public boolean isSingleplayer() {
         return mc().isSingleplayer();

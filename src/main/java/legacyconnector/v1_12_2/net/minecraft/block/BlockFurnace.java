@@ -52,6 +52,15 @@ public class BlockFurnace extends BlockContainer {
         return true;
     }
 
+    /** A front that points into a wall turns round when the other side is open. */
+    @Override
+    public void onBlockAdded(World worldIn, BlockPos pos, IBlockState state) {
+        if (worldIn.isRemote) return;
+        EnumFacing facing = state.getValue(FACING);
+        if (worldIn.getBlockState(pos.offset(facing)).isFullBlock() && !worldIn.getBlockState(pos.offset(facing.getOpposite())).isFullBlock()) facing = facing.getOpposite();
+        worldIn.setBlockState(pos, state.withProperty(FACING, facing), 2);
+    }
+
     /** Lights or puts out the furnace at a position, keeping its contents. */
     public static void setState(boolean active, World worldIn, BlockPos pos) {
         if (worldIn == null || pos == null) return;

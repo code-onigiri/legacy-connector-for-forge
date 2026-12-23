@@ -84,6 +84,24 @@ public class PlayerControllerMP {
         if (m != null) m.handleInventoryButtonClick(windowId, button);
     }
 
+    /**
+     * Phantom: redirected to {@link #mcc$get$currentGameType}. 1.7.10's private field with the local game mode; mods read it by reflection (Smart
+     * Moving decides from it which moves are allowed).
+     */
+    @Deprecated
+    public legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType currentGameType;
+
+    /** The local game mode, as the game holds it; {@code NOT_SET} before a world is joined. */
+    public static legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType mcc$get$currentGameType(PlayerControllerMP controller) {
+        var m = mode();
+        return m == null ? legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.NOT_SET
+                : legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.getByID(m.getPlayerMode().getId());
+    }
+
+    public static void mcc$set$currentGameType(PlayerControllerMP controller, legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType type) {
+        controller.setGameType(type);
+    }
+
     /** Sets the local game mode (what the client shows and allows; the server's game mode is unchanged). */
     public void setGameType(legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType type) {
         var m = mode();

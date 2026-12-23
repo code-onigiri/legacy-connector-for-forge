@@ -32,7 +32,8 @@ public class BiomeProvider {
                 info == null ? "" : info.getGeneratorOptions());
     }
 
-    private BiomeProvider(long seed, legacyconnector.v1_12_2.net.minecraft.world.WorldType worldType, String options) {
+    /** Private in 1.12, public in 1.8. */
+    public BiomeProvider(long seed, legacyconnector.v1_12_2.net.minecraft.world.WorldType worldType, String options) {
         this();
         try {
             var settings = worldType == legacyconnector.v1_12_2.net.minecraft.world.WorldType.CUSTOMIZED && options != null && !options.isEmpty()
@@ -90,6 +91,14 @@ public class BiomeProvider {
                 return false;
             }
         });
+    }
+
+    /** 1.8: the rainfall (0 to 1) of each block of an area. */
+    public float[] getRainfall(float[] listToReuse, int x, int z, int width, int length) {
+        if (listToReuse == null || listToReuse.length < width * length) listToReuse = new float[width * length];
+        Biome[] biomes = getBiomes(null, x, z, width, length, false);
+        for (int i = 0; i < width * length; i++) listToReuse[i] = biomes[i] == null ? 0.0F : Math.min(1.0F, biomes[i].getRainfall());
+        return listToReuse;
     }
 
     public float getTemperatureAtHeight(float temperature, int height) {

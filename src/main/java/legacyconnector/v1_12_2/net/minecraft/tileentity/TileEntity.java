@@ -319,16 +319,24 @@ public abstract class TileEntity implements ICapabilityProvider {
         for (ICapabilityProvider p : mcc$caps().values()) {
             if (p.hasCapability(capability, facing)) return true;
         }
-        return false;
+        return mcc$oldFluids(capability, facing) != null;
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public <T> T getCapability(Capability<T> capability, EnumFacing facing) {
         for (ICapabilityProvider p : mcc$caps().values()) {
             T t = p.getCapability(capability, facing);
             if (t != null) return t;
         }
-        return null;
+        return (T) mcc$oldFluids(capability, facing);
+    }
+
+    /** A tile of Minecraft 1.8 to 1.10 that implements the side-aware {@code fluids.IFluidHandler} answers the fluid handler capability through a view of it. */
+    private Object mcc$oldFluids(Capability<?> capability, EnumFacing facing) {
+        if (!(this instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.IFluidHandler)) return null;
+        if (capability == null || capability != legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) return null;
+        return dev.modding.legacyconnector.v1_12_2.bridge.OldFluidHandlers1122.of(this, facing);
     }
 
     /** Writes the serializable attached capabilities under "ForgeCaps" (1.12 layout). */
@@ -368,5 +376,10 @@ public abstract class TileEntity implements ICapabilityProvider {
             legacyconnector.v1_12_2.net.minecraft.crash.CrashReportCategory.addBlockInfo(reportCategory, pos, getBlockType(), getBlockMetadata());
             reportCategory.addDetail("Actual block", () -> String.valueOf(world.getBlockState(pos)));
         }
+    }
+
+    /** 1.8: a tile entity from saved data, its world set later. */
+    public static TileEntity createAndLoadEntity(NBTTagCompound compound) {
+        return create(null, compound);
     }
 }

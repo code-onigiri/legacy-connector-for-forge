@@ -41,6 +41,8 @@ public final class CrossVersion1122 {
                 o -> ((legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity) o).mcc$host,
                 o -> {
                     var be = (net.minecraft.world.level.block.entity.BlockEntity) o;
+                    // a block entity hosting a 1.12.2 mod's tile is that tile, with the interfaces another version's code asks it for
+                    if (be instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity own && own.legacy() != null) return own.legacy();
                     return TileViews1122.view(be.getLevel() == null ? null : WorldBridge1122.wrap(be.getLevel()), be);
                 });
         CrossVersion.registerStates(F, new CrossVersion.States() {

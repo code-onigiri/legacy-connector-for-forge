@@ -65,7 +65,8 @@ public final class CoremodSitesShader {
         if (!RENDER_WORLD.active()) return;
         var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
         if (mc.entityRenderer == null) return;
-        RENDER_WORLD.stands(mc.entityRenderer, partialTicks, System.nanoTime());
+        // a renderWorld the hooks call is the main view's, which is drawn already
+        dev.modding.legacyconnector.v1_7_10.client.SecondView1710.inMainFrame(() -> RENDER_WORLD.stands(mc.entityRenderer, partialTicks, System.nanoTime()));
         // the passes leave the main target bound, as the GUI that follows expects; make sure of it
         net.minecraft.client.Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }

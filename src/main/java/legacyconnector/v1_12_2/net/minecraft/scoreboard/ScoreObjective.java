@@ -8,6 +8,16 @@ public class ScoreObjective {
         this.objective = objective;
     }
 
+    /** 1.12's own constructor: an objective that is not registered with the scoreboard (a HUD preview draws such a one). */
+    public ScoreObjective(Scoreboard scoreboard, String name, IScoreCriteria criteria) {
+        this(new net.minecraft.world.scores.Objective(scoreboard.mcc$modern(), name, mcc$criteria(criteria),
+                net.minecraft.network.chat.Component.literal(name), mcc$criteria(criteria).getDefaultRenderType()));
+    }
+
+    private static net.minecraft.world.scores.criteria.ObjectiveCriteria mcc$criteria(IScoreCriteria criteria) {
+        return criteria == null ? net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY : criteria.mcc$modern();
+    }
+
     public static ScoreObjective mcc$of(net.minecraft.world.scores.Objective objective) {
         return objective == null ? null : new ScoreObjective(objective);
     }

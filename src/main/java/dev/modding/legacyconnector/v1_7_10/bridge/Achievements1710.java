@@ -64,7 +64,7 @@ public final class Achievements1710 {
         return new ResourceLocation("legacyconnector", "achievements/" + Ids.normalizePath(statId));
     }
 
-    private static ResourceLocation pageRoot(String page) {
+    public static ResourceLocation pageRoot(String page) {
         return new ResourceLocation("legacyconnector", "achievements/page_" + Ids.normalizePath(page).replace('/', '_'));
     }
 
@@ -234,28 +234,51 @@ public final class Achievements1710 {
     public static void register() {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-            var tag = sp.getPersistentData();
-            if (!tag.contains(RECORD_TAG, 9)) return;
+            var list = records(sp.getPersistentData());
             // by stat id, whichever legacy version the achievement came from (an id without an advancement is skipped by award)
-            for (var t : tag.getList(RECORD_TAG, 8)) award(sp, t.getAsString());
+            for (var t : list) award(sp, t.getAsString());
         });
+    }
+
+    /** The sub-tag of a player's persistent data the game copies to the new player on respawn (ServerPlayer.restoreFrom). */
+    public static final String PERSISTED_TAG = "PlayerPersisted";
+
+    /**
+     * The achievements a player earned, as stat ids, kept under {@link #PERSISTED_TAG}: legacy achievements are statistics and
+     * survive death as they did in 1.7.10 to 1.12.2. Records written before 2026-12-21 sat at the top level of the persistent data,
+     * which the game drops on respawn; they move under the persisted tag the first time they are read.
+     */
+    public static net.minecraft.nbt.ListTag records(net.minecraft.nbt.CompoundTag data) {
+        var persisted = data.getCompound(PERSISTED_TAG);
+        var list = persisted.getList(RECORD_TAG, 8);
+        if (data.contains(RECORD_TAG, 9)) {
+            for (var old : data.getList(RECORD_TAG, 8)) if (!list.contains(old)) list.add(old.copy());
+            data.remove(RECORD_TAG);
+        }
+        persisted.put(RECORD_TAG, list);
+        data.put(PERSISTED_TAG, persisted);
+        return list;
+    }
+
+    /** Whether the persistent data records the achievement as earned. */
+    public static boolean recorded(net.minecraft.nbt.CompoundTag data, String statId) {
+        for (var tag : records(data)) if (tag.getAsString().equals(statId)) return true;
+        return false;
+    }
+
+    /** Records the achievement as earned in the persistent data (once). */
+    public static void record(net.minecraft.nbt.CompoundTag data, String statId) {
+        if (!recorded(data, statId)) records(data).add(net.minecraft.nbt.StringTag.valueOf(statId));
     }
 
     /** Whether the player's data records the achievement as earned. */
     public static boolean recorded(net.minecraft.world.entity.player.Player player, String statId) {
-        if (player == null) return false;
-        var data = player.getPersistentData();
-        if (!data.contains(RECORD_TAG, 9)) return false;
-        for (var tag : data.getList(RECORD_TAG, 8)) if (tag.getAsString().equals(statId)) return true;
-        return false;
+        return player != null && recorded(player.getPersistentData(), statId);
     }
 
     /** Records the achievement as earned in the player's data. */
     public static void record(net.minecraft.world.entity.player.Player player, String statId) {
-        var data = player.getPersistentData();
-        var list = data.getList(RECORD_TAG, 8);
-        list.add(net.minecraft.nbt.StringTag.valueOf(statId));
-        data.put(RECORD_TAG, list);
+        record(player.getPersistentData(), statId);
     }
 
     /** Whether the achievement has an advancement the player has not completed (earned in legacy code before, or revoked since). */

@@ -143,17 +143,28 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return this;
     }
 
+    /**
+     * 1.12.2's func_149739_a under both its MCP names (getUnlocalizedName, getTranslationKey in the last mappings): a mod overrides one of them,
+     * and every caller of the other must reach that override (IC2's blocks name themselves "ic2." in getTranslationKey, their items asked
+     * getUnlocalizedName and showed tile.resource.tin_block), as {@link legacyconnector.v1_12_2.net.minecraft.item.Item} does for items.
+     */
     public String getUnlocalizedName() {
+        if (dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getTranslationKey")) return getTranslationKey();
+        return defaultTranslationKey();
+    }
+
+    public String getTranslationKey() {
+        if (dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getUnlocalizedName")) return getUnlocalizedName();
+        return defaultTranslationKey();
+    }
+
+    private String defaultTranslationKey() {
         // vanilla blocks are never named by a constructor chain: use their 1.12 names (tile.oreIron), not "tile.null"
         if (unlocalizedName == null) {
             var rn = getRegistryName();
             if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = dev.modding.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(true, rn.getPath());
         }
         return "tile." + unlocalizedName;
-    }
-
-    public String getTranslationKey() {
-        return getUnlocalizedName();
     }
 
     protected Block setSoundType(SoundType type) {
@@ -226,10 +237,12 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return lightValue;
     }
 
+    /** The block of a name or a number written as text; null for a name nothing has (the registry itself answers air for one). */
     public static Block getBlockFromName(String name) {
         if (name == null) return null;
-        Block b = REGISTRY.getObject(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
-        if (b != null) return b;
+        var key = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name);
+        Block b = REGISTRY.getObject(key);
+        if (b != null && (key.equals(AIR_ID) || b != REGISTRY.getObject(AIR_ID))) return b;
         try {
             return getBlockById(Integer.parseInt(name));
         } catch (NumberFormatException e) {
@@ -409,7 +422,32 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             var v = mcc$vanilla.integer(mcc$vmeta(state), "light");
             if (v != null) return v;
         }
+        return getLightValue();
+    }
+
+    /** 1.8.9's form without a state, which blocks of that version override: the 1.9+ form ends here. */
+    public int getLightValue() {
         return lightValue;
+    }
+
+    /** Forge 1.8.9's position form, which blocks of that version override (and ask through {@code super}): the state at the position's light. */
+    public int getLightValue(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getLightValue(world.getBlockState(pos));
+    }
+
+    private static final ClassValue<Boolean> MCC_LIGHT_BY_POSITION18 = new LightByPosition18();
+
+    /** Named, so that the anonymous classes of this file keep their numbers (check_shim_members.py). */
+    private static final class LightByPosition18 extends ClassValue<Boolean> {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("getLightValue", legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class,
+                        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class).getDeclaringClass() != Block.class;
+            } catch (NoSuchMethodException | LinkageError e) {
+                return false;
+            }
+        }
     }
 
     public boolean isOpaqueCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
@@ -438,6 +476,16 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType getRenderType(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (MCC_RENDER18.get(getClass())) {
+            // a 1.8 block's own render type number, as 1.8's BlockRendererDispatcher.renderBlock read it: 1 fluid, 2 drawn by the tile entity
+            // renderer only (chests), 3 the block model; -1 (BlockContainer's default) and any other number drew nothing
+            return switch (getRenderType()) {
+                case 1 -> legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.LIQUID;
+                case 2 -> legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.ENTITYBLOCK_ANIMATED;
+                case 3 -> legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL;
+                default -> legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.INVISIBLE;
+            };
+        }
         if (mcc$vanilla != null) {
             var v = mcc$vanilla.constant(mcc$vmeta(state), "render", legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.class);
             if (v != null) return v;
@@ -747,6 +795,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return world == null || world.mcc$state(pos.mcc$modern()).canBeReplaced();
     }
 
+    /** Whether water next to this side falls faster (1.8's {@code isBlockSolid}, the same method). */
+    public boolean causesDownwardCurrent(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        return world.getBlockState(pos).getMaterial().isSolid();
+    }
+
     public boolean canPlaceBlockOnSide(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
         return canPlaceBlockAt(world, pos);
     }
@@ -1017,6 +1070,14 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public boolean canRenderInLayer(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer layer) {
+        return dev.modding.legacyconnector.v1_12_2.bridge.CoremodSites1122.renderLayer(canRenderInLayer(layer), state, layer);
+    }
+
+    /**
+     * Forge 1.8.9 to 1.10.2: the form without a state, which blocks of those versions override. 1.12 asks the form with a state, whose default ends
+     * here, so their override decides the layer (else it drew solid).
+     */
+    public boolean canRenderInLayer(legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer layer) {
         return getRenderLayer() == layer;
     }
 
@@ -1212,10 +1273,16 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     public void addCollisionBoxToList(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB entityBox,
             java.util.List<legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB> collidingBoxes, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, boolean isActualState) {
         if (world == null) return;
-        if (MCC_OWN_BOUNDS.get(getClass())) {
+        if (MCC_OWN_BOUNDS.get(getClass()) || mcc$bounds18 != null || MCC_BOUNDS_BY_STATE.get(getClass())) {
             // 1.12's default: the block's collision box, which is its getBoundingBox unless it says otherwise. A mod block whose bounds come from
             // the world (a multiblock part whose box depends on its place in the structure: a belt part 1/8 high) collides with them; the modern
             // shape asked from here would be the host's default full cube, as the host is already inside the legacy call
+            double[] v = mcc$bounds18;
+            if (v != null && !MCC_OWN_BOUNDS.get(getClass())) {
+                // 1.8's super.addCollisionBoxesToList: the box the mod has just set with setBlockBounds (stairs add several, one per call)
+                addCollisionBoxToList(pos, entityBox, collidingBoxes, new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(v[0], v[1], v[2], v[3], v[4], v[5]));
+                return;
+            }
             addCollisionBoxToList(pos, entityBox, collidingBoxes, getCollisionBoundingBox(state, world, pos));
             return;
         }
@@ -1237,8 +1304,26 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
      * shape: the modern block's shape until the world area forwards getBoundingBox(IBlockAccess).
      */
     public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB mcc$staticBounds(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        double[] v = mcc$bounds18;
+        if (v != null && !MCC_BOUNDS_BY_STATE.get(getClass())) {
+            // a 1.8 block that set its bounds once (constructor: setBlockBounds): its outline and collision box
+            return new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(v[0], v[1], v[2], v[3], v[4], v[5]);
+        }
         return null;
     }
+
+    /** 1.8: whether a block's class asks {@code setBlockBoundsBasedOnState} itself (its bounds depend on the position, not once on the block). */
+    public static final ClassValue<Boolean> MCC_BOUNDS_BY_STATE = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if (m.getName().equals("setBlockBoundsBasedOnState") && m.getParameterCount() == 2) return true;
+                }
+            }
+            return false;
+        }
+    };
 
     /** Leaves near a removed log start to decay (the modern leaves do it by distance on their own). */
     public void beginLeavesDecay(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
@@ -1282,6 +1367,31 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     // explosion resistance; see Legacy1122Block); the rest are what mods call on their own and on vanilla blocks.
 
     /** Forge: whether the state counts as air (material AIR). */
+    /** 1.8: whether the block is a full opaque cube (mods' own answer, default of the block). */
+    public boolean isFullBlock() {
+        return isFullBlock(getDefaultState());
+    }
+
+    public boolean isNormalCube() {
+        return isNormalCube(getDefaultState());
+    }
+
+    /** 1.8 Forge form of isSideSolid. */
+    public boolean isSideSolid(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        return isSideSolid(world.getBlockState(pos), world, pos, side);
+    }
+
+    /** 1.8 form of onBlockActivated: what the block does without an override (nothing); a mod's own override is bridged to the 1.12 form. */
+    public boolean onBlockActivated(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side, float hitX, float hitY, float hitZ) {
+        return false;
+    }
+
+    /** 1.8's {@code isAir(world, pos)}. */
+    public boolean isAir(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return isAir(world.getBlockState(pos), world, pos);
+    }
+
     public boolean isAir(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         return state.getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.AIR;
@@ -1322,6 +1432,88 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
                 Double.parseDouble(p[3]), Double.parseDouble(p[4]), Double.parseDouble(p[5])));
     }
 
+    // ------------------------------------------------------------------ 1.8's mutable block bounds
+
+    /** The bounds a 1.8 block set with {@code setBlockBounds} (null: none set). */
+    private double[] mcc$bounds18;
+
+    /** 1.8: sets the block's outline and collision box (relative to the block). */
+    public void setBlockBounds(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+        mcc$bounds18 = new double[] {minX, minY, minZ, maxX, maxY, maxZ};
+    }
+
+    /** 1.8: back to the full cube (the item model is drawn with it). */
+    public void setBlockBoundsForItemRender() {
+        mcc$bounds18 = null;
+    }
+
+    /** 1.8: blocks with world-dependent bounds override this and call {@code setBlockBounds}. */
+    public void setBlockBoundsBasedOnState(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+    }
+
+    /** 1.8: the tint of a block face by render pass (the tint index of the model); a mod overrides it (water, grass, leaves). */
+    public int colorMultiplier(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int renderPass) {
+        return 0xFFFFFF;
+    }
+
+    /** 1.8: whether a block's class (below the shim's own classes) overrides {@link #colorMultiplier}. */
+    public static final ClassValue<Boolean> MCC_COLOR18 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if (m.getName().equals("colorMultiplier") && m.getParameterCount() == 3
+                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class) return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    /**
+     * 1.8: whether a 1.8 mod's block class (below the shim's own classes) overrides {@link #getRenderType()}. Only there: in a mod of 1.9 to 1.12 a
+     * method of that name is a leftover the game never called.
+     */
+    public static final ClassValue<Boolean> MCC_RENDER18 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            if (c.getName().startsWith("legacyconnector.") || !dev.modding.legacyconnector.util.LegacyCallers.sourceVersion(c).startsWith("1.8")) return false;
+            for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if (m.getName().equals("getRenderType") && m.getParameterCount() == 0 && m.getReturnType() == int.class) return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    /** 1.8's render type number (3: a model; -1: invisible). */
+    public int getRenderType() {
+        return 3;
+    }
+
+    /** 1.8 form of the collision box, in world coordinates (a mod's {@code super} call). */
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return getBoundingBox(state, world, pos).offset(pos);
+    }
+
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getCollisionBoundingBox(world, pos, world.getBlockState(pos));
+    }
+
+    /** 1.8 form of the highlight box (world coordinates). */
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getSelectedBoundingBox(legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getBoundingBox(world.getBlockState(pos), world, pos).offset(pos);
+    }
+
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getSelectedBoundingBox(legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return getBoundingBox(state, world, pos).offset(pos);
+    }
+
     /** The outline box, relative to the block (a full cube, or the state-only bounds the block declares). */
     public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
             legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess source, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
@@ -1330,6 +1522,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             if (t != null) return t.orElse(FULL_BLOCK_AABB);
             var v = dev.modding.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.bounds(this, state, source, pos, false);
             if (v != null) return v.orElse(FULL_BLOCK_AABB);
+        }
+        setBlockBoundsBasedOnState(source, pos);
+        if (mcc$bounds18 != null) {
+            double[] v = mcc$bounds18;
+            return new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(v[0], v[1], v[2], v[3], v[4], v[5]);
         }
         var b = mcc$staticBounds(state);
         return b != null ? b : FULL_BLOCK_AABB;
@@ -1344,8 +1541,27 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             var v = dev.modding.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.bounds(this, state, world, pos, true);
             if (v != null) return v.orElse(NULL_AABB);
         }
+        if (MCC_COLLISION18.get(getClass()) && world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w) {
+            // a 1.8 override answers in world coordinates; 1.12's box is relative to the block
+            var box = getCollisionBoundingBox(w, pos, state);
+            return box == null ? NULL_AABB : box.offset(-pos.getX(), -pos.getY(), -pos.getZ());
+        }
         return getBoundingBox(state, world, pos);
     }
+
+    /** 1.8: whether a block's class overrides the 1.8 form {@code getCollisionBoundingBox(World, BlockPos, IBlockState)} (a box in world coordinates). */
+    public static final ClassValue<Boolean> MCC_COLLISION18 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if (m.getName().equals("getCollisionBoundingBox") && m.getParameterCount() == 3
+                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.world.World.class) return true;
+                }
+            }
+            return false;
+        }
+    };
 
     /** The highlighted box in world coordinates. */
     public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getSelectedBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
@@ -1456,7 +1672,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: the light the block gives at a position (its state's light by default). */
     public int getLightValue(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        return state.getLightValue();
+        return MCC_LIGHT_BY_POSITION18.get(getClass()) ? getLightValue(world, pos) : state.getLightValue();
     }
 
     public int getLightOpacity(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
@@ -1898,5 +2114,61 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             return new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(0.6F, 0.1F, 0.0F);
         }
         return originalColor;
+    }
+
+    /** 1.8's block bounds: what {@code setBlockBounds} set, else the outline of the default state. */
+    public double[] mcc$bounds18() {
+        double[] v = mcc$bounds18;
+        if (v != null) return v.clone();
+        try {
+            var b = mcc$vanilla != null ? mcc$vanillaBox(getDefaultState(), "bb") : null;
+            if (b != null && b.isPresent()) return new double[] {b.get().minX, b.get().minY, b.get().minZ, b.get().maxX, b.get().maxY, b.get().maxZ};
+        } catch (RuntimeException | LinkageError e) {
+            // a block that needs its place to answer: the full cube
+        }
+        return new double[] {0, 0, 0, 1, 1, 1};
+    }
+
+    /** 1.8: a write of one of the fields {@code minX} to {@code maxZ}. */
+    public void mcc$bound18(int index, double value) {
+        double[] v = mcc$bounds18();
+        v[index] = value;
+        mcc$bounds18 = v;
+    }
+
+    public double getBlockBoundsMinX() {
+        return mcc$bounds18()[0];
+    }
+
+    public double getBlockBoundsMinY() {
+        return mcc$bounds18()[1];
+    }
+
+    public double getBlockBoundsMinZ() {
+        return mcc$bounds18()[2];
+    }
+
+    public double getBlockBoundsMaxX() {
+        return mcc$bounds18()[3];
+    }
+
+    public double getBlockBoundsMaxY() {
+        return mcc$bounds18()[4];
+    }
+
+    public double getBlockBoundsMaxZ() {
+        return mcc$bounds18()[5];
+    }
+
+    /** 1.8: the opacity without a state. */
+    public int getLightOpacity() {
+        return getLightOpacity(getDefaultState());
+    }
+
+    /** Forge: the state an eye at the viewpoint is in (fluids and glass-like blocks answer another one); by default the block's own. */
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getStateAtViewpoint(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+            legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d viewpoint) {
+        return state;
     }
 }

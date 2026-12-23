@@ -50,6 +50,7 @@ public final class CodeDimensionGenerator extends SeededChunkGenerator {
 
     @Override
     protected ChunkGenerator build(long seed) {
+        if (CodeDimensions.awaitsLevel(source, dimension)) return null;   // asked again once the level is being made
         var registries = serverRegistries();
         ChunkGenerator built = CodeDimensions.generator(source, dimension, seed, registries);
         return built != null ? built : vanilla(registries);

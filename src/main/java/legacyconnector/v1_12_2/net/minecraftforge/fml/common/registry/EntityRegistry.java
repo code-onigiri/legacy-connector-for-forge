@@ -6,11 +6,74 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.world.biome.Biome;
 
 public class EntityRegistry {
+    /** 1.8's numeric global entity ids: {@code findGlobalUniqueEntityId} hands them out, {@code registerGlobalEntityID} gives them a class and a name. */
+    private static final java.util.Map<Integer, Class<?>> MCC_GLOBAL_CLASSES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Integer, ResourceLocation> MCC_GLOBAL_GUESS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 1.8's vanilla ids end at 200 (the ender crystal); Forge handed out the free ones of 0-255. */
+    private static final java.util.concurrent.atomic.AtomicInteger MCC_NEXT_GLOBAL = new java.util.concurrent.atomic.AtomicInteger(201);
+
+    /** 1.8: a free global entity id. */
+    public static int findGlobalUniqueEntityId() {
+        int id;
+        do id = MCC_NEXT_GLOBAL.getAndIncrement(); while (MCC_GLOBAL_CLASSES.containsKey(id));
+        return id;
+    }
+
+    /**
+     * 1.8: the class's numeric global id and name. Only the link is kept (the id keys a 1.8 mod's spawn egg in {@code EntityList.entityEggs});
+     * the entity itself is registered by the mod's registerModEntity, as 1.8 mods did alongside (an entity registered only this way stays
+     * unregistered).
+     */
+    public static void registerGlobalEntityID(Class<? extends Entity> entityClass, String entityName, int id) {
+        if (entityClass == null) return;
+        MCC_GLOBAL_CLASSES.put(id, entityClass);
+        String name = entityName == null ? "entity_" + id : entityName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
+        MCC_GLOBAL_GUESS.put(id, new ResourceLocation(legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId(), name));
+    }
+
+    /** 1.8: the same with spawn egg colours. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void registerGlobalEntityID(Class<? extends Entity> entityClass, String entityName, int id, int backgroundEggColour, int foregroundEggColour) {
+        registerGlobalEntityID(entityClass, entityName, id);
+        ((java.util.Map) legacyconnector.v1_12_2.net.minecraft.entity.EntityList.ENTITY_EGGS).put(id,
+                new legacyconnector.v1_12_2.net.minecraft.entity.EntityList.EntityEggInfo(id, backgroundEggColour, foregroundEggColour));
+    }
+
+    /** The registry name of the class a 1.8 global id stands for, or null while it has none. */
+    public static ResourceLocation mcc$globalKey(int id) {
+        Class<?> c = MCC_GLOBAL_CLASSES.get(id);
+        if (c == null) return null;
+        try {
+            // the registered entry only (EntityList.getKey would guess a vanilla name from the class name)
+            @SuppressWarnings("unchecked")
+            EntityEntry e = getEntry((Class<? extends Entity>) c);
+            return e == null ? null : e.getRegistryName();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** {@link #mcc$globalKey}, else the name the mod gave registerGlobalEntityID (in its namespace), else {@code entity_<id>}. */
+    public static ResourceLocation mcc$globalGuess(int id) {
+        ResourceLocation key = mcc$globalKey(id);
+        if (key != null) return key;
+        key = MCC_GLOBAL_GUESS.get(id);
+        return key != null ? key : new ResourceLocation(legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId(), "entity_" + id);
+    }
+
+    /** Test hook: forgets the 1.8 global ids. */
+    static void mcc$resetGlobalIds() {
+        MCC_GLOBAL_CLASSES.clear();
+        MCC_GLOBAL_GUESS.clear();
+        MCC_NEXT_GLOBAL.set(201);
+    }
+
     public static void registerModEntity(ResourceLocation registryName, Class<? extends Entity> entityClass, String entityName, int id, Object mod, int trackingRange,
             int updateFrequency, boolean sendsVelocityUpdates) {
         EntityEntry entry = EntityEntryBuilder.create().entity(entityClass).id(registryName, id).name(entityName)
                 .tracker(trackingRange, updateFrequency, sendsVelocityUpdates).build();
         ForgeRegistries.ENTITIES.register(entry);
+        legacyconnector.v1_12_2.net.minecraft.entity.EntityList.mcc$entityRegistered();
     }
 
     public static void registerModEntity(ResourceLocation registryName, Class<? extends Entity> entityClass, String entityName, int id, Object mod, int trackingRange,
@@ -18,6 +81,14 @@ public class EntityRegistry {
         EntityEntry entry = EntityEntryBuilder.create().entity(entityClass).id(registryName, id).name(entityName)
                 .tracker(trackingRange, updateFrequency, sendsVelocityUpdates).egg(eggPrimary, eggSecondary).build();
         ForgeRegistries.ENTITIES.register(entry);
+        legacyconnector.v1_12_2.net.minecraft.entity.EntityList.mcc$entityRegistered();
+    }
+
+    /** 1.8 to 1.10's form, by class. */
+    public static void registerEgg(Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityClass, int primary, int secondary) {
+        ResourceLocation name = legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getKey(entityClass);
+        if (name != null) registerEgg(name, primary, secondary);
+        else org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Attempted to register a spawn egg for the unregistered {}", entityClass);
     }
 
     public static void registerEgg(ResourceLocation name, int primary, int secondary) {

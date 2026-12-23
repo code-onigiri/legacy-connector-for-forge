@@ -3,6 +3,7 @@ package dev.modding.legacyconnector.core;
 /** Wraps a failure inside legacy code so crash reports name the legacy mod and lifecycle phase. */
 public final class LegacyModException extends RuntimeException {
     private final String phase;
+    private final transient ModApiMismatch.Clash clash;
 
     /** The lifecycle phase the mod failed in (construction, preInit, init, imc, postInit, loadComplete). */
     public String phase() {
@@ -10,9 +11,19 @@ public final class LegacyModException extends RuntimeException {
     }
 
     public LegacyModException(LegacyModRecord mod, String phase, Throwable cause) {
+        this(mod, phase, cause, ModApiMismatch.find(mod, cause, LegacyMods.all()));
+    }
+
+    /** The two mods whose versions do not fit when that is what failed, else null. */
+    public ModApiMismatch.Clash clash() {
+        return clash;
+    }
+
+    LegacyModException(LegacyModRecord mod, String phase, Throwable cause, ModApiMismatch.Clash clash) {
         super(missing(mod) + "Legacy mod " + mod.legacyId + " (" + mod.displayVersion() + ", from " + safeFile(mod) + ") failed during " + phase
-                + ": " + rootMessage(cause), cause);
+                + ": " + rootMessage(cause, clash), cause);
         this.phase = phase;
+        this.clash = clash;
     }
 
     /** "X requires Y (range), which is not installed. " for each required dependency the loader found missing: the likely cause of the failure. */
@@ -30,7 +41,8 @@ public final class LegacyModException extends RuntimeException {
         }
     }
 
-    private static String rootMessage(Throwable t) {
+    private static String rootMessage(Throwable t, ModApiMismatch.Clash clash) {
+        if (clash != null) return clash.sentence() + "; it needs " + clash.missing() + " in a form this version does not have. Install versions made for each other";
         while (t.getCause() != null && t.getCause() != t && (t instanceof java.lang.reflect.InvocationTargetException || t.getMessage() == null)) {
             t = t.getCause();
         }
@@ -42,9 +54,52 @@ public final class LegacyModException extends RuntimeException {
         return plain != null ? plain + " [" + t + "]" : t + hint;
     }
 
+    /** The one sentence the chat line and the log add when a mod refused the version of a library or API it found. */
+    public static final String VERSION_REFUSED = "the mod refuses this version of its library; install the matching version it names";
+
+    /** True when the failure (or a cause) is a version check of the mod itself: an exception named for a version mismatch, or a message saying versions must match. */
+    public static boolean versionRefused(Throwable t) {
+        for (int depth = 0; t != null && depth < 8; depth++, t = t.getCause()) {
+            if (t.getClass().getName().contains("VersionMismatch")) return true;
+            String lower = String.valueOf(t.getMessage()).toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("version numbers must match") || lower.contains("version does not match") || lower.contains("versions do not match")
+                    || lower.contains("version mismatch")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Libraries 1.4-1.6 mods fetched at startup through ChickenBones' bundled DepLoader (that download is gone): package prefix of the missing class
+     * (internal or binary name), then the library to install.
+     */
+    private static final String[][] DOWNLOADED = {
+            {"codechicken.lib.", "CodeChickenLib"}, {"codechicken/lib/", "CodeChickenLib"},
+            {"codechicken.core.", "CodeChickenCore"}, {"codechicken/core/", "CodeChickenCore"},
+            {"codechicken.microblock.", "ForgeMultipart"}, {"codechicken/microblock/", "ForgeMultipart"},
+            {"codechicken.multipart.", "ForgeMultipart"}, {"codechicken/multipart/", "ForgeMultipart"},
+    };
+
+    /** The sentence for a mod that died on a class of a library it used to download itself, else null. */
+    static String downloadedLibrary(Throwable t) {
+        if (!(t instanceof NoClassDefFoundError) && !(t instanceof ClassNotFoundException)) return null;
+        String name = String.valueOf(t.getMessage());
+        for (String[] d : DOWNLOADED) {
+            if (name.startsWith(d[0])) {
+                return "needs " + d[1] + ", which the mod used to download itself (ChickenBones' DepLoader, which no longer works): put the " + d[1]
+                        + " jar for this Minecraft version into mods/<version>/ (missing class " + name.replace('/', '.') + ")";
+            }
+        }
+        return null;
+    }
+
     /** A plain-words reason for the failures that are not layer defects (null otherwise). */
     static String plainReason(Throwable t) {
         String m = String.valueOf(t.getMessage());
+        if (versionRefused(t)) return VERSION_REFUSED + " (" + m.lines().findFirst().orElse(m).trim() + ")";
+        String library = downloadedLibrary(t);
+        if (library != null) return library;
         if (m.contains("net/java/games/input") || m.contains("net.java.games.input")) {
             return "needs LWJGL joystick libs (JInput, net.java.games.input), which this game does not ship";
         }

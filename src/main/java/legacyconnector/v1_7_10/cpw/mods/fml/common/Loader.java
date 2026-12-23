@@ -182,13 +182,20 @@ public class Loader {
 
     private static final Map<String, ModContainer> PSEUDO = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private static ModContainer mcc$container(String id, String name, String version) {
+        ModMetadata md = new ModMetadata();
+        md.modId = id;
+        md.name = name;
+        md.version = version;
+        DummyModContainer c = new DummyModContainer(md);
+        c.mcc$source = new java.io.File(id.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
+        return c;
+    }
+
     private static ModContainer pseudo(String id) {
         return PSEUDO.computeIfAbsent(id, k -> {
             if (k.equals("Minecraft")) return new MinecraftDummyContainer(MC_VERSION);
-            ModMetadata md = new ModMetadata();
-            md.modId = k;
-            md.name = k;
-            md.version = switch (k) {
+            return mcc$container(k, k, switch (k) {
                 case "Forge" -> "10.13.4.1614";
                 case "FML" -> "7.10.99.99";
                 case "mcp" -> "9.05";
@@ -197,10 +204,7 @@ public class Loader {
                     var record = LegacyMods.byLegacyId(k);
                     yield record == null || record.modVersion() == null || record.modVersion().isBlank() ? "1.0.0" : record.modVersion();
                 }
-            };
-            DummyModContainer c = new DummyModContainer(md);
-            c.mcc$source = new java.io.File(k.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
-            return c;
+            });
         });
     }
 

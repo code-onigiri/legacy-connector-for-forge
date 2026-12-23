@@ -19,7 +19,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.LoggerFactory;
 
 /**
- * Fish, junk and treasure that 1.7.10 mods added through {@code FishingHooks}: modern fishing rolls its own loot table,
+ * Fish, junk and treasure that 1.7.10 and 1.8.9 mods added through {@code FishingHooks}: modern fishing rolls its own loot table,
  * then this modifier tells the category of the catch from the item and, with the weight share the mods' entries had in
  * that 1.7.10 category, replaces it with one of them. Other catches (modern-only fish, other mods' loot) stay.
  */
@@ -29,6 +29,18 @@ public final class LegacyFishingLoot extends LootModifier {
     public static final Codec<LegacyFishingLoot> CODEC = RecordCodecBuilder.create(inst -> codecStart(inst).apply(inst, LegacyFishingLoot::new));
     public static final RegistryObject<Codec<LegacyFishingLoot>> SERIALIZER =
             REGISTER.register("legacy_fishing", () -> CODEC);
+    /** The added catches of another legacy version's lists: a roll for the category (0 junk, 1 treasure, 2 fish), null when the catch stays. */
+    public interface Source {
+        ItemStack roll(int category, Random random);
+    }
+
+    private static final java.util.List<Source> SOURCES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Called by a shim's own FishingHooks when a mod first touches it. */
+    public static void addSource(Source source) {
+        SOURCES.add(source);
+    }
+
     /** The data files that switch the modifier on (served by the generated data pack). */
     public static final String MODIFIER_JSON = "{\"type\":\"legacyconnector:legacy_fishing\",\"conditions\":[]}";
     public static final String LIST_JSON = "{\"replace\":false,\"entries\":[\"legacyconnector:legacy_fishing\"]}";
@@ -42,9 +54,13 @@ public final class LegacyFishingLoot extends LootModifier {
         if (generatedLoot.size() != 1 || !BuiltInLootTables.FISHING.equals(context.getQueriedLootTableId())) return generatedLoot;
         ItemStack caught = generatedLoot.get(0);
         try {
-            var legacy = FishingHooks.mcc$rollAdded(category(caught), new Random(context.getRandom().nextLong()));
-            if (legacy == null) return generatedLoot;
-            ItemStack modern = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(legacy);
+            var category = category(caught);
+            Random random = new Random(context.getRandom().nextLong());
+            var legacy = FishingHooks.mcc$rollAdded(category, random);
+            ItemStack modern = legacy == null ? null : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(legacy);
+            for (Source source : SOURCES) {
+                if (modern == null || modern.isEmpty()) modern = source.roll(category.ordinal(), random);
+            }
             if (modern == null || modern.isEmpty()) return generatedLoot;
             generatedLoot.set(0, modern);
         } catch (RuntimeException | LinkageError e) {

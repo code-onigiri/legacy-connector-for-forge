@@ -20,4 +20,10 @@ public interface IBlockSource extends ILocatableSource {
     IBlockState getBlockState();
 
     <T extends TileEntity> T getBlockTileEntity();
+
+    /** Minecraft 1.9 to 1.10: the metadata of the dispenser's block. */
+    default int getBlockMetadata() {
+        IBlockState state = getBlockState();
+        return state.getBlock().getMetaFromState(state);
+    }
 }

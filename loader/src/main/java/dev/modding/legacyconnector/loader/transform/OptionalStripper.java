@@ -12,18 +12,21 @@ import org.objectweb.asm.tree.MethodNode;
  * the class, and an {@code @Optional.Method} removed entirely, when the named mod is not loaded. Without this, a mod
  * implementing e.g. an IC2 interface fails with NoClassDefFoundError when IC2 is absent. An interface that cannot be
  * found anywhere is removed even if its mod id is present, since it could never load; so is any other interface that
- * cannot be found (an absent mod's API).
+ * cannot be found (an absent mod's API). One that only the hosted release of another version holds stays: the class gets methods of that
+ * release's shape ({@link CrossVersionCalls}).
  */
 public final class OptionalStripper {
     private OptionalStripper() {}
 
     /** @param present legacy mod ids loaded alongside (case-insensitive) */
     public static int apply(ClassNode node, String shimPrefix, Set<String> present, Hierarchy hierarchy) {
-        return apply(node, shimPrefix, present, hierarchy, null);
+        return apply(node, shimPrefix, present, hierarchy, null, name -> false);
     }
 
-    /** @param removedMethods receives {@code owner.nameDesc} of each removed {@code @Optional.Method} (callers guard them with isModLoaded); may be null */
-    public static int apply(ClassNode node, String shimPrefix, Set<String> present, Hierarchy hierarchy, Set<String> removedMethods) {
+    /** @param removedMethods receives {@code owner.nameDesc} of each removed {@code @Optional.Method} (callers guard them with isModLoaded); may be null
+     *  @param elsewhere whether another legacy version's jar holds a class, linked across versions */
+    public static int apply(ClassNode node, String shimPrefix, Set<String> present, Hierarchy hierarchy, Set<String> removedMethods,
+            java.util.function.Predicate<String> elsewhere) {
         // FML moved from cpw.mods.fml (1.7.10) to net.minecraftforge.fml (1.8 and later).
         String base = "L" + shimPrefix + ("legacyconnector/v1_12_2/".equals(shimPrefix) ? "net/minecraftforge/fml/common/Optional$" : "cpw/mods/fml/common/Optional$");
         int stripped = 0;
@@ -31,10 +34,10 @@ public final class OptionalStripper {
         List<String> removeIfaces = new ArrayList<>();
         for (AnnotationNode a : annotations) {
             if (a.desc.equals(base + "Interface;")) {
-                check(a, present, hierarchy, removeIfaces);
+                check(a, present, hierarchy, removeIfaces, elsewhere);
             } else if (a.desc.equals(base + "InterfaceList;")) {
                 Object v = value(a, "value");
-                if (v instanceof List<?> list) for (Object o : list) if (o instanceof AnnotationNode inner) check(inner, present, hierarchy, removeIfaces);
+                if (v instanceof List<?> list) for (Object o : list) if (o instanceof AnnotationNode inner) check(inner, present, hierarchy, removeIfaces, elsewhere);
             }
         }
         // Interfaces that exist nowhere (an absent mod's API, implemented without @Optional because the mod relied on
@@ -111,12 +114,12 @@ public final class OptionalStripper {
         return absent.computeIfAbsent(t.getInternalName(), hierarchy::isAbsent);
     }
 
-    private static void check(AnnotationNode a, Set<String> present, Hierarchy hierarchy, List<String> remove) {
+    private static void check(AnnotationNode a, Set<String> present, Hierarchy hierarchy, List<String> remove, java.util.function.Predicate<String> elsewhere) {
         Object iface = value(a, "iface");
         if (!(iface instanceof String name)) return;
         // The iface string was already relocated if it named a Minecraft/Forge class.
         String internal = name.replace('.', '/');
-        if (!isPresent(value(a, "modid"), present) || hierarchy.find(internal) == null) remove.add(internal);
+        if (!isPresent(value(a, "modid"), present) || hierarchy.find(internal) == null && !elsewhere.test(internal)) remove.add(internal);
     }
 
     private static boolean isPresent(Object modid, Set<String> present) {

@@ -44,6 +44,35 @@ public class DisplayInfo {
         return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(c == null ? "" : c.getString());
     }
 
+    /** 1.12's network form: title, description, icon, frame, flags (background, toast, hidden), the background, x and y. */
+    public void write(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+        buf.writeTextComponent(title);
+        buf.writeTextComponent(description);
+        buf.writeItemStack(icon);
+        buf.writeEnumValue(frame);
+        int flags = 0;
+        if (background != null) flags |= 1;
+        if (showToast) flags |= 2;
+        if (hidden) flags |= 4;
+        buf.writeInt(flags);
+        if (background != null) buf.writeResourceLocation(background);
+        buf.writeFloat(x);
+        buf.writeFloat(y);
+    }
+
+    /** Reads {@link #write}'s form (the client does not announce to chat, as in 1.12). */
+    public static DisplayInfo read(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) throws java.io.IOException {
+        ITextComponent title = buf.readTextComponent();
+        ITextComponent description = buf.readTextComponent();
+        ItemStack icon = buf.readItemStack();
+        FrameType frame = buf.readEnumValue(FrameType.class);
+        int flags = buf.readInt();
+        ResourceLocation background = (flags & 1) != 0 ? buf.readResourceLocation() : null;
+        DisplayInfo out = new DisplayInfo(icon, title, description, background, frame, (flags & 2) != 0, false, (flags & 4) != 0);
+        out.setPosition(buf.readFloat(), buf.readFloat());
+        return out;
+    }
+
     public void setPosition(float x, float y) {
         this.x = x;
         this.y = y;

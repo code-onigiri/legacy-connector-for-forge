@@ -18,7 +18,7 @@ public class TemplateManager {
     private final String baseFolder;
 
     public TemplateManager(String baseFolder, legacyconnector.v1_12_2.net.minecraft.util.datafix.DataFixer fixer) {
-        this.baseFolder = baseFolder;
+        this.baseFolder = baseFolder == null ? "." : baseFolder;
     }
 
     /** The manager of a world's save folder. */
@@ -46,7 +46,8 @@ public class TemplateManager {
 
     public boolean readTemplate(ResourceLocation server) {
         String path = server.getPath();
-        File file = new File(baseFolder, path + ".nbt");
+        File file = dev.modding.legacyconnector.core.SafePaths.inside(new File(baseFolder), path + ".nbt");
+        if (file == null) return false; // the name may come from saved data or a client
         if (file.isFile()) {
             try (InputStream in = new java.io.FileInputStream(file)) {
                 readTemplateFromStream(path, in);
@@ -93,8 +94,8 @@ public class TemplateManager {
 
     public boolean writeTemplate(MinecraftServer server, ResourceLocation id) {
         Template template = templates.get(id.getPath());
-        if (template == null) return false;
-        File file = new File(baseFolder, id.getPath() + ".nbt");
+        File file = dev.modding.legacyconnector.core.SafePaths.inside(new File(baseFolder), id.getPath() + ".nbt");
+        if (template == null || file == null) return false;
         file.getParentFile().mkdirs();
         try (var out = new java.io.FileOutputStream(file)) {
             CompressedStreamTools.writeCompressed(template.writeToNBT(new NBTTagCompound()), out);

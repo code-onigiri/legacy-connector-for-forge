@@ -56,7 +56,7 @@ public final class CoremodSitesMore1122 {
     public static final Site GRAVITY_BOAT = gravity("boat gravity constant", MC + "entity/item/EntityBoat.func_184450_w()V#const:-0.03999999910593033");
     /** EntityThrowable.getGravityVelocity: a float constant, only in throwables that keep 0.03 (snowballs, eggs, ender pearls). */
     public static final Site GRAVITY_THROWABLE = CoremodSites.site("throwable gravity constant", new Class<?>[] {ENTITY},
-            MC + "entity/projectile/EntityThrowable.func_70185_h()F#const:0.03").returns(float.class);
+            CoremodSites.withSwapped(MC + "entity/projectile/EntityThrowable.func_70185_h()F#const:0.03")).returns(float.class);
 
     /** EntityItem.onUpdate, in place of {@code motionY -= 0.04}: a hook that applies the gravity itself (to the entity's live motion). */
     public static final Site ITEM_GRAVITY_APPLIED = CoremodSites.site("item entity gravity applied", new Class<?>[] {ENTITY},
@@ -102,7 +102,8 @@ public final class CoremodSitesMore1122 {
     // ---- blocks
 
     /** BlockFire.tickRate: the hook answers the base delay (1.21 adds the same random 0-9 ticks). */
-    public static final Site FIRE_TICK = CoremodSites.site("fire tick delay", new Class<?>[0], MC + "block/BlockFire.func_149738_a(Lnet/minecraft/world/World;)I#const:30")
+    public static final Site FIRE_TICK = CoremodSites.site("fire tick delay", new Class<?>[0],
+            CoremodSites.withSwapped(MC + "block/BlockFire.func_149738_a(Lnet/minecraft/world/World;)I#const:30"))
             .returns(int.class).plain();
 
     public static int fireTick(int value) {

@@ -101,6 +101,13 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         gui.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, lines, x, y);
     }
 
+    /** Draws the hover of a chat component (its text, item or entity tooltip) at the mouse, as a modern screen does. */
+    protected void handleComponentHover(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent component, int x, int y) {
+        var gui = RenderContext.gui();
+        if (gui == null || component == null) return;
+        gui.renderComponentHoverEffect(net.minecraft.client.Minecraft.getInstance().font, component.mcc$modern().getStyle(), x, y);
+    }
+
     /** Runs the click action of a chat component (open a link, run a command, suggest text) as a modern screen does. */
     public boolean handleComponentClick(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent component) {
         if (component == null) return false;
@@ -188,8 +195,30 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void initGui() {
     }
 
-    /** The hosting screen hands each event to the handlers itself; this is what a mod's own call does. */
+    /**
+     * 1.12 called this every tick before {@link #updateScreen} to take the waiting mouse and key events. The hosting screen dispatches the
+     * events; it makes this call too, because a mod's override does its own work in it.
+     */
     public void handleInput() throws IOException {
+        mcc$input.take();
+    }
+
+    /** Mouse events the hosting screen passes on; a screen with its own {@code handleInput} gets them inside it, as in the original game. */
+    public final dev.modding.legacyconnector.core.client.TickInput mcc$input = new dev.modding.legacyconnector.core.client.TickInput(this, GuiScreen.class, "handleInput");
+
+    /**
+     * One tick of the screen: {@link #handleInput}, then {@link #updateScreen} unless the input handling opened or closed a screen ({@code current}:
+     * the game's screen now).
+     */
+    public void mcc$tick(java.util.function.Supplier<Object> current) {
+        Object before = current.get();
+        try {
+            handleInput();
+            mcc$input.take(); // an override that does not call this class
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (current.get() == before) updateScreen();
     }
 
     /** Turns the mouse event being dispatched into a click, release or drag, as 1.12 did (mods override this to read the wheel). */

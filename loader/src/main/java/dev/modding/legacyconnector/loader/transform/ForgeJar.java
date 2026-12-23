@@ -33,12 +33,26 @@ public final class ForgeJar {
 
     private ForgeJar() {}
 
-    /** The patches of the Forge universal jar for {@code mc}, unpacked once and cached; {@link ForgeBinPatches#NONE} without the jar. */
-    public static ForgeBinPatches patches(Path gameDir, Properties config, String mc) {
-        Path jar = find(gameDir, config, mc);
+    /** Whether the scan of this Minecraft version uses Forge's patches. */
+    static boolean knows(String mc) {
+        return BUILDS.containsKey(mc);
+    }
+
+    /** The patches of the Forge universal jar for {@code mc} ({@link #find}), unpacked once and cached; {@link ForgeBinPatches#NONE} without the jar. */
+    public static ForgeBinPatches patches(Path gameDir, Path jar, String mc) {
         if (jar == null) return ForgeBinPatches.NONE;
         Path cache = gameDir.resolve(".legacyconnector").resolve("vanilla").resolve("forge-" + BUILDS.get(mc).version() + "-binpatches.jar");
         return ForgeBinPatches.read(jar, cache);
+    }
+
+    static String url(String mc) {
+        String version = BUILDS.get(mc).version();
+        return "https://maven.minecraftforge.net/net/minecraftforge/forge/" + version + "/forge-" + version + "-universal.jar";
+    }
+
+    /** The jar where a launcher or an earlier run left it, without downloading and without a log line; null when there is none. */
+    static Path findLocal(Path gameDir, String mc) {
+        return find(gameDir, null, mc);
     }
 
     /** The jar, or null (after one log line). */
@@ -75,12 +89,13 @@ public final class ForgeJar {
                 LOG.debug("Legacy Connector: {} could not be read: {}", p, e.toString());
             }
         }
+        if (config == null) return null;
         if (!"true".equalsIgnoreCase(config.getProperty("coremods.downloadVanilla", "true").trim())) {
             LOG.info("Legacy Connector: the Forge {} jar was not found and coremods.downloadVanilla is off: legacy coremods are shown Minecraft's classes "
                     + "without Forge's changes, so their patches of Forge-changed code are not replayed (copy {} to {})", mc, file, own);
             return null;
         }
-        String url = "https://maven.minecraftforge.net/net/minecraftforge/forge/" + build.version() + "/" + file;
+        String url = url(mc);
         try {
             Files.createDirectories(own.getParent());
             Path part = own.resolveSibling(own.getFileName() + ".part");

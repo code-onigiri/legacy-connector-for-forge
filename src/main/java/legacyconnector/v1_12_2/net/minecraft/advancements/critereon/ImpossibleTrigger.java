@@ -29,7 +29,7 @@ public class ImpossibleTrigger implements ICriterionTrigger<ImpossibleTrigger.In
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance();
+        return (Instance) new Instance().mcc$with(json);
     }
 
     public static class Instance extends AbstractCriterionInstance {

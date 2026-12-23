@@ -97,6 +97,12 @@ public final class NotchNames {
             "codechicken/nei/recipe/GuiCraftingRecipe", "net/minecraft/client/gui/inventory/GuiContainer",
             "codechicken/nei/recipe/GuiUsageRecipe", "net/minecraft/client/gui/inventory/GuiContainer");
 
+    /**
+     * Classes older than this table that the layer provides under a name of its own ({@code s} rows of {@code manual-aliases.tsv}): their game superclass. The 1.2.5 stage has given
+     * the overrides of a mod's subclass this version's notch names already, and the walk has to get past the class to find them.
+     */
+    private static final Map<String, String> LAYER_CLASSES = Map.of("net/minecraft/src/EntityDragonBase", "net/minecraft/src/EntityLiving");
+
     /** The supertypes of a class this table does not list (a Forge class such as ISidedInventory), in notch names where they have one: from the version's API data. */
     private String[] upFromHierarchy(String owner) {
         if (hierarchy == null || owner.indexOf('/') < 0 && classes.containsKey(owner)) return null;
@@ -104,6 +110,8 @@ public final class NotchNames {
         // Forge 3.x's classes (forge/ISidedInventory) live in net/minecraft/src/forge of the shim; the API data lists the later package
         if (entry == null && owner.startsWith("net/minecraft/src/forge/")) entry = hierarchy.get("net/minecraftforge/common/" + owner.substring("net/minecraft/src/forge/".length()));
         if (entry == null) {
+            String layered = byMcp.get(LAYER_CLASSES.getOrDefault(owner, ""));
+            if (layered != null) return new String[] {layered};
             // NEI's own screens extend a vanilla one (NEI's coremod made them GuiContainers): the fields a handler reads off them (xSize, width, ...) are the vanilla ones
             String vanilla = NEI_SCREENS.get(owner);
             String notchSuper = vanilla == null ? null : byMcp.get(vanilla);
@@ -162,6 +170,11 @@ public final class NotchNames {
 
     private String find(String owner, String name, String desc, Map<String, String> table, Map<String, String[]> locals, int depth) {
         if (owner == null || depth > 24) return null;
+        // a game class named by its MCP name (the superclass another mod's jar, built against MCP names, gives its own class): its notch name
+        if (owner.indexOf('/') > 0) {
+            String notch = notchClass(owner);
+            if (notch != null) owner = notch;
+        }
         String hit = table.get(owner + "." + name + desc);
         if (hit != null) return hit;
         String[] up = supers.get(owner);

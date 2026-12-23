@@ -213,17 +213,18 @@ public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageH
 
     @Override
     public boolean hasOverlay(GuiContainer gui, Container container, int recipe) {
-        return false;
+        return RecipeInfo.hasDefaultOverlay(gui, getOverlayIdentifier()) || RecipeInfo.hasOverlayHandler(gui, getOverlayIdentifier());
     }
 
     @Override
     public IRecipeOverlayRenderer getOverlayRenderer(GuiContainer gui, int recipe) {
-        return null;
+        var positioner = RecipeInfo.getStackPositioner(gui, getOverlayIdentifier());
+        return positioner == null ? null : new legacyconnector.v1_7_10.codechicken.nei.api.DefaultOverlayRenderer(getIngredientStacks(recipe), positioner);
     }
 
     @Override
     public IOverlayHandler getOverlayHandler(GuiContainer gui, int recipe) {
-        return null;
+        return RecipeInfo.getOverlayHandler(gui, getOverlayIdentifier());
     }
 
     @Override

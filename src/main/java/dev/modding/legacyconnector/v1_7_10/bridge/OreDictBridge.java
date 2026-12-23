@@ -26,6 +26,9 @@ public final class OreDictBridge {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/OreDictionary");
     private static final Map<String, String> PREFIXES = new LinkedHashMap<>();
     private static final Map<String, String> SPECIAL = new LinkedHashMap<>();
+    /** The colours of the ore names, by dye metadata. */
+    private static final String[] ORE_COLORS = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow",
+            "LightBlue", "Magenta", "Orange", "White"};
 
     static {
         PREFIXES.put("ingot", "c:ingots/");
@@ -88,6 +91,8 @@ public final class OreDictBridge {
         SPECIAL.put("chest", "c:chests");
         SPECIAL.put("chestEnder", "c:chests/ender");
         SPECIAL.put("chestTrapped", "c:chests/trapped");
+        // stained glass is no storage block, which the prefix rule would make it
+        for (String color : ORE_COLORS) SPECIAL.put("blockGlass" + color, "legacyconnector:oredict/block_glass_" + snake(color));
     }
 
     private OreDictBridge() {}

@@ -30,7 +30,7 @@ public class ConstructBeaconTrigger implements ICriterionTrigger<ConstructBeacon
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance();
+        return (Instance) new Instance().mcc$with(json);
     }
 
     /** Fires the modern trigger for a beacon of {@code levels} pyramid levels. */
@@ -47,6 +47,13 @@ public class ConstructBeaconTrigger implements ICriterionTrigger<ConstructBeacon
     public static class Instance extends AbstractCriterionInstance {
         public Instance() {
             super(ID);
+            mcc$with(null);
+        }
+
+        /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
+        public Instance(MinMaxBounds level) {
+            super(ID);
+            mcc$with(dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("level", level));
         }
     }
 }

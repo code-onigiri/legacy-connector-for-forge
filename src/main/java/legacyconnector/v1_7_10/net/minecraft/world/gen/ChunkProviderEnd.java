@@ -22,9 +22,9 @@ import legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.PopulateChunk
  */
 public class ChunkProviderEnd implements IChunkProvider {
     private final Random endRNG;
-    private final NoiseGeneratorOctaves noiseGen1;
-    private final NoiseGeneratorOctaves noiseGen2;
-    private final NoiseGeneratorOctaves noiseGen3;
+    private NoiseGeneratorOctaves noiseGen1;
+    private NoiseGeneratorOctaves noiseGen2;
+    private NoiseGeneratorOctaves noiseGen3;
     public NoiseGeneratorOctaves noiseGen4;
     public NoiseGeneratorOctaves noiseGen5;
     private final World endWorld;
@@ -43,6 +43,13 @@ public class ChunkProviderEnd implements IChunkProvider {
         this.noiseGen3 = new NoiseGeneratorOctaves(endRNG, 8);
         this.noiseGen4 = new NoiseGeneratorOctaves(endRNG, 10);
         this.noiseGen5 = new NoiseGeneratorOctaves(endRNG, 16);
+        NoiseGenerator[] gens = {noiseGen1, noiseGen2, noiseGen3, noiseGen4, noiseGen5};
+        gens = legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.getModdedNoiseGenerators(world, endRNG, gens);
+        this.noiseGen1 = (NoiseGeneratorOctaves) gens[0];
+        this.noiseGen2 = (NoiseGeneratorOctaves) gens[1];
+        this.noiseGen3 = (NoiseGeneratorOctaves) gens[2];
+        this.noiseGen4 = (NoiseGeneratorOctaves) gens[3];
+        this.noiseGen5 = (NoiseGeneratorOctaves) gens[4];
     }
 
     /** Fills the blocks array (x, z, y with 128 heights) with end stone where the density is positive. */

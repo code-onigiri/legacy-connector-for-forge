@@ -30,7 +30,7 @@ public class LevitationTrigger implements ICriterionTrigger<LevitationTrigger.In
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance();
+        return (Instance) new Instance().mcc$with(json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d startPos, int duration) {
@@ -42,6 +42,13 @@ public class LevitationTrigger implements ICriterionTrigger<LevitationTrigger.In
     public static class Instance extends AbstractCriterionInstance {
         public Instance() {
             super(ID);
+            mcc$with(null);
+        }
+
+        /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
+        public Instance(DistancePredicate distance, MinMaxBounds duration) {
+            super(ID);
+            mcc$with(dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("distance", distance, "duration", duration));
         }
     }
 }

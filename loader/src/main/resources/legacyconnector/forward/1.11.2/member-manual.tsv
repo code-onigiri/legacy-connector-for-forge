@@ -3,6 +3,10 @@
 #
 # ShapedRecipes.recipeItems was ItemStack[] in 1.11 (1.12: NonNullList<Ingredient>): a read becomes the shim's 1.11 view
 G	net/minecraft/item/crafting/ShapedRecipes	recipeItems	[Lnet/minecraft/item/ItemStack;	=	mcc$recipeItems1112	()[Lnet/minecraft/item/ItemStack;
+# ShapelessRecipes.recipeItems was List<ItemStack> in 1.11 and before
+G	net/minecraft/item/crafting/ShapelessRecipes	recipeItems	Ljava/util/List;	=	mcc$recipeItems1112	()Ljava/util/List;
 #
 # Items.ENCHANTED_BOOK was typed ItemEnchantedBook in 1.11 (1.12: Item); the 1.12.2 shim's constant is an ItemEnchantedBook, served typed
 G	net/minecraft/init/Items	ENCHANTED_BOOK	Lnet/minecraft/item/ItemEnchantedBook;	sfield	dev/modding/legacyconnector/v1_11_2/bridge/Items1112	ENCHANTED_BOOK
+# the chat type was a byte until 1.12
+R	net/minecraftforge/client/event/ClientChatReceivedEvent	getType	()B	static	legacyconnector/v1_12_2/net/minecraftforge/client/event/ClientChatReceivedEvent	mcc$typeId	(Lnet/minecraftforge/client/event/ClientChatReceivedEvent;)B

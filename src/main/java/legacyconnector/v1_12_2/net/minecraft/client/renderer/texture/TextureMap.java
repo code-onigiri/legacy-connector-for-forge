@@ -152,6 +152,30 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         }
     }
 
+    /**
+     * Forge registered the sprites a sprite names in {@link TextureAtlasSprite#getDependencies} while it loaded the atlas, theirs included. Mods find
+     * them by name later without having registered them (Construct's Armory tints the plain part texture of a material that has no texture of its own).
+     */
+    public void mcc$registerDependencies() {
+        java.util.ArrayDeque<TextureAtlasSprite> open = new java.util.ArrayDeque<>(mcc$registeredSprites());
+        while (!open.isEmpty()) {
+            java.util.Collection<ResourceLocation> needed;
+            try {
+                needed = open.poll().getDependencies();
+            } catch (RuntimeException | LinkageError e) {
+                continue;
+            }
+            if (needed == null) continue;
+            for (ResourceLocation location : needed) {
+                if (location == null) continue;
+                synchronized (this) {
+                    if (mapRegisteredSprites.containsKey(location.toString())) continue;
+                }
+                open.add(registerSprite(location));
+            }
+        }
+    }
+
     public TextureAtlasSprite getTextureExtry(String name) {
         synchronized (this) {
             TextureAtlasSprite sprite = mapRegisteredSprites.get(name);

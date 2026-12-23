@@ -81,6 +81,19 @@ public final class LegacyDimensionEffects extends DimensionSpecialEffects {
         }
     }
 
+    /** After the game's own sky: the plane below the horizon in the sky's colour, for a provider whose {@code isSkyColored} is false ({@code LowerSky}). */
+    public static void lowerSky(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        WorldProvider p = provider();
+        if (p == null || FAILED.contains(p.getClass().getName() + ":isSkyColored") || !overridesCached(p, "isSkyColored")) return;
+        try {
+            if (p.isSkyColored() || !p.isSurfaceWorld() || p.getSkyRenderer() != null) return;
+        } catch (RuntimeException | LinkageError failure) {
+            fail(p, "isSkyColored", failure);
+            return;
+        }
+        dev.modding.legacyconnector.client.LowerSky.draw(e);
+    }
+
     /** The star brightness a provider overrides {@code getStarBrightness} with (a planet with always-visible stars), from the mixin. */
     public static float starBrightness(ClientLevel level, float current, float partialTick) {
         if (IN_HOOK.get() || level != Minecraft.getInstance().level) return current;

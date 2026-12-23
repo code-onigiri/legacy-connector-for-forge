@@ -72,6 +72,16 @@ public final class Models1122 {
         return LEGACY.computeIfAbsent(modern, LegacyView::new);
     }
 
+    /**
+     * A modern item model as 1.12 code sees it in the bake event's registry: its override list names the overrides of its json (1.12 baked
+     * them into the model; Electroblob's Wizardry finds its wands by an override pointing at a generator model and replaces them). Picking
+     * the model for a stack still goes through the modern overrides. Not cached: models shared by identical items keep their own listing.
+     */
+    public static IBakedModel legacyListing(BakedModel modern, List<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemOverride> overrides) {
+        if (overrides == null || overrides.isEmpty()) return legacy(modern);
+        return new LegacyView(modern, List.copyOf(overrides));
+    }
+
     public static BakedModel modern(IBakedModel legacy) {
         if (legacy == null) return null;
         if (legacy instanceof LegacyView view) return view.modern;
@@ -159,6 +169,13 @@ public final class Models1122 {
             if (model != null && model != missing) return legacy(model);
         }
         return legacy(missing);
+    }
+
+    /** Whether the game has baked its block models (before that a state has none to look up). */
+    public static boolean baked() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var renderer = mc == null ? null : mc.getBlockRenderer();
+        return renderer != null && renderer.getBlockModelShaper().getModelManager().getMissingModel() != null;
     }
 
     /**
@@ -365,9 +382,16 @@ public final class Models1122 {
     public static final class LegacyView implements IBakedModel {
         final BakedModel modern;
         private ItemCameraTransforms transforms;
+        /** The item overrides of the model's json, listed by {@code getOverrides().getOverrides()}; null: none listed. */
+        private final List<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemOverride> listed;
 
         LegacyView(BakedModel modern) {
+            this(modern, null);
+        }
+
+        LegacyView(BakedModel modern, List<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemOverride> listed) {
             this.modern = modern;
+            this.listed = listed;
         }
 
         public BakedModel mcc$modern() {
@@ -417,7 +441,7 @@ public final class Models1122 {
 
         @Override
         public ItemOverrideList getOverrides() {
-            return new ItemOverrideList(List.of()) {
+            return new ItemOverrideList(listed == null ? List.of() : listed) {
                 @Override
                 public IBakedModel handleItemState(IBakedModel originalModel, ItemStack stack, World world, EntityLivingBase entity) {
                     var level = Minecraft.getInstance().level;
@@ -613,7 +637,8 @@ public final class Models1122 {
                         World world = level == null ? null : dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
                         EntityLivingBase living = entity == null ? null
                                 : dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(entity) instanceof EntityLivingBase l ? l : null;
-                        IBakedModel result = overrides.handleItemState(legacy, Stacks1122.fromModern(stack), world, living);
+                        // the hand's own legacy stack when the stack is held: getters compare it with the active stack by identity
+                        IBakedModel result = overrides.handleItemState(legacy, ItemProperties1122.stackFor(stack, entity, living), world, living);
                         return result == null || result == legacy ? model : modern(result);
                     } catch (RuntimeException | LinkageError e) {
                         RenderErrors1122.report("resolving a legacy model's item overrides", e);

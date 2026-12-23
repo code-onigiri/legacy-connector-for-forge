@@ -56,7 +56,7 @@ final class SharedCache {
     /** The parts a usable entry must have; the others are optional. */
     static final List<String> REQUIRED = List.of("jar", "synth");
     /** Restore order: the part whose presence marks a local hit last. */
-    private static final List<String> RESTORE_ORDER = List.of("links", "risk", "deps", "jar", "synth");
+    private static final List<String> RESTORE_ORDER = List.of("coremod-hooks", "coremod-structure", "coremod-swaps", "coremods", "links", "risk", "deps", "jar", "synth");
 
     /** Creates a hard link {@code link} to {@code existing}; replaceable so tests can force the copy fallback. */
     @FunctionalInterface
@@ -93,7 +93,7 @@ final class SharedCache {
             Files.createDirectories(root);
             return new SharedCache(root);
         } catch (IOException | RuntimeException e) {
-            LOG.warn("Legacy Connector: shared translation cache {} is not usable: {}", dir, e.toString());
+            LOG.warn("Legacy Connector: shared translation cache {} is not usable: {}", ArchivePaths.shown(dir), e.toString());
             return null;
         }
     }
@@ -104,6 +104,20 @@ final class SharedCache {
 
     boolean has(String key) {
         return Files.isRegularFile(root.resolve(key).resolve(MANIFEST));
+    }
+
+    /** True when the entry of {@code key} exists and its manifest lists {@code part}. */
+    boolean hasPart(String key, String part) {
+        Path manifest = root.resolve(key).resolve(MANIFEST);
+        if (!Files.isRegularFile(manifest)) return false;
+        try {
+            for (String line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
+                if (line.startsWith(part + "\t")) return true;
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+        return false;
     }
 
     /**
@@ -265,9 +279,9 @@ final class SharedCache {
             try {
                 Files.writeString(mark, String.valueOf(System.currentTimeMillis()), StandardCharsets.UTF_8);
                 long[] r = prune(days * 86_400_000L, gb << 30, System.currentTimeMillis());
-                if (r[0] > 0) LOG.info("Legacy Connector: shared cache {}: pruned {} entr{} ({} MiB); {} left ({} MiB)", root, r[0], r[0] == 1 ? "y" : "ies", r[1] >> 20, r[2], r[3] >> 20);
+                if (r[0] > 0) LOG.info("Legacy Connector: shared cache {}: pruned {} entr{} ({} MiB); {} left ({} MiB)", ArchivePaths.shown(root), r[0], r[0] == 1 ? "y" : "ies", r[1] >> 20, r[2], r[3] >> 20);
             } catch (IOException | RuntimeException e) {
-                LOG.warn("Legacy Connector: could not prune the shared cache {}: {}", root, e.toString());
+                LOG.warn("Legacy Connector: could not prune the shared cache {}: {}", ArchivePaths.shown(root), e.toString());
             }
         });
     }

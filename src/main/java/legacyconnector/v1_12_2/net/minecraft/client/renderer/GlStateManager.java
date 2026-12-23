@@ -672,7 +672,8 @@ public class GlStateManager {
     /** Through the modern state (a core profile rejects widths above 1 when set directly). */
     public static void glLineWidth(float width) {
         if (dev.modding.legacyconnector.client.renderoracle.RenderTrace.on) dev.modding.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glLineWidth", width);
-        if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
+        // the same state GL11.glLineWidth sets: lines are drawn through buffers, whose width comes from the render context
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.setLineWidth(width);
     }
 
     public static void callList(int list) {

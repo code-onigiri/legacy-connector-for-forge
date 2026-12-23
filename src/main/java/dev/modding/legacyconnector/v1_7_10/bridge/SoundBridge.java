@@ -96,6 +96,12 @@ public final class SoundBridge {
     static {
         String[][] renames = {
             {"gui.button.press", "ui.button.click"},
+            {"creeper.primed", "entity.creeper.primed"},
+            {"music.game.creative", "music.creative"},
+            {"music.game.end", "music.end"},
+            {"music.game.end.credits", "music.credits"},
+            {"music.game.end.dragon", "music.dragon"},
+            {"music.game.nether", "music.nether.nether_wastes"},
             {"ambient.cave.cave", "ambient.cave"},
             {"damage.fallbig", "entity.player.big_fall"},
             {"damage.fallsmall", "entity.player.small_fall"},
@@ -163,6 +169,17 @@ public final class SoundBridge {
         for (String disc : new String[] {"13", "cat", "blocks", "chirp", "far", "mall", "mellohi", "stal", "strad", "ward", "11", "wait"}) {
             RENAMES.put("records." + disc, "music_disc." + disc);
         }
+        // Beta to 1.3: a mob's sounds were mob.cow, mob.cowhurt, mob.zombiedeath; 1.4 made them mob.cow.say, ...
+        for (String mob : new String[] {"chicken", "cow", "pig", "sheep", "skeleton", "spider", "zombie"}) {
+            RENAMES.put("mob." + mob, "entity." + mob + ".ambient");
+            RENAMES.put("mob." + mob + "hurt", "entity." + mob + ".hurt");
+            RENAMES.put("mob." + mob + "death", "entity." + mob + ".death");
+        }
+        RENAMES.put("mob.creeper", "entity.creeper.hurt"); // the creeper made no other sound
+        RENAMES.put("mob.creeperdeath", "entity.creeper.death");
+        RENAMES.put("mob.slime", "entity.slime.squish");
+        RENAMES.put("mob.slimeattack", "entity.slime.attack");
+        RENAMES.put("mob.ghast.affectionate scream", "entity.ghast.scream");
     }
 
     private SoundBridge() {}

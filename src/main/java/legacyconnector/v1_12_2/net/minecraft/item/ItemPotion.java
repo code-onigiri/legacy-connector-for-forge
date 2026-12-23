@@ -16,6 +16,11 @@ public class ItemPotion extends Item {
         setCreativeTab(CreativeTabs.BREWING);
     }
 
+    /** 1.8: whether a potion's metadata is a splash potion's. */
+    public static boolean isSplash(int metadata) {
+        return (metadata & 16384) != 0;
+    }
+
     @Override
     public ItemStack getDefaultInstance() {
         return PotionUtils.addPotionToItemStack(super.getDefaultInstance(), PotionType.mcc$vanilla("water"));

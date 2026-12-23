@@ -70,6 +70,8 @@ public final class LegacyRemapper extends Remapper {
     static final Map<String, String> JDK_PACKAGE_RELOCATIONS = Map.of(
             "jdk/nashorn/", "org/openjdk/nashorn/",
             "org/apache/commons/lang/", "org/apache/commons/lang3/",
+            // Mixin before 0.8 shipped a verbatim ASM under its own package; mods' config plugins and class writers use it from there
+            "org/spongepowered/asm/lib/", "org/objectweb/asm/",
             // log4j 2.0-beta9 (1.7.10) -> 2.x: the core helpers package became core.util.
             "org/apache/logging/log4j/core/helpers/", "org/apache/logging/log4j/core/util/");
 
@@ -225,8 +227,24 @@ public final class LegacyRemapper extends Remapper {
             if (srg != null) name = srg;
         }
         String readable = mcp.method(name);
-        if (members != null) return members.method(legacyClass(owner), readable, legacyDesc(descriptor), this::localSupers);
+        if (members != null) return forwarded(owner, name, readable, descriptor);
         return readable;
+    }
+
+    /** True for 1.8.9 to 1.11.2 jars: their member renames ({@link #sourceMembers}) are for SRG names. */
+    private boolean sourceMembers;
+
+    boolean hasSourceMembers() {
+        return sourceMembers;
+    }
+
+    /**
+     * The name a forward table gives a method, found through the jar's own superclasses too. In a jar with SRG names a method of the mod's own
+     * class under a plain name is the mod's own, whatever it is called: vanilla never calls it, and an interface of the mod may declare it as well.
+     */
+    private String forwarded(String owner, String raw, String readable, String desc) {
+        if (sourceMembers && !raw.startsWith("func_") && notchLocals.containsKey(owner)) return readable;
+        return members.method(legacyClass(owner), readable, legacyDesc(desc), this::localSupers);
     }
 
     private String inheritedRename(String owner, String name, String desc) {
@@ -326,7 +344,7 @@ public final class LegacyRemapper extends Remapper {
             for (var m : original.methods) {
                 String readable = readable(original.name, m.name, m.desc);
                 if (readable.startsWith("func_") || readable.startsWith("<")) continue;
-                String forwarded = members.method(legacyClass(original.name), readable, legacyDesc(m.desc), this::localSupers);
+                String forwarded = forwarded(original.name, m.name, readable, m.desc);
                 if (!forwarded.equals(readable) && declaredReadable.contains(forwarded + m.desc)) keep.add(original.name + "." + m.name + m.desc);
             }
         }
@@ -340,7 +358,7 @@ public final class LegacyRemapper extends Remapper {
             java.util.Map<String, java.util.List<org.objectweb.asm.tree.MethodNode>> byTarget = new HashMap<>();
             for (var m : original.methods) {
                 String readable = readable(original.name, m.name, m.desc);
-                String mapped = members.method(legacyClass(original.name), readable, legacyDesc(m.desc), this::localSupers);
+                String mapped = forwarded(original.name, m.name, readable, m.desc);
                 byTarget.computeIfAbsent(mapped + m.desc, k -> new java.util.ArrayList<>()).add(m);
             }
             byTarget.forEach((key, list) -> {
@@ -374,7 +392,7 @@ public final class LegacyRemapper extends Remapper {
                 if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(original.name) && call.name.startsWith("func_")) {
                     String readable = mcp.method(call.name);
                     // a forward version renames some SRG names itself (1.6.4 func_110174_bM -> getMaximumHomeDistance): the final name counts
-                    if (members != null) readable = members.method(legacyClass(original.name), readable, legacyDesc(call.desc), this::localSupers);
+                    if (members != null) readable = forwarded(original.name, call.name, readable, call.desc);
                     if (!readable.equals(call.name) && declared.contains(readable + call.desc)) {
                         renameLocal.add(original.name + "." + readable + call.desc);
                     }
@@ -409,7 +427,7 @@ public final class LegacyRemapper extends Remapper {
 
     private String finalMethodName(String owner, String name, String desc) {
         String readable = readable(owner, name, desc);
-        return members == null ? readable : members.method(legacyClass(owner), readable, legacyDesc(desc), this::localSupers);
+        return members == null ? readable : forwarded(owner, name, readable, desc);
     }
 
     /** The readable (MCP) name of a method a class declares, as {@link #mapMethodName} will produce it (a notch-named jar's declarations go through the notch table first). */
@@ -473,6 +491,7 @@ public final class LegacyRemapper extends Remapper {
             // ModLoader's classes are not obfuscated; a reobfuscated jar names them in the default package (mod_X extends BaseMod)
             return map("net/minecraft/src/" + internalName);
         }
+
         String jdk = JDK_RELOCATIONS.get(internalName);
         if (jdk != null) return jdk;
         for (Map.Entry<String, String> e : JDK_PACKAGE_RELOCATION_LIST) {
@@ -568,6 +587,13 @@ public final class LegacyRemapper extends Remapper {
         return out == null ? internalName : out.append(internalName, end + 1, internalName.length()).toString();
     }
 
+    /** LWJGL 2 OpenGL classes whose signatures LWJGL 3 changed, by their 1.12.2 shims (on top of the ones every version relocates). */
+    private static final java.util.Set<String> LWJGL2_GL_1122 = java.util.Set.of(
+            "org/lwjgl/opengl/KHRDebug", "org/lwjgl/opengl/KHRDebugCallback", "org/lwjgl/opengl/GL43",
+            "org/lwjgl/opengl/ARBDebugOutput", "org/lwjgl/opengl/ARBDebugOutputCallback",
+            "org/lwjgl/opengl/AMDDebugOutput", "org/lwjgl/opengl/AMDDebugOutputCallback", "org/lwjgl/opengl/ARBBufferObject",
+            "org/lwjgl/opengl/GL32", "org/lwjgl/opengl/ARBSync", "org/lwjgl/opengl/GLSync");
+
     /**
      * Names relocated into the shim (or the synthesized API) for this version only, on top of {@link LegacyVersion#isRelocatedRoot}.
      * A jar that bundles such a class itself (a Beta library shipping TWL) keeps its copy under its private root unless the shim has
@@ -575,16 +601,24 @@ public final class LegacyRemapper extends Remapper {
      * package and the module layer refuses to boot (#220).
      */
     boolean relocatedForVersion(String internalName) {
-        // 1.12.2 mods enable GL debug output with LWJGL 2's callback object (OpenModsLib, RenderLib); the shim adapts it onto LWJGL 3's
+        // 1.12.2 mods enable GL debug output with LWJGL 2's callback objects (OpenModsLib, RenderLib) and hold GL sync objects in its GLSync; the
+        // shim adapts both onto LWJGL 3's native callbacks and long handles
         if (version == LegacyVersion.V1_12_2 && internalName.startsWith("org/lwjgl/opengl/")) {
             String n = internalName.indexOf('$') < 0 ? internalName : internalName.substring(0, internalName.indexOf('$'));
-            if (n.equals("org/lwjgl/opengl/KHRDebug") || n.equals("org/lwjgl/opengl/KHRDebugCallback") || n.equals("org/lwjgl/opengl/GL43")) return true;
+            if (LWJGL2_GL_1122.contains(n)) return true;
         }
         // LWJGL 2's GLSync-typed sync objects (MCHeli): LWJGL 3 uses long handles, the shim wraps them (1.4.7 to 1.7.10 only)
         if ((version == LegacyVersion.V1_7_10 || version == LegacyVersion.V1_6_4 || version == LegacyVersion.V1_5_2 || version == LegacyVersion.V1_4_7)
                 && internalName.startsWith("org/lwjgl/opengl/")) {
             String n = internalName.indexOf('$') < 0 ? internalName : internalName.substring(0, internalName.indexOf('$'));
             if (n.equals("org/lwjgl/opengl/GL32") || n.equals("org/lwjgl/opengl/ARBSync") || n.equals("org/lwjgl/opengl/GLSync")) return true;
+            // LWJGL 2's debug callback objects, and the class LWJGL 3 folded into ARBVertexBufferObject
+            switch (n.substring("org/lwjgl/opengl/".length())) {
+                case "KHRDebug", "KHRDebugCallback", "GL43", "ARBDebugOutput", "ARBDebugOutputCallback", "AMDDebugOutput", "AMDDebugOutputCallback", "ARBBufferObject" -> {
+                    return true;
+                }
+                default -> { }
+            }
         }
         if (version != LegacyVersion.VB1_7_3) return false;
         // Beta GuiAPI uses TWL model/widget types; preserve their hierarchy through the versioned shims.

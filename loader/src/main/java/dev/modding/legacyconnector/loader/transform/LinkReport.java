@@ -38,6 +38,8 @@ public final class LinkReport {
 
     /** True when the class and all its ancestors belong to the jar being linked: a member missing there is a defect of the mod itself. */
     java.util.function.Predicate<String> ownClassChain = c -> false;
+    /** True when the class itself belongs to the jar being linked, whatever it extends: constructors are not inherited, so one missing there is the mod's own defect. */
+    java.util.function.Predicate<String> ownClass = c -> false;
     /** Members a mod's own classes reference on its other own classes that do not exist (the original throws NoSuchFieldError/NoSuchMethodError only if that code runs). Informational. */
     public final Map<String, TreeSet<String>> ownMissingMembers = new TreeMap<>();
 
@@ -50,7 +52,7 @@ public final class LinkReport {
             optionalMembers.computeIfAbsent(owner + "." + member, k -> new TreeSet<>()).add(from);
             return;
         }
-        if (shim && !member.contains("(static/instance mismatch)") && ownClassChain.test(owner)) {
+        if (shim && !member.contains("(static/instance mismatch)") && (ownClassChain.test(owner) || member.startsWith("<init>(") && ownClass.test(owner))) {
             ownMissingMembers.computeIfAbsent(owner + "." + member, k -> new TreeSet<>()).add(from);
             return;
         }
@@ -111,12 +113,31 @@ public final class LinkReport {
             otherVersionClasses.computeIfAbsent(owner, k -> new TreeSet<>()).add(from);
             return;
         }
+        if (lib == null && lwjglLacks(hierarchy, owner)) {
+            missingLwjglClasses.computeIfAbsent(owner, k -> new TreeSet<>()).add(from);
+            return;
+        }
         if (lib == null) {
             externalClass(owner, from);
             return;
         }
         missingRequiredLibClasses.computeIfAbsent(owner, k -> new TreeSet<>()).add(from);
         requiredLibOf.put(owner, lib);
+    }
+
+    /**
+     * LWJGL 2 classes neither the shim nor the game's LWJGL 3 has (class -> referencing classes). LWJGL is no optional integration: it was always there, so
+     * the call throws NoClassDefFoundError. Counts as unresolved.
+     */
+    public final Map<String, TreeSet<String>> missingLwjglClasses = new TreeMap<>();
+
+    /**
+     * Whether {@code owner} is an LWJGL class the game lacks. Only where the game's LWJGL can be seen at all (not on a dedicated server), and only for the
+     * shim versions: 1.13 and later mods were built for LWJGL 3 and may carry further modules of it as nested jars.
+     */
+    private static boolean lwjglLacks(Hierarchy hierarchy, String owner) {
+        return owner.startsWith("org/lwjgl/") && hierarchy.version() != null && hierarchy.version() != dev.modding.legacyconnector.loader.LegacyVersion.V1_20_1
+                && hierarchy.find("org/lwjgl/opengl/GL11C") != null;
     }
 
     /** Called for a class a stubbed method referenced: only the ones in a required modern library's package are recorded (other absent classes are optional integrations). */
@@ -145,7 +166,8 @@ public final class LinkReport {
     }
 
     public int errorCount() {
-        return missingClasses.size() + missingShimMembers.size() + missingLibraryMembers.size() + missingRequiredLibClasses.size();
+        return missingClasses.size() + missingShimMembers.size() + missingLibraryMembers.size() + missingRequiredLibClasses.size()
+                + missingLwjglClasses.size();
     }
 
     public String render() {
@@ -170,6 +192,7 @@ public final class LinkReport {
         section(sb, "Missing shim members", missingShimMembers);
         section(sb, "Members the mod's own classes lack (a defect of the mod itself: fails only if that code runs)", ownMissingMembers);
         section(sb, "Removed library/JDK members", missingLibraryMembers);
+        section(sb, "LWJGL 2 classes that LWJGL 3 does not have", missingLwjglClasses);
         section(sb, "Synthesized legacy APIs (link, but have no behaviour yet)", stubbedMembers);
         section(sb, "Adapted to the shim's signature (real behaviour)", adaptedMembers);
         section(sb, "Optional integrations not available (their @Optional.Method mod is absent)", optionalMembers);

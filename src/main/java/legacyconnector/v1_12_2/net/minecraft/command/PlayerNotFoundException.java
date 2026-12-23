@@ -13,4 +13,8 @@ public class PlayerNotFoundException extends CommandException {
     public synchronized Throwable fillInStackTrace() {
         return this;
     }
+
+    public PlayerNotFoundException() {
+        this("commands.generic.player.notFound");
+    }
 }

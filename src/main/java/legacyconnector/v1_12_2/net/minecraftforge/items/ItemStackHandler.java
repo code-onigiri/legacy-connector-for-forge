@@ -22,6 +22,12 @@ public class ItemStackHandler implements IItemHandler, IItemHandlerModifiable, I
         this.stacks = stacks;
     }
 
+    /** 1.9 and 1.10's form: null is an empty slot. */
+    public ItemStackHandler(ItemStack[] stacks) {
+        this(stacks.length);
+        for (int i = 0; i < stacks.length; i++) if (stacks[i] != null) this.stacks.set(i, stacks[i]);
+    }
+
     public void setSize(int size) {
         stacks = NonNullList.withSize(size, ItemStack.EMPTY);
     }

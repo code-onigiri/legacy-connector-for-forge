@@ -11,7 +11,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * duration ranges) and NBT.
  */
 public class EntityPredicate {
-    public static final EntityPredicate ANY = new EntityPredicate(null, null, LocationPredicate.ANY, null, NBTPredicate.ANY);
+    public static final EntityPredicate ANY = new EntityPredicate(null, (Map<String, MinMaxBounds>) null, LocationPredicate.ANY, (Map<ResourceLocation, MinMaxBounds[]>) null,
+            NBTPredicate.ANY);
     private final ResourceLocation type;
     private final Map<String, MinMaxBounds> distance;
     private final LocationPredicate location;
@@ -25,6 +26,35 @@ public class EntityPredicate {
         this.location = location;
         this.effects = effects;
         this.nbt = nbt;
+    }
+
+    /** The JSON this predicate was read from, or that its 1.12 constructor was given as objects. */
+    private JsonElement mcc$source;
+
+    /** 1.12's constructor: entity type (null for any), distance from the player, location, potion effects and NBT. */
+    public EntityPredicate(ResourceLocation type, DistancePredicate distance, LocationPredicate location, MobEffectsPredicate effects, NBTPredicate nbt) {
+        this(type, distance == null ? null : distance.mcc$bounds(), location == null ? LocationPredicate.ANY : location,
+                effects == null ? null : effects.mcc$bounds(), nbt == null ? NBTPredicate.ANY : nbt);
+        this.mcc$source = dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "distance", distance, "location", location,
+                "effects", effects, "nbt", nbt);
+    }
+
+    /** 1.12's JSON of this condition, JSON null for any entity. */
+    public JsonElement mcc$json() {
+        if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
+        if (mcc$source != null) return mcc$source;
+        JsonObject o = dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "location", location, "nbt", nbt);
+        if (distance != null && !distance.isEmpty()) {
+            JsonObject d = new JsonObject();
+            distance.forEach((k, v) -> dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.put(d, k, v));
+            o.add("distance", d);
+        }
+        if (effects != null && !effects.isEmpty()) {
+            JsonObject e = new JsonObject();
+            effects.forEach((k, v) -> e.add(k.toString(), dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("amplifier", v[0], "duration", v[1])));
+            o.add("effects", e);
+        }
+        return o;
     }
 
     public boolean test(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
@@ -81,6 +111,8 @@ public class EntityPredicate {
                 effects.put(new ResourceLocation(e.getKey()), new MinMaxBounds[] {MinMaxBounds.deserialize(v.get("amplifier")), MinMaxBounds.deserialize(v.get("duration"))});
             }
         }
-        return new EntityPredicate(type, distance, LocationPredicate.deserialize(o.get("location")), effects, NBTPredicate.deserialize(o.get("nbt")));
+        EntityPredicate out = new EntityPredicate(type, distance, LocationPredicate.deserialize(o.get("location")), effects, NBTPredicate.deserialize(o.get("nbt")));
+        out.mcc$source = json;
+        return out;
     }
 }

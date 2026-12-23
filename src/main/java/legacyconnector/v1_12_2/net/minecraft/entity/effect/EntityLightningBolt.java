@@ -26,4 +26,9 @@ public class EntityLightningBolt extends EntityWeatherEffect {
     public EntityLightningBolt(net.minecraft.world.entity.LightningBolt modern) {
         super(modern);
     }
+
+    /** 1.8: a bolt that sets fires and hurts. */
+    public EntityLightningBolt(World world, double x, double y, double z) {
+        this(world, x, y, z, false);
+    }
 }

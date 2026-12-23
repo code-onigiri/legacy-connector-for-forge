@@ -3,7 +3,7 @@
 # from: one entry per OLD parameter: the index of the NEW parameter it takes its value from, or this, blockItem (the item of this block), player (the client player), none (the new method dropped it).
 # The seventh column "declarations" leaves calls of the old method alone (they have their own redirect in call-redirects.tsv or have no 1.12 equivalent).
 # Without it, calls of the old method on shim types are rewritten to the new one too (a boolean tooltip flag becomes an ITooltipFlag, parameters mapped to none are dropped).
-net/minecraft/item/Item	getSubItems	(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	getSubItems	(Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	this,0,1
+net/minecraft/item/Item	getSubItems	(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	getSubItems	(Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	this,0,1		T,0
 net/minecraft/block/Block	getSubBlocks	(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	getSubBlocks	(Lnet/minecraft/creativetab/CreativeTabs;Lnet/minecraft/util/NonNullList;)V	blockItem,0,1
 net/minecraft/item/Item	addInformation	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Ljava/util/List;Z)V	addInformation	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;Ljava/util/List;Lnet/minecraft/client/util/ITooltipFlag;)V	0,player,2,3
 net/minecraft/block/Block	getDrops	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;I)Ljava/util/List;	getDrops	(Lnet/minecraft/util/NonNullList;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;I)V	1,2,3,4	declarations
@@ -14,8 +14,23 @@ net/minecraft/client/gui/GuiButton	drawButton	(Lnet/minecraft/client/Minecraft;I
 net/minecraft/entity/Entity	getBrightness	(F)F	getBrightness	()F	none
 net/minecraft/entity/Entity	getBrightnessForRender	(F)I	getBrightnessForRender	()I	none
 net/minecraft/entity/Entity	moveRelative	(FFF)V	moveRelative	(FFFF)V	0,2,3
+# 1.12 renamed the living movement step and added the vertical input (flying); a 1.11 override takes strafe and forward, a 1.11 call passes no vertical
+net/minecraft/entity/EntityLivingBase	moveEntityWithHeading	(FF)V	travel	(FFF)V	0,2
 # tile renderers: 1.12 added the alpha (a 1.11 renderer ignores it); calls of the old form have their own redirects (alpha 1, as 1.12's dispatcher)
 net/minecraft/client/renderer/tileentity/TileEntitySpecialRenderer	renderTileEntityAt	(Lnet/minecraft/tileentity/TileEntity;DDDFI)V	render	(Lnet/minecraft/tileentity/TileEntity;DDDFIF)V	0,1,2,3,4,5	declarations
 net/minecraft/client/renderer/tileentity/TileEntitySpecialRenderer	renderTileEntityFast	(Lnet/minecraft/tileentity/TileEntity;DDDFILnet/minecraft/client/renderer/BufferBuilder;)V	renderTileEntityFast	(Lnet/minecraft/tileentity/TileEntity;DDDFIFLnet/minecraft/client/renderer/BufferBuilder;)V	0,1,2,3,4,5,7	declarations
 # 1.12 dropped the partial ticks of setLightmap (vanilla never used them)
 net/minecraft/client/renderer/entity/RenderLiving	setLightmap	(Lnet/minecraft/entity/EntityLiving;F)V	setLightmap	(Lnet/minecraft/entity/EntityLiving;)V	0,none
+# 1.12 added the changing neighbour's position (fromPos) and the world/position of getMapColor (1.11 and 1.10.2 mods override the short forms)
+net/minecraft/block/Block	neighborChanged	(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;)V	neighborChanged	(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos;)V	0,1,2,3
+net/minecraft/block/Block	getMapColor	(Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/block/material/MapColor;	getMapColor	(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/material/MapColor;	0
+# 1.12 added the partial ticks to a GUI list entry's drawing and renamed setSelected to updatePosition (with partial ticks)
+net/minecraft/client/gui/GuiListExtended$IGuiListEntry	drawEntry	(IIIIIIIZ)V	drawEntry	(IIIIIIIZF)V	0,1,2,3,4,5,6,7
+net/minecraft/client/gui/GuiListExtended$IGuiListEntry	setSelected	(III)V	updatePosition	(IIIF)V	0,1,2
+# up to 1.11 the hurt sound did not depend on the damage source
+net/minecraft/entity/EntityLivingBase	getHurtSound	()Lnet/minecraft/util/SoundEvent;	getHurtSound	(Lnet/minecraft/util/DamageSource;)Lnet/minecraft/util/SoundEvent;
+# Forge's model API took Guava's Function and Optional up to 1.11 and java.util's since 1.12 (the engine converts between them)
+net/minecraftforge/client/model/IModel	bake	(Lnet/minecraftforge/common/model/IModelState;Lnet/minecraft/client/renderer/vertex/VertexFormat;Lcom/google/common/base/Function;)Lnet/minecraft/client/renderer/block/model/IBakedModel;	bake	(Lnet/minecraftforge/common/model/IModelState;Lnet/minecraft/client/renderer/vertex/VertexFormat;Ljava/util/function/Function;)Lnet/minecraft/client/renderer/block/model/IBakedModel;
+net/minecraftforge/common/model/IModelState	apply	(Lcom/google/common/base/Optional;)Lcom/google/common/base/Optional;	apply	(Ljava/util/Optional;)Ljava/util/Optional;
+net/minecraftforge/client/model/ModelLoader	defaultTextureGetter	()Lcom/google/common/base/Function;	defaultTextureGetter	()Ljava/util/function/Function;
+net/minecraftforge/client/model/ItemLayerModel	getQuadsForSprite	(ILnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/vertex/VertexFormat;Lcom/google/common/base/Optional;)Lcom/google/common/collect/ImmutableList;	getQuadsForSprite	(ILnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/vertex/VertexFormat;Ljava/util/Optional;)Lcom/google/common/collect/ImmutableList;

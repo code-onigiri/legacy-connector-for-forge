@@ -116,4 +116,13 @@ public class EventBus implements IEventExceptionHandler {
     java.util.List<ReflectiveEventBus.ListenerView> mcc$listenersFor(Class<?> eventType) {
         return delegate.listenersFor(eventType);
     }
+
+    /** A listener added through an event's {@link ListenerList}, dispatched with the bus's own handlers. */
+    void mcc$registerDirect(Object owner, Class<?> eventType, int priority, java.lang.invoke.MethodHandle callback) {
+        delegate.registerDirect(owner, eventType, priority, callback);
+    }
+
+    void mcc$unregisterDirect(Object owner, Class<?> eventType) {
+        delegate.unregisterDirect(owner, eventType);
+    }
 }

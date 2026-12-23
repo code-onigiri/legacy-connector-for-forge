@@ -14,8 +14,20 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  * the block's own rotation, around a horizontal axis by turning its six-way facing or its log axis.
  */
 public class RotationHelper {
+    /** The axes a vanilla block turns about: all for one with six facings or a log axis, up and down for one with four; none for any other block. */
     public static ForgeDirection[] getValidVanillaBlockRotations(Block block) {
-        return ForgeDirection.VALID_DIRECTIONS;
+        return block == null || block.mcc$vanilla == null ? new ForgeDirection[0] : mcc$axes(dev.modding.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(block).defaultBlockState());
+    }
+
+    static ForgeDirection[] mcc$axes(BlockState state) {
+        if (state.hasProperty(BlockStateProperties.FACING) || state.hasProperty(BlockStateProperties.FACING_HOPPER) || state.hasProperty(BlockStateProperties.AXIS)) {
+            return ForgeDirection.VALID_DIRECTIONS.clone();
+        }
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) || state.hasProperty(BlockStateProperties.RAIL_SHAPE)
+                || state.hasProperty(BlockStateProperties.RAIL_SHAPE_STRAIGHT)) {
+            return new ForgeDirection[] {ForgeDirection.UP, ForgeDirection.DOWN};
+        }
+        return new ForgeDirection[0];
     }
 
     public static boolean rotateVanillaBlock(Block block, World world, int x, int y, int z, ForgeDirection axis) {

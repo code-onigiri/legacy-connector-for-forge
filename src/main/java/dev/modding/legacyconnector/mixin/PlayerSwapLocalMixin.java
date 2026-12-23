@@ -30,6 +30,12 @@ public abstract class PlayerSwapLocalMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.LIVING_UPDATE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
+    @Inject(method = "serverAiStep", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapServerAiStep(CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.ACTION_STATE)
+                && PlayerSwapRuntime.call(this, SwapSlot.ACTION_STATE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
     @Inject(method = "rideTick", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapRideTick(CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.RIDE)
@@ -40,6 +46,12 @@ public abstract class PlayerSwapLocalMixin {
     private void legacyconnector$swapMove(net.minecraft.world.entity.MoverType type, net.minecraft.world.phys.Vec3 pos, CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.MOVE)
                 && PlayerSwapRuntime.call(this, SwapSlot.MOVE, type, pos, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
+    @Inject(method = "moveTowardsClosestSpace(DD)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapPushOut(double x, double z, CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.PUSH_OUT)
+                && PlayerSwapRuntime.call(this, SwapSlot.PUSH_OUT, x, z, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true, require = 0)

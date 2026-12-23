@@ -17,11 +17,12 @@ final class ItemNames1122 {
     /** The name component, or null when the legacy item gives no usable name (the caller then keeps the modern default). */
     static Component name(Item legacy, ItemStack stack, int fallbackMeta) {
         Component name = plainName(legacy, stack, fallbackMeta);
-        if (name == null || !Hosts1122.overrides(legacy.getClass(), "getRarity", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class)) return name;
+        if (name == null || !Hosts1122.overrides(legacy.getClass(), "getForgeRarity", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class)
+                && !Hosts1122.overrides(legacy.getClass(), "getRarity", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class)) return name;
         try {
-            // 1.12 drew the name in the rarity's colour
-            var rarity = legacy.getRarity(Stacks1122.fromModern(stack));
-            String code = rarity == null || rarity.color == null ? "" : rarity.color.toString();
+            // 1.12 drew the name in the colour of Forge's rarity, which is the vanilla one unless the mod has a rarity of its own
+            var rarity = legacy.getForgeRarity(Stacks1122.fromModern(stack));
+            String code = rarity == null || rarity.getColor() == null ? "" : rarity.getColor().toString();
             var color = code.length() < 2 ? null : net.minecraft.ChatFormatting.getByCode(code.charAt(1));
             return color == null || color == net.minecraft.ChatFormatting.WHITE ? name : name.copy().withStyle(color);
         } catch (RuntimeException | LinkageError e) {

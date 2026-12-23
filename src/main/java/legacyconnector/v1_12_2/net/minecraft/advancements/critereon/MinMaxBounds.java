@@ -15,6 +15,16 @@ public class MinMaxBounds {
         this.max = max;
     }
 
+    /** 1.12's JSON of this range (a number when min and max are equal), JSON null when unbounded. */
+    public com.google.gson.JsonElement mcc$json() {
+        if (min == null && max == null) return com.google.gson.JsonNull.INSTANCE;
+        if (min != null && min.equals(max)) return new com.google.gson.JsonPrimitive(min);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        if (min != null) o.addProperty("min", min);
+        if (max != null) o.addProperty("max", max);
+        return o;
+    }
+
     public boolean test(float value) {
         if (min != null && min > value) return false;
         return max == null || max >= value;

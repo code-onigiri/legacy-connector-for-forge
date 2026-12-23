@@ -388,7 +388,24 @@ public class BlockStateContainer {
 
         @Override
         public String toString() {
-            return block.getRegistryName() + values.toString();
+            // 1.12's BlockStateBase.toString: name[prop=propertyName(value),...] (BuildCraft keys its schematics by it: toString() of an enum value would merge the quartz pillars)
+            StringBuilder sb = new StringBuilder().append(block.getRegistryName());
+            if (!values.isEmpty()) {
+                sb.append('[');
+                boolean first = true;
+                for (var e : values.entrySet()) {
+                    if (!first) sb.append(',');
+                    first = false;
+                    sb.append(e.getKey().getName()).append('=').append(valueName(e.getKey(), e.getValue()));
+                }
+                sb.append(']');
+            }
+            return sb.toString();
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static String valueName(legacyconnector.v1_12_2.net.minecraft.block.properties.IProperty property, Comparable value) {
+            return property.getName(value);
         }
     }
 }

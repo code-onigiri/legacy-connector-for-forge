@@ -47,6 +47,14 @@ import dev.modding.legacyconnector.v1_7_10.client.RenderContext;
  */
 @JeiPlugin
 public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
+    public static boolean mcc$bookmark(Object ingredient) {
+        return Jei1122Screens.bookmark(ingredient);
+    }
+
+    static IJeiRuntime runtime() {
+        return Helpers.runtime;
+    }
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/JEI1122");
     private static final java.util.Set<Class<?>> FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -564,8 +572,9 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        Jei1122Screens.register(registration, registry.globalHandlers);
         registerGhosts(registration);
-        if (registry.clickAreas.isEmpty() && registry.guiHandlers.isEmpty()) return;
+        if (registry.clickAreas.isEmpty() && registry.guiHandlers.isEmpty() && registry.screenHandlers.isEmpty()) return;
         registration.addGuiContainerHandler(dev.modding.legacyconnector.v1_12_2.client.LegacyContainerScreen1122.class,
                 new mezz.jei.api.gui.handlers.IGuiContainerHandler<dev.modding.legacyconnector.v1_12_2.client.LegacyContainerScreen1122>() {
                     @Override
@@ -600,6 +609,17 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                                 if (areas != null) for (var r : areas) out.add(new net.minecraft.client.renderer.Rect2i(r.x, r.y, r.width, r.height));
                             } catch (RuntimeException | LinkageError e) {
                                 if (FAILED.add(h.getClass())) LOG.warn("1.12.2 JEI GUI handler {} failed: {}", h.getClass().getName(), e.toString());
+                            }
+                        }
+                        for (var h : registry.screenHandlers) {
+                            try {
+                                if (!h.getKey().isInstance(gui)) continue;
+                                @SuppressWarnings({"rawtypes", "unchecked"})
+                                var properties = ((legacyconnector.v1_12_2.mezz.jei.api.gui.IGuiScreenHandler) h.getValue()).apply(gui);
+                                if (properties != null) out.add(new net.minecraft.client.renderer.Rect2i(properties.getGuiLeft(), properties.getGuiTop(),
+                                        properties.getGuiXSize(), properties.getGuiYSize()));
+                            } catch (RuntimeException | LinkageError e) {
+                                if (FAILED.add(h.getValue().getClass())) LOG.warn("1.12.2 JEI screen handler {} failed: {}", h.getValue().getClass().getName(), e.toString());
                             }
                         }
                         return out;
@@ -662,6 +682,8 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         final List<ClickArea> clickAreas = new ArrayList<>();
         final List<Info> info = new ArrayList<>();
         final List<legacyconnector.v1_12_2.mezz.jei.api.gui.IAdvancedGuiHandler<?>> guiHandlers = new ArrayList<>();
+        final List<legacyconnector.v1_12_2.mezz.jei.api.gui.IGlobalGuiHandler> globalHandlers = new ArrayList<>();
+        final List<Map.Entry<Class<?>, legacyconnector.v1_12_2.mezz.jei.api.gui.IGuiScreenHandler<?>>> screenHandlers = new ArrayList<>();
         /** Categories registered from register() (JEI 3 style) instead of registerCategories. */
         final List<IRecipeCategory<?>> extraCategories = new ArrayList<>();
         /** JEI 3 recipe handlers and the recipe objects waiting for them. */
@@ -687,6 +709,8 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             clickAreas.clear();
             info.clear();
             guiHandlers.clear();
+            globalHandlers.clear();
+            screenHandlers.clear();
         }
 
         @Override
@@ -743,7 +767,20 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         public void addAdvancedGuiHandlers(legacyconnector.v1_12_2.mezz.jei.api.gui.IAdvancedGuiHandler<?>... list) {
             if (list != null) for (var h : list) if (h != null) guiHandlers.add(h);
         }
+        @Override
+        public <T extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen> void addGuiScreenHandler(Class<T> guiClass,
+                legacyconnector.v1_12_2.mezz.jei.api.gui.IGuiScreenHandler<T> handler) {
+            if (guiClass != null && handler != null) screenHandlers.add(Map.entry(guiClass, handler));
+        }
+        @Override
+        public void addGlobalGuiHandlers(legacyconnector.v1_12_2.mezz.jei.api.gui.IGlobalGuiHandler... handlers) {
+            if (handlers != null) for (var handler : handlers) if (handler != null) globalHandlers.add(handler);
+        }
 
+        @Override
+        public legacyconnector.v1_12_2.mezz.jei.api.IItemRegistry getItemRegistry() {
+            return Helpers.ITEMS;
+        }
         @Override
         public legacyconnector.v1_12_2.mezz.jei.api.recipe.transfer.IRecipeTransferRegistry getRecipeTransferRegistry() {
             return Jei1122Transfer.registry(transfers);
@@ -1467,6 +1504,53 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         static volatile IJeiRuntime runtime;
 
         static final Subtypes SUBTYPES = new Subtypes();
+        @Override
+        public legacyconnector.v1_12_2.mezz.jei.api.ISubtypeRegistry getSubtypeRegistry() {
+            return SUBTYPES;
+        }
+
+        static final legacyconnector.v1_12_2.mezz.jei.api.IItemRegistry ITEMS = new legacyconnector.v1_12_2.mezz.jei.api.IItemRegistry() {
+            private com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list(String namespace) {
+                var out = com.google.common.collect.ImmutableList.<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>builder();
+                for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                    var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+                    if (item == net.minecraft.world.item.Items.AIR || namespace != null && !id.getNamespace().equals(namespace)) continue;
+                    out.add(Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item)));
+                }
+                return out.build();
+            }
+
+            @Override
+            public com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getItemList() {
+                return list(null);
+            }
+
+            @Override
+            public com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getFuels() {
+                var out = com.google.common.collect.ImmutableList.<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>builder();
+                for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                    var stack = new net.minecraft.world.item.ItemStack(item);
+                    if (!stack.isEmpty() && stack.getBurnTime(null) > 0) out.add(Stacks1122.fromModern(stack));
+                }
+                return out.build();
+            }
+
+            @Override
+            public com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getPotionIngredients() {
+                return com.google.common.collect.ImmutableList.of();
+            }
+
+            @Override
+            public String getModNameForItem(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
+                var id = item == null ? null : item.getRegistryName();
+                return id == null ? null : id.getNamespace();
+            }
+
+            @Override
+            public com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getItemListForModId(String modId) {
+                return list(modId);
+            }
+        };
 
         static final legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientRegistry INGREDIENTS = new legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientRegistry() {
             @Override

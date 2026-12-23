@@ -118,9 +118,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             try {
                 var textures = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
                 textures.bindTexture(textures.getResourceLocation(view.getItemSpriteNumber()));
-                // 1.4.7/1.5.2 face renderers take tile indices of "the bound sheet" (RenderContext.sheet): one left by an earlier draw on this thread made
-                // Thermal Expansion 1.4.7's Machine Frame draw the vanilla terrain tile (sandstone, #248); with none they use the block's own file.
-                RenderContext.setSheet(ownSheet(view));
+
                 if (type != ItemRenderType.ENTITY) {
                     // ForgeHooksClient.renderInventoryItem, RenderBiped/RenderPlayer and renderItemInFirstPerson set the stack's colour (pass 0) first:
                     // a renderer that draws a tinted item without setting it (dyed or coloured variants) drew white
@@ -175,7 +173,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             // sheets of Reika's items took only the ambient light of the slot's flat lighting and came out darker than in 1.7.10
             boolean lightingBefore = RenderContext.isLightingEnabled();
             if (flatInventory) RenderContext.setLighting(false);
-            if (context == ItemDisplayContext.GUI) RenderContext.beginSlotItem();
+            Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem() : null;
             try {
                 ItemDrawHooks.before(view);
                 boolean audit = dev.modding.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass());
@@ -190,7 +188,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                 if (audit) dev.modding.legacyconnector.core.degraded.RenderAudit.sampled("item", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
             } finally {
                 if (flatInventory) RenderContext.setLighting(lightingBefore);
-                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem();
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             }
         } catch (RuntimeException | LinkageError e) {
             // a broken legacy renderer must not take the inventory down
@@ -289,9 +287,6 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         try {
             if (!handler.shouldRender3DInInventory(renderId)) return false;
             RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
-            // 1.4.7/1.5.2: Forge bound the block's own sprite sheet before an inventory handler ran; one that draws raw sheet UVs itself (Applied
-            // Energistics' Level Emitter torch) needs them mapped onto the cut tiles, as the world path does (#359)
-            RenderContext.setSheet(ownSheet(view));
             pose.translate(0.5, 0.5, 0.5);
             if (context == ItemDisplayContext.GUI) {
                 pose.scale(0.625F, 0.625F, 0.625F);
@@ -303,7 +298,12 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             if (debug) RenderContext.setBounds(new double[] {1e9, 1e9, 1e9, -1e9, -1e9, -1e9});
             if (renderBlocks.useInventoryTint) legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$inventoryTint(block, view.getItemDamage(), 1.0F);
             itemBounds(block);
-            handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
+            Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem() : null;
+            try {
+                handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
+            } finally {
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
+            }
             if (debug) {
                 var b = RenderContext.bounds();
                 RenderContext.setBounds(null);
@@ -317,7 +317,6 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             logOnce(handler.getClass().getName(), e);
             return true; // a broken legacy renderer must not take the inventory down
         } finally {
-            RenderContext.setSheet(null);
             RenderContext.setFlatSlot(null);
             RenderContext.endItem();
             pose.popPose();
@@ -335,26 +334,6 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static void logOnce(String renderer, Throwable e) {
         dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 item renderer", null, e);
         if (LOGGED.add(renderer)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").error("Legacy item renderer {} failed (logged once)", renderer, e);
-    }
-
-    /**
-     * The mod sprite sheet a pre-1.6 stack names (its item's texture file, or its block's for a block item): Forge bound it before the item renderer ran,
-     * and 1.4.7 face renderers take tile indices of it. Null for 1.6.4/1.7.10 items and the vanilla sheets (no sheet is bound then, and a stale one must not stay).
-     */
-    private static String ownSheet(ItemStack view) {
-        var item = view.getItem();
-        String sheet = item.getTextureFile();
-        if (isModSheet(sheet)) return sheet;
-        if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib) {
-            sheet = ib.mcc$block().getTextureFile();
-            if (isModSheet(sheet)) return sheet;
-        }
-        return null;
-    }
-
-    private static boolean isModSheet(String sheet) {
-        return sheet != null && !sheet.equals("/terrain.png") && !sheet.equals("/gui/items.png")
-                && dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(sheet);
     }
 
     private static boolean helper(IItemRenderer r, ItemRenderType type, ItemStack stack, ItemRendererHelper helper) {

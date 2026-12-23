@@ -62,6 +62,49 @@ public class GameRegistry {
         return null;
     }
 
+    /** 1.8 to 1.10: the registry name of a block (null when it has none). */
+    public static UniqueIdentifier findUniqueIdentifierFor(Block block) {
+        var name = block == null ? null : block.getRegistryName();
+        return name == null ? null : new UniqueIdentifier(name.getNamespace(), name.getPath());
+    }
+
+    /** 1.8 to 1.10: the registry name of an item (null when it has none). */
+    public static UniqueIdentifier findUniqueIdentifierFor(Item item) {
+        var name = item == null ? null : item.getRegistryName();
+        return name == null ? null : new UniqueIdentifier(name.getNamespace(), name.getPath());
+    }
+
+    /** 1.8 to 1.11: what a missing mapping or a substitution is about. */
+    public enum Type {
+        BLOCK, ITEM
+    }
+
+    /** 1.8 to 1.10: {@code modId:name} of a registered object. */
+    public static final class UniqueIdentifier {
+        public final String modId;
+        public final String name;
+
+        public UniqueIdentifier(String modId, String name) {
+            this.modId = modId;
+            this.name = name;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof UniqueIdentifier u && u.modId.equals(modId) && u.name.equals(name);
+        }
+
+        @Override
+        public int hashCode() {
+            return modId.hashCode() * 31 + name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return modId + ":" + name;
+        }
+    }
+
     /** Fills a static field with the registry object of that name once the registry events ran. */
     @Retention(RetentionPolicy.RUNTIME)
     @Target({ElementType.FIELD, ElementType.TYPE})

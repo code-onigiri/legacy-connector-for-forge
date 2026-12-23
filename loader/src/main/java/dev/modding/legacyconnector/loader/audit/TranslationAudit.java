@@ -397,15 +397,43 @@ public final class TranslationAudit {
 
         // ---------------------------------------------------------- scan
 
+        /**
+         * The methods of {@code self} that one of its live bridges calls ({@link dev.modding.legacyconnector.loader.transform.BridgeMethods}
+         * gives a mod class a synthetic method of the host's shape that calls the mod's old-shaped override; javac's covariant bridges work the
+         * same way). Such an override is reached through the bridge, so it is not dead.
+         */
+        Set<String> bridgeCallees(ClassReader reader, String self) {
+            Set<String> out = new java.util.HashSet<>();
+            reader.accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                    if ((access & Opcodes.ACC_SYNTHETIC) == 0 || (access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0 || name.startsWith("<")) return null;
+                    String d = declAbove(self, name + desc);
+                    if (d == null) return null;
+                    char tier = live.tier(d + "." + name + desc);
+                    if (tier == '0' || tier == 'S') return null;
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitMethodInsn(int op, String owner, String mName, String mDesc, boolean itf) {
+                            if (op != Opcodes.INVOKESTATIC && owner.equals(self) && !(mName.equals(name) && mDesc.equals(desc))) out.add(mName + mDesc);
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return out;
+        }
+
         void scan(ClassReader reader) {
             String self = reader.getClassName();
             Own o = own.get(self);
+            Set<String> bridged = bridgeCallees(reader, self);
             reader.accept(new ClassVisitor(Opcodes.ASM9) {
                 @Override
                 public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
                     result.methods++;
                     String site = self + "." + name;
-                    if ((access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC | Opcodes.ACC_BRIDGE)) == 0 && !name.startsWith("<")) {
+                    if ((access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_SYNTHETIC | Opcodes.ACC_BRIDGE)) == 0 && !name.startsWith("<")
+                            && !bridged.contains(name + desc)) {
                         String d = declAbove(self, name + desc);
                         if (d != null) {
                             char tier = live.tier(d + "." + name + desc);

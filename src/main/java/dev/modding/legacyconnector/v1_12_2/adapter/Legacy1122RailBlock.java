@@ -464,6 +464,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public boolean shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.shouldCheckWeakPower(state, level, pos, side) : c.shouldCheckWeakPower(state, level, pos, side);
+    }
+
+    @Override
     public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
         Legacy1122BlockCore c = core;
         return c == null ? super.rotate(state, rotation) : c.rotate(state, rotation);
@@ -823,6 +829,11 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public boolean mcc$super$canConnectRedstone(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.core.Direction direction) {
         return super.canConnectRedstone(state, level, pos, direction);
+    }
+
+    @Override
+    public boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        return super.shouldCheckWeakPower(state, level, pos, side);
     }
 
     @Override

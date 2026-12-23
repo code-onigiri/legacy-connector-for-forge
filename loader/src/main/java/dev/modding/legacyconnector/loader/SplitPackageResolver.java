@@ -32,7 +32,7 @@ import java.util.zip.ZipFile;
  * fatal boot error. This resolver moves every package that appears in more than one translated jar into a
  * single shared {@code GAMELIBRARY} jar and strips it from the individual jars.
  */
-final class SplitPackageResolver {
+public final class SplitPackageResolver {
     private SplitPackageResolver() {}
 
     /**
@@ -55,7 +55,12 @@ final class SplitPackageResolver {
      * The game's own copy of Nashorn ({@code org.openjdk.nashorn}, NeoForge's coremod engine): HuajiAge bundles another one, and the
      * Scala/Akka library reads both modules ("Modules org.openjdk.nashorn and huajiage export package ... to module akka.actor").
      */
-    private static final java.util.regex.Pattern HOST_PREFIXES = java.util.regex.Pattern.compile("org/openjdk/nashorn(/.*)?|jdk/internal/dynalink(/.*)?");
+    private static final java.util.regex.Pattern HOST_PREFIXES = java.util.regex.Pattern.compile("org/openjdk/nashorn(/.*)?|jdk/internal/dynalink(/.*)?"
+            // NeoForge's own MixinExtras (mixinextras.neoforge, a GAME-layer library from NeoForge's jar-in-jar, so in no layer above this one): a 1.16-1.20
+            // mod shading it unrelocated (Valkyrien Skies 2 for 1.16.5) is a second exporter and no mod loads ("Module valkyrienskies contains package
+            // com.llamalad7.mixinextras..., module mixinextras.neoforge exports package ... to valkyrienskies"). MixinExtras keeps its annotations
+            // backward compatible, so NeoForge's newer copy serves the mod's mixins.
+            + "|com/llamalad7/mixinextras(/.*)?");
 
     /** Packages of every named module in the layers above this one (boot layer, the game's library layers): a legacy jar's copy would be a second exporter. */
     private static volatile Set<String> hostPackages;
@@ -67,6 +72,19 @@ final class SplitPackageResolver {
      * copy is stripped, as for the game's own modules; the native one serves both.
      */
     private static volatile Set<String> nativeLibraryPackages = Set.of();
+
+    /**
+     * Packages of the layer's own runtime jar, when the runtime is not itself an input of the resolution: a translated jar whose own copy of a class the
+     * rename tables send to the layer's replacement (Valkyrien Skies 2 for 1.16.5 shades Guava with {@code TreeTraverser}, which {@code lib-classes.tsv}
+     * renames to the 1.12.2 shim's copy) would hold a package of the {@code legacyconnector} module, and no mod loads ("Module valkyrienskies contains
+     * package legacyconnector.v1_12_2.com.google.common.collect, module legacyconnector exports package ..."). The renamed copy goes; the layer's serves.
+     */
+    private static volatile Set<String> layerPackages = Set.of();
+
+    /** Sets {@link #layerPackages}: the runtime jar's class packages, or none when the runtime jar takes part in the resolution itself. */
+    static void layerPackages(Set<String> packages) {
+        layerPackages = Set.copyOf(packages);
+    }
 
     /** Reads the nested library jars of the native mod archives ({@code META-INF/jarjar/}, {@code META-INF/jars/}) for {@link #nativeLibraryPackages}. */
     static void nativeLibraries(List<Path> nativeModArchives) {
@@ -168,20 +186,515 @@ final class SplitPackageResolver {
         return out;
     }
 
+    /** What {@link #resolve} decides before it writes anything: who holds which package, the shared packages, the packages kept by their owner. */
+    record Plan(Map<String, List<Path>> owners, Map<Path, Map<String, Integer>> packageSizes, Set<String> shared, Map<String, Path> keptBy,
+            Map<Path, Map<Path, List<String>>> extras) {}
+
+    static Plan plan(List<Path> jars, Set<Path> ownerKeeping, Set<Path> contentHashed) throws IOException {
+        Map<String, List<Path>> owners = new TreeMap<>();
+        Map<Path, Map<String, Integer>> packageSizes = new HashMap<>();
+        Map<Path, Map<String, Set<String>>> classNames = new HashMap<>();
+        for (Path jar : jars) {
+            Map<String, Integer> sizes = new HashMap<>();
+            Map<String, Set<String>> names = new HashMap<>();
+            classNames.put(jar, names);
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                Enumeration<? extends ZipEntry> en = zip.entries();
+                while (en.hasMoreElements()) {
+                    String n = en.nextElement().getName();
+                    if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                    int slash = n.lastIndexOf('/');
+                    if (slash < 0) continue; // default package classes can never be exported anyway
+                    sizes.merge(n.substring(0, slash), 1, Integer::sum);
+                    names.computeIfAbsent(n.substring(0, slash), k -> new HashSet<>()).add(n.substring(slash + 1));
+                }
+            }
+            packageSizes.put(jar, sizes);
+            for (String pkg : sizes.keySet()) owners.computeIfAbsent(pkg, k -> new ArrayList<>()).add(jar);
+        }
+
+        Set<String> shared = new TreeSet<>();
+        owners.forEach((pkg, list) -> {
+            if (list.size() > 1 || dropped(pkg)) shared.add(pkg);
+        });
+
+        // A package all of whose copies are in owner-keeping jars stays in the jar of the mod that owns its root (the mod whose own code lives under the same
+        // top-level folder); the other jars lose their copy and the owner's jar is given the classes only the other copies had. Moving it to the shared library
+        // would take it out of the owner's jar, and mods that list their own jar's entries (Forestry finds its plugins by scanning the jar for
+        // forestry/plugins/Plugin*.class) would see none.
+        Map<String, Path> keptBy = new TreeMap<>();
+        Map<Path, Map<Path, List<String>>> extras = new HashMap<>(); // owner jar -> donor jar -> class entries to add
+        for (String pkg : shared) {
+            List<Path> candidates = owners.get(pkg);
+            if (candidates == null || candidates.size() < 2 || dropped(pkg)) continue;
+            // Copies that share no class are not a shaded library but two mods using one package name (Apotheosis and a plane fix both put classes
+            // in "shadows"): in the shared library neither mod's annotation scan would see them (@ObjectHolder, @SidedProxy, @EventBusSubscriber)
+            if (!ownerKeeping.containsAll(candidates) && !(disjoint(pkg, candidates, classNames) && Collections.disjoint(candidates, contentHashed))) continue;
+            Path owner = ownerOf(candidates, packageSizes, pkg);
+            if (owner == null) continue;
+            keptBy.put(pkg, owner);
+            Set<String> own = classNames.get(owner).get(pkg);
+            for (Path other : candidates) {
+                if (other.equals(owner)) continue;
+                for (String name : classNames.get(other).get(pkg)) {
+                    if (isModEntry(name)) continue; // stays in its own jar, relocated (relocateEntries)
+                    if (!own.contains(name)) extras.computeIfAbsent(owner, k -> new HashMap<>()).computeIfAbsent(other, k -> new ArrayList<>()).add(pkg + "/" + name);
+                }
+            }
+        }
+        return new Plan(owners, packageSizes, shared, keptBy, extras);
+    }
+
+    /** An entry of a jar that moves to the shared library: a class or data file of one of the jar's shared packages, not a host package, not a mod entry. */
+    private static boolean sharedEntry(String n, boolean directory, Set<String> sharedMine) {
+        int slash = n.lastIndexOf('/');
+        // data files of a moved package go with its classes, which read them through their own class loader (Kotlin's
+        // .kotlin_builtins: without them kotlin-reflect fails with "Built-in class kotlin.Any is not found"); the jar keeps its copy
+        if (directory || n.startsWith("META-INF/") || slash < 0 || !sharedMine.contains(n.substring(0, slash)) || dropped(n.substring(0, slash))) return false;
+        return !isModEntry(n.substring(slash + 1)); // a mod entry stays in its own jar, relocated (relocateEntries)
+    }
+
+    /**
+     * The shared library's entries and the jar whose copy each one is: one copy of a shaded library (two mods
+     * shading two versions of one library, MysteriumLib in Ars Magica 2 and in Enchantment ID Extender: the older copy lacked a field the newer mod
+     * reads, NoSuchFieldError in postInit), decided for the whole library ({@link #libraryWinners}); an entry only other copies have comes from the first
+     * of them by file name.
+     *
+     * @param collected each jar's entries of its shared packages ({@link #sharedEntry})
+     */
+    static Map<String, Path> sharedCopies(List<Path> jars, Map<Path, Map<String, byte[]>> collected, Plan plan, List<String> libraries) {
+        Map<String, Map<Path, Integer>> richness = new HashMap<>();
+        for (var c : collected.entrySet()) {
+            for (var e : c.getValue().entrySet()) {
+                String n = e.getKey();
+                if (!n.endsWith(".class")) continue;
+                richness.computeIfAbsent(n.substring(0, n.lastIndexOf('/')), k -> new HashMap<>()).merge(c.getKey(), members(e.getValue()), Integer::sum);
+            }
+        }
+        Map<String, Path> winners = libraryWinners(collected, plan, richness, libraries);
+        Map<String, Path> from = new TreeMap<>();
+        Set<String> fromBest = new HashSet<>();
+        for (Path jar : byName(jars)) {
+            Map<String, byte[]> classes = collected.get(jar);
+            if (classes == null) continue;
+            Set<String> mine = strippedPackages(jar, plan.packageSizes(), plan.shared(), plan.keptBy());
+            mine.removeAll(plan.keptBy().keySet());
+            Map<String, Boolean> best = new HashMap<>();
+            for (String pkg : mine) best.put(pkg, winners.get(pkg).equals(jar));
+            for (String n : classes.keySet()) {
+                if (best.get(n.substring(0, n.lastIndexOf('/')))) {
+                    from.put(n, jar);
+                    fromBest.add(n);
+                } else if (!fromBest.contains(n)) {
+                    from.putIfAbsent(n, jar);
+                }
+            }
+        }
+        return from;
+    }
+
+    /** The jars in an order that does not depend on how the mods folder was listed. */
+    private static List<Path> byName(java.util.Collection<Path> jars) {
+        List<Path> out = new ArrayList<>(jars);
+        out.sort(java.util.Comparator.comparing((Path p) -> String.valueOf(p.getFileName())).thenComparing(Path::toString));
+        return out;
+    }
+
+    /**
+     * The jar whose copy serves each shared package, decided per LIBRARY, not per package: a library (the shared packages under one root,
+     * {@link #libraryRoot}, that the same jars hold) is served by one copy, so two versions are never mixed (picked per package, Timeless and Classics'
+     * older Jackson served databind/type beside Valkyrien Skies' 2.14 for the rest). An API package's author keeps its copy ({@link #apiAuthor}). Else the
+     * highest version, when the Maven metadata of every copy gives one for the same artifact ({@link #newest}); else, and between copies of one version, the
+     * copy with the most declared members over the whole library; equal ones: the API's owner ({@link #bestCopy}), then the first by file name.
+     *
+     * @param libraries gets one line per library whose copies differ: root, winner, losers, versions, the key used and the members the winner lacks
+     */
+    private static Map<String, Path> libraryWinners(Map<Path, Map<String, byte[]>> collected, Plan plan, Map<String, Map<Path, Integer>> richness, List<String> libraries) {
+        Map<String, Path> winners = new HashMap<>();
+        Map<String, List<String>> groups = new TreeMap<>();
+        Map<String, List<Path>> groupOwners = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (Path jar : byName(collected.keySet())) {
+            Set<String> mine = new TreeSet<>(strippedPackages(jar, plan.packageSizes(), plan.shared(), plan.keptBy()));
+            mine.removeAll(plan.keptBy().keySet());
+            for (String pkg : mine) {
+                if (!seen.add(pkg)) continue;
+                List<Path> owners = byName(plan.owners().get(pkg));
+                Path author = apiAuthor(pkg, owners, plan.packageSizes());
+                if (author != null) {
+                    winners.put(pkg, author);
+                    continue;
+                }
+                StringBuilder key = new StringBuilder(libraryRoot(pkg));
+                for (Path o : owners) key.append('|').append(o);
+                groups.computeIfAbsent(key.toString(), k -> new ArrayList<>()).add(pkg);
+                groupOwners.put(key.toString(), owners);
+            }
+        }
+        Map<Path, Map<String, String>> pomCache = new HashMap<>();
+        for (var g : groups.entrySet()) {
+            List<String> pkgs = g.getValue();
+            java.util.Collections.sort(pkgs);
+            List<Path> owners = groupOwners.get(g.getKey());
+            String root = libraryRoot(pkgs.get(0));
+            Map<Path, Integer> members = new HashMap<>();
+            for (String pkg : pkgs) {
+                Map<Path, Integer> r = richness.get(pkg);
+                if (r != null) r.forEach((jar, n) -> members.merge(jar, n, Integer::sum));
+            }
+            Map<Path, Map<String, String>> versions = new HashMap<>();
+            for (Path o : owners) versions.put(o, mavenVersions(o, root, pomCache));
+            List<Path> top = newest(owners, versions);
+            Path winner = top.size() == 1 ? top.get(0) : bestCopy(pkgs.get(0), top, plan.packageSizes());
+            for (Path o : top) if (members.getOrDefault(o, 0) > members.getOrDefault(winner, 0)) winner = o;
+            for (String pkg : pkgs) winners.put(pkg, winner);
+            boolean differ = new HashSet<>(versions.values()).size() > 1 || owners.stream().map(o -> members.getOrDefault(o, 0)).distinct().count() > 1;
+            if (!differ) continue;
+            String why = top.size() == owners.size() ? "members" : top.size() == 1 ? "version" : "version, then members";
+            StringBuilder line = new StringBuilder(root.replace('/', '.')).append(" (").append(pkgs.size()).append(" package(s)): ")
+                    .append(describe(winner, versions, members)).append(" serves it, by ").append(why).append("; over");
+            Map<String, Set<String>> served = memberNames(collected.get(winner), pkgs);
+            for (Path o : owners) {
+                if (o.equals(winner)) continue;
+                line.append(' ').append(describe(o, versions, members));
+                List<String> lacking = new ArrayList<>();
+                memberNames(collected.get(o), pkgs).forEach((cls, names) -> {
+                    Set<String> has = served.get(cls);
+                    if (has == null) return; // a class only this copy has is served from it
+                    for (String n : names) if (!has.contains(n)) lacking.add(cls.replace('/', '.') + "." + n);
+                });
+                if (lacking.isEmpty()) continue;
+                line.append(" [").append(lacking.size()).append(" member(s) the winner lacks: ").append(String.join(", ", lacking.subList(0, Math.min(3, lacking.size()))));
+                line.append(lacking.size() > 3 ? ", ...]" : "]");
+            }
+            libraries.add(line.toString());
+        }
+        libraries.sort(null); // the same order every launch
+        return winners;
+    }
+
+    /** {@code a.jar (json-core 2.9.10, 13 members)}: the copy as the log names it. */
+    private static String describe(Path jar, Map<Path, Map<String, String>> versions, Map<Path, Integer> members) {
+        StringBuilder out = new StringBuilder().append(jar.getFileName()).append(" (");
+        Map<String, String> mine = versions.get(jar);
+        if (mine.isEmpty()) {
+            out.append("no version");
+        } else {
+            int n = 0;
+            for (var v : mine.entrySet()) {
+                if (n++ == 3) {
+                    out.append(", ...");
+                    break;
+                }
+                out.append(n > 1 ? ", " : "").append(v.getKey().substring(v.getKey().indexOf(':') + 1)).append(' ').append(v.getValue());
+            }
+        }
+        return out.append(", ").append(members.getOrDefault(jar, 0)).append(" members)").toString();
+    }
+
+    /**
+     * The copies no other copy is newer than. Only versions of one artifact ({@code group:artifact}) compare, and only of artifacts every copy names; without
+     * one, or when two artifacts contradict each other (one jar's core is newer, the other's databind), all copies are returned: the versions decide nothing.
+     */
+    private static List<Path> newest(List<Path> owners, Map<Path, Map<String, String>> versions) {
+        Set<String> common = new TreeSet<>(versions.get(owners.get(0)).keySet());
+        for (Path o : owners) common.retainAll(versions.get(o).keySet());
+        List<Path> top = new ArrayList<>(owners);
+        for (String artifact : common) {
+            String best = null;
+            for (Path o : owners) {
+                String v = versions.get(o).get(artifact);
+                if (best == null || compareVersions(v, best) > 0) best = v;
+            }
+            String highest = best;
+            top.removeIf(o -> compareVersions(versions.get(o).get(artifact), highest) < 0);
+        }
+        return top.isEmpty() ? owners : top;
+    }
+
+    /** The members other classes can use (not private, not synthetic) of a copy's classes in the packages, by class. */
+    private static Map<String, Set<String>> memberNames(Map<String, byte[]> entries, List<String> pkgs) {
+        Map<String, Set<String>> out = new TreeMap<>();
+        if (entries == null) return out;
+        Set<String> wanted = new HashSet<>(pkgs);
+        for (var e : entries.entrySet()) {
+            String n = e.getKey();
+            if (!n.endsWith(".class") || !wanted.contains(n.substring(0, n.lastIndexOf('/')))) continue;
+            Set<String> names = new TreeSet<>();
+            try {
+                new org.objectweb.asm.ClassReader(e.getValue()).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                    private static final int HIDDEN = org.objectweb.asm.Opcodes.ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_SYNTHETIC;
+
+                    @Override
+                    public org.objectweb.asm.FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
+                        if ((access & HIDDEN) == 0) names.add(name + ":" + descriptor);
+                        return null;
+                    }
+
+                    @Override
+                    public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                        if ((access & HIDDEN) == 0 && !name.equals("<clinit>")) names.add(name + descriptor);
+                        return null;
+                    }
+                }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            } catch (RuntimeException unreadable) {
+                continue;
+            }
+            out.put(n.substring(0, n.length() - 6), names);
+        }
+        return out;
+    }
+
+    /** The root naming a library: two folders ({@code kotlin/x}), three under a generic first folder ({@code com/fasterxml/jackson}); a shorter package itself. */
+    static String libraryRoot(String pkg) {
+        String[] seg = pkg.split("/");
+        int n = GENERIC_ROOTS.contains(seg[0]) ? 3 : 2;
+        return String.join("/", java.util.Arrays.copyOf(seg, Math.min(n, seg.length)));
+    }
+
+    /** The versions a jar's Maven metadata ({@code META-INF/maven/<group>/<artifact>/pom.properties}) gives for artifacts of a group under the root, by {@code group:artifact}. */
+    private static Map<String, String> mavenVersions(Path jar, String root, Map<Path, Map<String, String>> cache) {
+        Map<String, String> all = cache.computeIfAbsent(jar, j -> {
+            Map<String, String> out = new TreeMap<>();
+            try (ZipFile zip = new ZipFile(j.toFile())) {
+                Enumeration<? extends ZipEntry> en = zip.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    if (!e.getName().startsWith("META-INF/maven/") || !e.getName().endsWith("/pom.properties")) continue;
+                    java.util.Properties p = new java.util.Properties();
+                    try (InputStream in = zip.getInputStream(e)) {
+                        p.load(in);
+                    }
+                    String group = p.getProperty("groupId"), artifact = p.getProperty("artifactId"), version = p.getProperty("version");
+                    if (group == null || artifact == null || version == null) continue;
+                    out.merge(group.trim() + ":" + artifact.trim(), version.trim(), (a, b) -> compareVersions(a, b) >= 0 ? a : b);
+                }
+            } catch (IOException | IllegalArgumentException e) {
+                // unreadable metadata: no version, the members decide
+            }
+            return out;
+        });
+        Map<String, String> out = new TreeMap<>();
+        for (var e : all.entrySet()) {
+            String group = e.getKey().substring(0, e.getKey().indexOf(':')).replace('.', '/');
+            if (group.equals(root) || group.startsWith(root + "/") || root.startsWith(group + "/")) out.put(e.getKey(), e.getValue());
+        }
+        return out;
+    }
+
+    /** Maven's own order of versions: {@code 2.9.10 < 2.13.0}, {@code 1.2-rc1 < 1.2}, {@code 1.0 = 1.0.0}. */
+    static int compareVersions(String a, String b) {
+        return new org.apache.maven.artifact.versioning.ComparableVersion(a).compareTo(new org.apache.maven.artifact.versioning.ComparableVersion(b));
+    }
+
+    /**
+     * What a jar loses when it runs together with another jar of the set: the members its classes use that its own copy of a shared package has and the
+     * copy the game serves ({@code servedBy}'s) lacks, as {@code owner.name desc} in dotted form.
+     */
+    public record Conflict(Path jar, Path servedBy, List<String> members) {}
+
+    /**
+     * For an offline link check: the conflicts a launch with these jars would have in their shared packages, by {@link #resolve}'s own decision
+     * ({@link #sharedCopies}). A check rates each jar against its OWN classes, because a probe's set is a download and no pack: judged by the copy that
+     * wins in the whole set, a mod that works alone was rated as failing because an unrelated mod or a fork of it was downloaded too (Hbm's Nuclear Tech
+     * and its forks). What a pack with both jars would break is listed here instead, beside the rating. Jars that share a mod id are alternatives, never
+     * installed together: only the first of them takes part. Nothing is written.
+     *
+     * @param modIds the mod ids each jar declares; a jar without an entry is no alternative of any other
+     */
+    public static List<Conflict> conflicts(List<Path> jars, Map<Path, Set<String>> modIds) throws IOException {
+        List<Path> set = withoutAlternatives(jars, modIds);
+        Plan plan = plan(set, Set.of(), Set.of());
+        List<Conflict> out = new ArrayList<>();
+        if (plan.shared().isEmpty()) return out;
+        Map<Path, Map<String, byte[]>> collected = new HashMap<>();
+        for (Path jar : set) {
+            Set<String> sharedMine = strippedPackages(jar, plan.packageSizes(), plan.shared(), plan.keptBy());
+            sharedMine.removeAll(plan.keptBy().keySet());
+            sharedMine.removeIf(SplitPackageResolver::dropped);
+            if (sharedMine.isEmpty()) continue;
+            Map<String, byte[]> mine = new TreeMap<>();
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                Enumeration<? extends ZipEntry> en = zip.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    if (!e.getName().endsWith(".class") || !sharedEntry(e.getName(), e.isDirectory(), sharedMine)) continue;
+                    try (InputStream in = zip.getInputStream(e)) {
+                        mine.put(e.getName(), in.readAllBytes());
+                    }
+                }
+            }
+            collected.put(jar, mine);
+        }
+        Map<String, Path> from = sharedCopies(set, collected, plan, new ArrayList<>());
+        for (Path jar : set) {
+            Map<String, byte[]> own = collected.get(jar);
+            if (own == null || own.entrySet().stream().allMatch(e -> java.util.Arrays.equals(e.getValue(), collected.get(from.get(e.getKey())).get(e.getKey())))) continue;
+            Map<Path, Set<String>> lost = lostMembers(jar, own, from, collected);
+            for (Path other : byName(lost.keySet())) out.add(new Conflict(jar, other, List.copyOf(lost.get(other))));
+        }
+        return out;
+    }
+
+    /** The jars that can be installed together: of several jars declaring one mod id (a mod and its forks, two builds of a mod) the first. */
+    static List<Path> withoutAlternatives(List<Path> jars, Map<Path, Set<String>> modIds) {
+        Set<String> taken = new HashSet<>();
+        List<Path> out = new ArrayList<>();
+        for (Path jar : jars) {
+            Set<String> ids = new HashSet<>();
+            for (String id : modIds.getOrDefault(jar, Set.of())) if (id != null) ids.add(id.toLowerCase(java.util.Locale.ROOT));
+            if (!Collections.disjoint(taken, ids)) continue;
+            taken.addAll(ids);
+            out.add(jar);
+        }
+        return out;
+    }
+
+    /** The class headers of a jar as one view of its classes: its own copies, or the copies served to it. */
+    private static final class Members {
+        final String superName;
+        final List<String> interfaces;
+        final Set<String> declared = new HashSet<>();
+
+        Members(byte[] bytes) {
+            org.objectweb.asm.tree.ClassNode n = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(bytes).accept(n, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            superName = n.superName;
+            interfaces = n.interfaces;
+            n.methods.forEach(m -> declared.add(m.name + m.desc));
+            n.fields.forEach(f -> declared.add(f.name + ":" + f.desc));
+        }
+    }
+
+    /**
+     * The references of the jar that link against its own copies and not against the served ones, by the jar that serves the class declaring the member.
+     * References of the classes the jar does not run itself (its copy lost to another jar's) do not count.
+     */
+    private static Map<Path, Set<String>> lostMembers(Path jar, Map<String, byte[]> own, Map<String, Path> from, Map<Path, Map<String, byte[]>> collected) throws IOException {
+        Map<String, Members> mine = new HashMap<>();
+        List<byte[]> run = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            Enumeration<? extends ZipEntry> en = zip.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                byte[] bytes;
+                try (InputStream in = zip.getInputStream(e)) {
+                    bytes = in.readAllBytes();
+                }
+                try {
+                    mine.put(n.substring(0, n.length() - 6), new Members(bytes));
+                } catch (RuntimeException unreadable) {
+                    continue; // a damaged class links nowhere: the link check itself reports it
+                }
+                if (!own.containsKey(n) || jar.equals(from.get(n))) run.add(bytes);
+            }
+        }
+        Map<String, Members> served = new HashMap<>(mine);
+        for (var e : from.entrySet()) {
+            String name = e.getKey().substring(0, e.getKey().length() - 6);
+            if (e.getValue().equals(jar) || !own.containsKey(e.getKey())) continue;
+            try {
+                served.put(name, new Members(collected.get(e.getValue()).get(e.getKey())));
+            } catch (RuntimeException unreadable) {
+                served.remove(name);
+            }
+        }
+        // a class only another copy has can stand between a served class and the member it inherits
+        java.util.function.Function<String, Members> servedOrOther = name -> served.computeIfAbsent(name, k -> {
+            Path other = from.get(k + ".class");
+            try {
+                return other == null ? null : new Members(collected.get(other).get(k + ".class"));
+            } catch (RuntimeException unreadable) {
+                return null;
+            }
+        });
+        Map<Path, Set<String>> lost = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (byte[] bytes : run) {
+            org.objectweb.asm.tree.ClassNode n = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(bytes).accept(n, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            for (var m : n.methods) {
+                for (var insn : m.instructions) {
+                    if (insn instanceof org.objectweb.asm.tree.MethodInsnNode c) lose(c.owner, c.name + c.desc, mine::get, servedOrOther, from, seen, lost);
+                    else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f) lose(f.owner, f.name + ":" + f.desc, mine::get, servedOrOther, from, seen, lost);
+                    else if (insn instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode d) {
+                        for (Object a : d.bsmArgs) {
+                            if (!(a instanceof org.objectweb.asm.Handle h)) continue;
+                            boolean field = h.getTag() <= org.objectweb.asm.Opcodes.H_PUTSTATIC;
+                            lose(h.getOwner(), h.getName() + (field ? ":" : "") + h.getDesc(), mine::get, servedOrOther, from, seen, lost);
+                        }
+                    }
+                }
+            }
+        }
+        return lost;
+    }
+
+    private static void lose(String owner, String key, java.util.function.Function<String, Members> mine, java.util.function.Function<String, Members> served,
+            Map<String, Path> from, Set<String> seen, Map<Path, Set<String>> lost) {
+        if (!seen.add(owner + "." + key)) return;
+        String declaring = declaring(owner, key, mine, new HashSet<>());
+        if (declaring == null || declaring.equals(UNKNOWN) || declaring(owner, key, served, new HashSet<>()) != null) return;
+        Path by = from.get(declaring + ".class");
+        if (by != null) lost.computeIfAbsent(by, k -> new TreeSet<>()).add((owner + "." + key).replace('/', '.'));
+    }
+
+    /** The answer of {@link #declaring} when a supertype outside the view (Minecraft, the JDK, another mod) may declare the member. */
+    private static final String UNKNOWN = "?";
+
+    /** The class of the view that declares the member, looked up as the JVM does from {@code owner}; {@link #UNKNOWN}, or null when nothing has it. */
+    private static String declaring(String owner, String key, java.util.function.Function<String, Members> view, Set<String> seen) {
+        if (owner == null || !seen.add(owner)) return null;
+        if (owner.equals("java/lang/Object")) return OBJECT_METHODS.contains(key.substring(0, Math.max(0, key.indexOf('(')))) ? UNKNOWN : null;
+        Members c = view.apply(owner);
+        if (c == null) return UNKNOWN;
+        if (c.declared.contains(key)) return owner;
+        if (key.startsWith("<init>")) return null; // constructors are not inherited
+        boolean unknown = false;
+        List<String> supers = new ArrayList<>();
+        supers.add(c.superName);
+        supers.addAll(c.interfaces);
+        for (String s : supers) {
+            String d = declaring(s, key, view, seen);
+            if (UNKNOWN.equals(d)) unknown = true;
+            else if (d != null) return d;
+        }
+        return unknown ? UNKNOWN : null;
+    }
+
+    private static final Set<String> OBJECT_METHODS = Set.of("toString", "equals", "hashCode", "clone", "finalize", "getClass", "notify", "notifyAll", "wait");
+
     /** Visible for tests: the decision for a package given the host's packages. */
     static boolean droppedWith(String pkg, Set<String> host) {
-        if (host.contains(pkg) || HOST_PREFIXES.matcher(pkg).matches() || nativeLibraryPackages.contains(pkg)) return true;
+        if (host.contains(pkg) || HOST_PREFIXES.matcher(pkg).matches() || nativeLibraryPackages.contains(pkg) || layerPackages.contains(pkg)) return true;
         return DROP.contains(pkg) || JDK_XML.matcher(pkg).matches() || pkg.equals("org/w3c/dom") || pkg.startsWith("org/w3c/dom/")
                 || pkg.equals("org/xml/sax") || pkg.startsWith("org/xml/sax/");
     }
 
-    record Outcome(List<Path> jars, Path sharedLibrary, Set<String> sharedPackages) {}
+    /** @param libraries one line per library whose copies differ: which jar's copy serves it, over which, and why (version or members) */
+    record Outcome(List<Path> jars, Path sharedLibrary, Set<String> sharedPackages, List<String> libraries) {
+        Outcome(List<Path> jars, Path sharedLibrary, Set<String> sharedPackages) {
+            this(jars, sharedLibrary, sharedPackages, List.of());
+        }
+    }
 
     record PackageConflicts(List<Path> jars, Set<String> packages) {}
 
     /** Packages with class files in a jar, excluding multi-release entries and the default package. */
     static Set<String> classPackages(Path jar) throws IOException {
         Set<String> packages = new TreeSet<>();
+        if (Files.isDirectory(jar)) { // a class folder (the runtime of a development run)
+            try (var walk = Files.walk(jar)) {
+                walk.filter(f -> f.getFileName().toString().endsWith(".class")).forEach(f -> {
+                    String n = jar.relativize(f).toString().replace('\\', '/');
+                    int slash = n.lastIndexOf('/');
+                    if (slash > 0 && !n.startsWith("META-INF/")) packages.add(n.substring(0, slash));
+                });
+            }
+            return packages;
+        }
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
@@ -228,62 +741,17 @@ final class SplitPackageResolver {
      * @param contentHashed jars whose cached stripped copy must be invalidated whenever any source byte changes (native mod jars and the runtime jar)
      */
     static Outcome resolve(List<Path> jars, Path cacheDir, Set<Path> ownerKeeping, Set<Path> contentHashed) throws IOException {
-        Map<String, List<Path>> owners = new TreeMap<>();
-        Map<Path, Map<String, Integer>> packageSizes = new HashMap<>();
-        Map<Path, Map<String, Set<String>>> classNames = new HashMap<>();
-        for (Path jar : jars) {
-            Map<String, Integer> sizes = new HashMap<>();
-            Map<String, Set<String>> names = new HashMap<>();
-            classNames.put(jar, names);
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                Enumeration<? extends ZipEntry> en = zip.entries();
-                while (en.hasMoreElements()) {
-                    String n = en.nextElement().getName();
-                    if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
-                    int slash = n.lastIndexOf('/');
-                    if (slash < 0) continue; // default package classes can never be exported anyway
-                    sizes.merge(n.substring(0, slash), 1, Integer::sum);
-                    names.computeIfAbsent(n.substring(0, slash), k -> new HashSet<>()).add(n.substring(slash + 1));
-                }
-            }
-            packageSizes.put(jar, sizes);
-            for (String pkg : sizes.keySet()) owners.computeIfAbsent(pkg, k -> new ArrayList<>()).add(jar);
-        }
-
-        Set<String> shared = new TreeSet<>();
-        owners.forEach((pkg, list) -> {
-            if (list.size() > 1 || dropped(pkg)) shared.add(pkg);
-        });
+        Plan plan = plan(jars, ownerKeeping, contentHashed);
+        Map<String, List<Path>> owners = plan.owners();
+        Map<Path, Map<String, Integer>> packageSizes = plan.packageSizes();
+        Set<String> shared = plan.shared();
+        Map<String, Path> keptBy = plan.keptBy();
+        Map<Path, Map<Path, List<String>>> extras = plan.extras();
         if (shared.isEmpty()) return new Outcome(jars, null, shared);
-
-        // A package all of whose copies are in owner-keeping jars stays in the jar of the mod that owns its root (the mod whose own code lives under the same
-        // top-level folder); the other jars lose their copy and the owner's jar is given the classes only the other copies had. Moving it to the shared library
-        // would take it out of the owner's jar, and mods that list their own jar's entries (Forestry finds its plugins by scanning the jar for
-        // forestry/plugins/Plugin*.class) would see none.
-        Map<String, Path> keptBy = new TreeMap<>();
-        Map<Path, Map<Path, List<String>>> extras = new HashMap<>(); // owner jar -> donor jar -> class entries to add
-        for (String pkg : shared) {
-            List<Path> candidates = owners.get(pkg);
-            if (candidates == null || candidates.size() < 2 || dropped(pkg)) continue;
-            // Copies that share no class are not a shaded library but two mods using one package name (Apotheosis and a plane fix both put classes
-            // in "shadows"): in the shared library neither mod's annotation scan would see them (@ObjectHolder, @SidedProxy, @EventBusSubscriber)
-            if (!ownerKeeping.containsAll(candidates) && !(disjoint(pkg, candidates, classNames) && Collections.disjoint(candidates, contentHashed))) continue;
-            Path owner = ownerOf(candidates, packageSizes, pkg);
-            if (owner == null) continue;
-            keptBy.put(pkg, owner);
-            Set<String> own = classNames.get(owner).get(pkg);
-            for (Path other : candidates) {
-                if (other.equals(owner)) continue;
-                for (String name : classNames.get(other).get(pkg)) {
-                    if (isModEntry(name)) continue; // stays in its own jar, relocated (relocateEntries)
-                    if (!own.contains(name)) extras.computeIfAbsent(owner, k -> new HashMap<>()).computeIfAbsent(other, k -> new ArrayList<>()).add(pkg + "/" + name);
-                }
-            }
-        }
 
         // Content-address everything so repeated launches reuse the same files.
         MessageDigest digest = sha256();
-        digest.update("services-v1,resources-v1,richest-v1,stamp-v1,entries-v1".getBytes()); // format changes: stripped jars drop service providers that moved; the shared jar holds its packages' data files; the richest copy wins; inputs are stamped
+        digest.update("services-v1,resources-v1,library-v1,stamp-v1,entries-v1,author-v1".getBytes()); // format changes: stripped jars drop service providers that moved; the shared jar holds its packages' data files; one copy serves a whole library; an API author's copy wins over shaded ones; inputs are stamped
         for (Path jar : jars) {
             digest.update(jar.getFileName().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (contentHashed.contains(jar)) updateDigest(digest, jar);
@@ -315,7 +783,8 @@ final class SplitPackageResolver {
         sharedOnly.removeAll(keptBy.keySet());
         Path sharedLibrary = sharedOnly.isEmpty() ? null : sharedJar;
         boolean needShared = sharedLibrary != null && !Files.exists(sharedJar);
-        if (!needShared && toStrip.isEmpty()) return new Outcome(out, sharedLibrary, sharedOnly);
+        Path librariesFile = sharedJar.resolveSibling("shared-apis-" + key + ".libraries.txt");
+        if (!needShared && toStrip.isEmpty()) return new Outcome(out, sharedLibrary, sharedOnly, readLibraries(librariesFile));
 
         // Cold: every jar is independent. The stripped copies and the shared classes are collected in parallel and merged in jar order.
         Set<Path> toRead = new HashSet<>(toStrip);
@@ -334,11 +803,7 @@ final class SplitPackageResolver {
                         while (en.hasMoreElements()) {
                             ZipEntry e = en.nextElement();
                             String n = e.getName();
-                            int slash = n.lastIndexOf('/');
-                            // data files of a moved package go with its classes, which read them through their own class loader (Kotlin's
-                            // .kotlin_builtins: without them kotlin-reflect fails with "Built-in class kotlin.Any is not found"); the jar keeps its copy
-                            if (e.isDirectory() || n.startsWith("META-INF/") || slash < 0 || !sharedMine.contains(n.substring(0, slash)) || dropped(n.substring(0, slash))) continue;
-                            if (isModEntry(n.substring(slash + 1))) continue; // stays in its own jar, relocated (relocateEntries)
+                            if (!sharedEntry(n, e.isDirectory(), sharedMine)) continue;
                             try (InputStream in = zip.getInputStream(e)) {
                                 mineClasses.put(n, in.readAllBytes());
                             }
@@ -359,36 +824,21 @@ final class SplitPackageResolver {
 
         if (needShared) {
             Map<String, byte[]> sharedClasses = new TreeMap<>();
-            // the copy of a shaded library with the most declared members: two mods shading two versions of one library (MysteriumLib in Ars
-            // Magica 2 and in Enchantment ID Extender), the older copy lacked a field the newer mod reads (NoSuchFieldError in postInit)
-            Map<String, Map<Path, Integer>> richness = new HashMap<>();
-            for (var c : collected.entrySet()) {
-                for (var e : c.getValue().entrySet()) {
-                    String n = e.getKey();
-                    if (!n.endsWith(".class")) continue;
-                    richness.computeIfAbsent(n.substring(0, n.lastIndexOf('/')), k -> new HashMap<>()).merge(c.getKey(), members(e.getValue()), Integer::sum);
-                }
-            }
-            for (Path jar : jars) {
-                Map<String, byte[]> classes = collected.get(jar);
-                if (classes == null) continue;
-                Set<String> mine = strippedPackages(jar, packageSizes, shared, keptBy);
-                mine.removeAll(keptBy.keySet());
-                Map<String, Boolean> best = new HashMap<>();
-                for (String pkg : mine) best.put(pkg, richestCopy(pkg, owners.get(pkg), packageSizes, richness.get(pkg)).equals(jar));
-                for (var e : classes.entrySet()) {
-                    String n = e.getKey();
-                    if (best.get(n.substring(0, n.lastIndexOf('/')))) sharedClasses.put(n, e.getValue());
-                    else sharedClasses.putIfAbsent(n, e.getValue());
-                }
-            }
+            List<String> libraries = new ArrayList<>();
+            sharedCopies(jars, collected, plan, libraries).forEach((n, from) -> sharedClasses.put(n, collected.get(from).get(n)));
             Manifest m = new Manifest();
             m.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             m.getMainAttributes().putValue("FMLModType", "GAMELIBRARY");
             m.getMainAttributes().putValue("Automatic-Module-Name", "legacyconnector.shared.apis");
+            Files.write(librariesFile, libraries);
             writeJar(sharedJar, m, sharedClasses);
+            return new Outcome(out, sharedLibrary, sharedOnly, libraries);
         }
-        return new Outcome(out, sharedLibrary, sharedOnly);
+        return new Outcome(out, sharedLibrary, sharedOnly, readLibraries(librariesFile));
+    }
+
+    private static List<String> readLibraries(Path file) throws IOException {
+        return Files.isRegularFile(file) ? Files.readAllLines(file) : List.of();
     }
 
     private static void updateDigest(MessageDigest digest, Path path) throws IOException {
@@ -509,20 +959,39 @@ final class SplitPackageResolver {
         return owner;
     }
 
-    /** The copy whose classes of the package declare the most fields and methods; {@link #bestCopy} among equals. */
-    private static Path richestCopy(String pkg, List<Path> candidates, Map<Path, Map<String, Integer>> packageSizes, Map<Path, Integer> richness) {
-        Path fallback = bestCopy(pkg, candidates, packageSizes);
-        if (richness == null) return fallback;
-        int most = richness.getOrDefault(fallback, 0);
-        Path best = fallback;
+    /** First folders too generic to say which mod an API belongs to ({@code com/}, {@code net/}...). */
+    private static final Set<String> GENERIC_ROOTS = Set.of("com", "net", "org", "io", "de", "me", "dev", "uk", "fr", "ru", "cn", "jp", "it", "nl",
+            "info", "xyz", "team", "ca", "au", "eu", "pl", "br", "tk", "cz", "se", "fi", "es", "at", "ch", "be", "us", "co");
+
+    /**
+     * The jar of the mod an API package belongs to: for {@code <root>/api/...} the one candidate with its own code under {@code <root>/} outside the
+     * API (Mekanism ships {@code mekanism/api} next to {@code mekanism/common}); null when the root is generic, no candidate or more than one has such
+     * code. Its copy is the API the mod's own code was compiled against: an older copy another mod shaded (Pipez 1.16 carries Mekanism's 10.0 API,
+     * where ChemicalInfuserRecipe had another super class) may declare more members and must not replace it (VerifyError in Mekanism's machines).
+     */
+    static Path apiAuthor(String pkg, List<Path> candidates, Map<Path, Map<String, Integer>> packageSizes) {
+        int api = pkg.indexOf("/api");
+        if (api <= 0 || !(pkg.length() == api + 4 || pkg.charAt(api + 4) == '/')) return null;
+        String root = pkg.substring(0, api);
+        if (root.indexOf('/') < 0 && GENERIC_ROOTS.contains(root)) return null;
+        String prefix = root + "/";
+        String apiPrefix = root + "/api";
+        Path author = null;
         for (Path jar : candidates) {
-            int r = richness.getOrDefault(jar, 0);
-            if (r > most) {
-                most = r;
-                best = jar;
+            Map<String, Integer> sizes = packageSizes.get(jar);
+            if (sizes == null) continue;
+            boolean own = false;
+            for (String p : sizes.keySet()) {
+                if (p.startsWith(prefix) && !(p.equals(apiPrefix) || p.startsWith(apiPrefix + "/"))) {
+                    own = true;
+                    break;
+                }
             }
+            if (!own) continue;
+            if (author != null) return null;
+            author = jar;
         }
-        return best;
+        return author;
     }
 
     /** Declared fields plus methods of a class file (0 when it cannot be read). */

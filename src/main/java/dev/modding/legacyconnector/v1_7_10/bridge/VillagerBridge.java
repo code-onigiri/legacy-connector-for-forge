@@ -41,7 +41,6 @@ public final class VillagerBridge {
     private static final Map<Integer, ResourceLocation> SKINS = new ConcurrentHashMap<>();
     private static final Map<Integer, List<VillagerRegistry.IVillageTradeHandler>> HANDLERS = new ConcurrentHashMap<>();
     private static final List<VillagerRegistry.IVillageCreationHandler> CREATION_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** A share of unemployed villagers become a modded profession when they first appear. */
     private static final float ADOPTION_CHANCE = 0.3F;
     private static boolean registered;
 
@@ -69,6 +68,7 @@ public final class VillagerBridge {
             try {
                 VillagerProfession registered = LegacyRegistrar.register(BuiltInRegistries.VILLAGER_PROFESSION, key, profession);
                 aliasOldKey(i, key);
+                dev.modding.legacyconnector.core.entity.LegacyProfessions.add(registered, key, () -> SKINS.get(i), null);
                 return registered;
             } catch (RuntimeException e) {
                 LOG.warn("Could not register villager profession {}: {}", i, e.toString());
@@ -136,12 +136,9 @@ public final class VillagerBridge {
         return SKINS.get(id);
     }
 
-    /** Whether villagers of the profession wear a 1.7.10 skin: the whole villager, for a model without the modern hat. */
-    public static boolean wearsLegacySkin(VillagerProfession profession) {
-        for (var e : CUSTOM.entrySet()) {
-            if (e.getValue() == profession) return SKINS.containsKey(e.getKey());
-        }
-        return false;
+    /** The ids mods registered, without vanilla's five. */
+    public static List<Integer> addedIds() {
+        return new ArrayList<>(CUSTOM.keySet());
     }
 
     public static Collection<Integer> registeredIds() {

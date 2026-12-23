@@ -17,6 +17,26 @@ public class GameSettings {
     @Deprecated
     public int renderDistanceChunks;
 
+    /** Phantom: the current world's difficulty, see {@link #mcc$get$difficulty}. */
+    @Deprecated
+    public legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty difficulty;
+
+    /** The difficulty is the world's now, not an option: the one of the world the player is in, normal outside a world. */
+    public static legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty mcc$get$difficulty(GameSettings s) {
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == null || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty.NORMAL;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        return mc == null || mc.level == null ? legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty.NORMAL
+                : legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty.mcc$of(mc.level.getDifficulty());
+    }
+
+    /** Changes the world's difficulty in single player; on a server the server decides. */
+    public static void mcc$set$difficulty(GameSettings s, legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty d) {
+        if (d == null || net.minecraftforge.fml.loading.FMLEnvironment.dist == null || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var server = mc == null ? null : mc.getSingleplayerServer();
+        if (server != null) server.execute(() -> server.setDifficulty(net.minecraft.world.Difficulty.byId(d.getDifficultyId()), false));
+    }
+
     /** 1.7.10's largest render distance: the game crashed above it without OptiFine, so mods lowered the option to it. */
     static final int LEGACY_MAX_RENDER_DISTANCE = 16;
 
@@ -160,6 +180,18 @@ public class GameSettings {
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().renderDebug = v;
     }
 
+    /** Phantom field: the field of view in degrees (1.6.4 and older: see Forward164). */
+    @Deprecated
+    public float fovSetting;
+
+    public static float mcc$get$fovSetting(GameSettings e) {
+        return !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || modern() == null ? 70.0F : modern().fov().get();
+    }
+
+    public static void mcc$set$fovSetting(GameSettings e, float v) {
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().fov().set(net.minecraft.util.Mth.clamp(Math.round(v), 30, 110));
+    }
+
     /** Phantom: view bobbing. */
     @Deprecated
     public boolean viewBobbing;
@@ -201,7 +233,7 @@ public class GameSettings {
         if (code == 0 || code < 0 && dev.modding.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
         long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
         return code < 0
-            ? org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, code + 100) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+            ? dev.modding.legacyconnector.core.input.MouseButtons.down(window, code + 100)
             : legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.isKeyDown(code);
     }
 

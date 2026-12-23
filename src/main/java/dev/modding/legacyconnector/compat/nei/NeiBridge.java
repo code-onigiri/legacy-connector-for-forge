@@ -299,6 +299,83 @@ public final class NeiBridge {
     }
 
     private static final List<net.minecraft.world.item.ItemStack> HIDDEN_MODERN = new ArrayList<>();
+    private static final List<ItemStack> LISTED = new ArrayList<>();
+    private static final Map<legacyconnector.v1_7_10.net.minecraft.item.Item, List<ItemStack>> LISTED_ONLY = new java.util.IdentityHashMap<>();
+    private static final Map<legacyconnector.v1_7_10.net.minecraft.item.Item, Map<Integer, String>> NAMES = new java.util.IdentityHashMap<>();
+    private static boolean tooltipRegistered;
+
+    /** Adds a legacy stack to JEI's item list. */
+    public static synchronized void list(ItemStack stack) {
+        if (stack != null && stack.getItem() != null) LISTED.add(stack.copy());
+    }
+
+    /** Lists exactly these stacks; null restores the item's default entries. */
+    public static synchronized void setListed(legacyconnector.v1_7_10.net.minecraft.item.Item item, Iterable<ItemStack> entries) {
+        if (item == null) return;
+        if (entries == null) {
+            LISTED_ONLY.remove(item);
+            return;
+        }
+        List<ItemStack> stacks = new ArrayList<>();
+        for (ItemStack stack : entries) if (stack != null && stack.getItem() != null) stacks.add(stack.copy());
+        LISTED_ONLY.put(item, stacks);
+    }
+
+    /** Overrides NEI's display name for the stack's damage value (32767 applies to every value). */
+    public static synchronized void setName(ItemStack stack, String name) {
+        if (stack == null || stack.getItem() == null || name == null) return;
+        NAMES.computeIfAbsent(stack.getItem(), i -> new java.util.HashMap<>()).put(stack.getItemDamage(), name);
+        if (!tooltipRegistered) {
+            tooltipRegistered = true;
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                    (net.minecraftforge.event.entity.player.ItemTooltipEvent event) -> nameTooltip(event.getItemStack(), event.getToolTip()));
+        }
+    }
+
+    private static void nameTooltip(net.minecraft.world.item.ItemStack modern, List<net.minecraft.network.chat.Component> lines) {
+        if (NAMES.isEmpty() || lines.isEmpty() || modern.isEmpty()) return;
+        ItemStack legacy = ItemStack.mcc$wrap(modern);
+        Map<Integer, String> names;
+        synchronized (NeiBridge.class) {
+            names = legacy == null || legacy.getItem() == null ? null : NAMES.get(legacy.getItem());
+            if (names == null) return;
+            String name = names.getOrDefault(legacy.getItemDamage(), names.get(32767));
+            if (name == null) return;
+            lines.set(0, net.minecraft.network.chat.Component.literal(name).withStyle(lines.get(0).getStyle()));
+        }
+    }
+
+    /** JEI list entries added by legacy plugins. */
+    public static synchronized List<net.minecraft.world.item.ItemStack> listedItems() {
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        for (ItemStack stack : LISTED) addModern(out, stack);
+        for (List<ItemStack> stacks : LISTED_ONLY.values()) for (ItemStack stack : stacks) addModern(out, stack);
+        return out;
+    }
+
+    /** Items whose default list entries were replaced by {@link #setListed}. */
+    public static synchronized java.util.Set<net.minecraft.world.item.Item> relistedItems() {
+        java.util.Set<net.minecraft.world.item.Item> out = new java.util.HashSet<>();
+        for (var item : LISTED_ONLY.keySet()) {
+            ItemStack legacy = new ItemStack(item);
+            try {
+                net.minecraft.world.item.ItemStack modern = legacy.mcc$modern();
+                if (!modern.isEmpty()) out.add(modern.getItem());
+            } catch (RuntimeException ignored) {
+                // unregistered legacy item
+            }
+        }
+        return out;
+    }
+
+    private static void addModern(List<net.minecraft.world.item.ItemStack> out, ItemStack stack) {
+        try {
+            net.minecraft.world.item.ItemStack modern = stack.mcc$modern();
+            if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
+        } catch (RuntimeException ignored) {
+            // unregistered legacy item
+        }
+    }
 
     /** A stack hidden by a 1.12.2 NEI plugin. */
     public static synchronized void hideModern(net.minecraft.world.item.ItemStack stack) {

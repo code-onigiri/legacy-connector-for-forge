@@ -151,4 +151,9 @@ public class ItemTool extends Item {
         if (!mat.isEmpty() && legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.itemMatches(mat, repair, false)) return true;
         return super.getIsRepairable(toRepair, repair);
     }
+
+    /** 1.8: no attack speed; a tool of 1.12's middle speed (its pickaxe's). */
+    protected ItemTool(float attackDamage, ToolMaterial material, Set<Block> effectiveBlocks) {
+        this(attackDamage, -2.8F, material, effectiveBlocks);
+    }
 }

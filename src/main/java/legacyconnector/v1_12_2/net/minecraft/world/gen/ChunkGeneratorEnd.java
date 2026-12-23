@@ -69,6 +69,8 @@ public class ChunkGeneratorEnd implements IChunkGenerator {
     }
 
     public void setBlocksInChunk(int x, int z, ChunkPrimer primer) {
+        this.chunkX = x;
+        this.chunkZ = z;
         this.buffer = this.getHeights(this.buffer, x * 2, 0, z * 2, 3, 33, 3);
         for (int i1 = 0; i1 < 2; ++i1) {
             for (int j1 = 0; j1 < 2; ++j1) {
@@ -106,8 +108,11 @@ public class ChunkGeneratorEnd implements IChunkGenerator {
         }
     }
 
+    /** The chunk being made, for the event ({@code buildSurfaces} is not told). */
+    private int chunkX, chunkZ;
+
     public void buildSurfaces(ChunkPrimer primer) {
-        var event = new ChunkGeneratorEvent.ReplaceBiomeBlocks(this, 0, 0, primer, this.world);
+        var event = new ChunkGeneratorEvent.ReplaceBiomeBlocks(this, this.chunkX, this.chunkZ, primer, this.world);
         MinecraftForge.EVENT_BUS.post(event);
     }
 

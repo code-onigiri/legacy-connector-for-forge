@@ -6,11 +6,55 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegis
 
 /** Entity names: registered entries by class, vanilla entity classes by their class name ("EntityCow" is "minecraft:cow"). */
 public class EntityList {
-    /** Spawn egg colours by entity name (filled when an entry gets its egg). */
-    public static final java.util.Map<ResourceLocation, EntityEggInfo> ENTITY_EGGS = new java.util.concurrent.ConcurrentHashMap<>() {
-        @Override
-        public EntityEggInfo put(ResourceLocation key, EntityEggInfo value) {
-            EntityEggInfo old = super.put(key, value);
+    /**
+     * Spawn egg colours by entity name (filled when an entry gets its egg). Mods of older versions write it with their own keys: 1.8 by the
+     * numeric global entity id ({@code entityEggs.put(id, new EntityEggInfo(id, a, b))}, right after {@code registerGlobalEntityID} and before
+     * {@code registerModEntity}), 1.9 and 1.10 by the entity's string name. Such a key becomes the entity's registry name (see {@link EggMap}).
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static final java.util.Map<ResourceLocation, EntityEggInfo> ENTITY_EGGS = (java.util.Map) new EggMap();
+
+    /**
+     * The egg map. A ResourceLocation key is used as is. An Integer key (1.8) is the id {@code EntityRegistry.registerGlobalEntityID} gave a class:
+     * the entry waits until that class has a registry name (registerModEntity usually comes after the egg) and is moved under it on the next
+     * read or registration. A String key (1.9, 1.10) is {@code modid:name}, {@code modid.name} or a name of the active mod. 1.12 code reading
+     * the map only ever sees ResourceLocation keys.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes", "serial"})
+    static final class EggMap extends java.util.concurrent.ConcurrentHashMap {
+        private final java.util.Map<Integer, EntityEggInfo> pending = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** Moves the waiting 1.8 entries whose class has a registry name now. */
+        void resolvePending() {
+            if (pending.isEmpty()) return;
+            for (var it = pending.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                ResourceLocation key = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityRegistry.mcc$globalKey(e.getKey());
+                if (key == null) continue;
+                it.remove();
+                EntityEggInfo info = e.getValue();
+                if (!key.equals(info.spawnedID)) info = new EntityEggInfo(key, info.primaryColor, info.secondaryColor);
+                putEgg(key, info);
+            }
+        }
+
+        private static ResourceLocation stringKey(String name) {
+            if (name.indexOf(':') >= 0) return new ResourceLocation(name.toLowerCase(java.util.Locale.ROOT));
+            int dot = name.indexOf('.');
+            String ns = dot > 0 ? name.substring(0, dot) : legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId();
+            String path = dot > 0 ? name.substring(dot + 1) : name;
+            return new ResourceLocation(ns.toLowerCase(java.util.Locale.ROOT), path.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_"));
+        }
+
+        /** The ResourceLocation a key stands for, or null for a 1.8 id whose class has no name yet. */
+        private ResourceLocation key(Object key) {
+            if (key instanceof Integer id) return legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityRegistry.mcc$globalKey(id);
+            if (key instanceof String name) return stringKey(name);
+            return key instanceof ResourceLocation r ? r : null;
+        }
+
+        private EntityEggInfo putEgg(ResourceLocation key, EntityEggInfo value) {
+            EntityEggInfo old = (EntityEggInfo) super.put(key, value);
             // mods that add an egg straight to the map (not through EntityRegistry) still get a modern spawn egg item
             try {
                 dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.eggAdded(key, value);
@@ -19,7 +63,79 @@ public class EntityList {
             }
             return old;
         }
-    };
+
+        @Override
+        public Object put(Object rawKey, Object rawValue) {
+            EntityEggInfo value = (EntityEggInfo) rawValue;
+            ResourceLocation key = key(rawKey);
+            if (key == null) {
+                if (rawKey instanceof Integer id) return pending.put(id, value);
+                return null;
+            }
+            if (rawKey instanceof Integer && !key.equals(value.spawnedID)) value = new EntityEggInfo(key, value.primaryColor, value.secondaryColor);
+            return putEgg(key, value);
+        }
+
+        @Override
+        public Object get(Object key) {
+            resolvePending();
+            if (key instanceof Integer id && pending.containsKey(id)) return pending.get(id);
+            ResourceLocation k = key(key);
+            return k == null ? null : super.get(k);
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return get(key) != null;
+        }
+
+        @Override
+        public Object remove(Object key) {
+            if (key instanceof Integer id && pending.containsKey(id)) return pending.remove(id);
+            ResourceLocation k = key(key);
+            return k == null ? null : super.remove(k);
+        }
+
+        @Override
+        public int size() {
+            resolvePending();
+            return super.size() + pending.size();
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return size() == 0;
+        }
+
+        @Override
+        public java.util.Set entrySet() {
+            resolvePending();
+            return super.entrySet();
+        }
+
+        @Override
+        public KeySetView keySet() {
+            resolvePending();
+            return super.keySet();
+        }
+
+        @Override
+        public java.util.Collection values() {
+            resolvePending();
+            return super.values();
+        }
+
+        @Override
+        public void forEach(java.util.function.BiConsumer action) {
+            resolvePending();
+            super.forEach(action);
+        }
+    }
+
+    /** Registration of an entity: 1.8 eggs keyed by its global id move under its name now (see {@link EggMap}). */
+    public static void mcc$entityRegistered() {
+        ((EggMap) (Object) ENTITY_EGGS).resolvePending();
+    }
 
     /** A spawn egg's entity and colours. */
     public static class EntityEggInfo {
@@ -29,6 +145,17 @@ public class EntityList {
         /** The statistics of killing this kind of entity and of being killed by it. */
         public final legacyconnector.v1_12_2.net.minecraft.stats.StatBase killEntityStat;
         public final legacyconnector.v1_12_2.net.minecraft.stats.StatBase entityKilledByStat;
+
+        /** The 1.9 and 1.10 constructor: the entity's registered string name (the active mod's namespace when it has none). */
+        public EntityEggInfo(String id, int primaryColor, int secondaryColor) {
+            this(id != null && id.indexOf(':') >= 0 ? new ResourceLocation(id)
+                    : new ResourceLocation(legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId(), String.valueOf(id).toLowerCase(java.util.Locale.ROOT)), primaryColor, secondaryColor);
+        }
+
+        /** The 1.8 constructor: the numeric id {@code EntityRegistry.registerGlobalEntityID} gave the entity (its name, or a guess from it until registered). */
+        public EntityEggInfo(int id, int primaryColor, int secondaryColor) {
+            this(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityRegistry.mcc$globalGuess(id), primaryColor, secondaryColor);
+        }
 
         public EntityEggInfo(ResourceLocation id, int primaryColor, int secondaryColor) {
             this.spawnedID = id;
@@ -218,5 +345,34 @@ public class EntityList {
     /** Forge: whether the entity is registered under that name. */
     public static boolean isMatchingName(Entity entity, ResourceLocation name) {
         return entity != null && name != null && name.equals(getKey(entity));
+    }
+
+    /** 1.8: the name of a numeric entity id. */
+    public static String getStringFromID(int id) {
+        Class<? extends Entity> cls = getClassFromID(id);
+        ResourceLocation key = cls == null ? null : getKey(cls);
+        return key == null ? null : getTranslationName(key);
+    }
+
+    // ------------------------------------------------------------------ by old name (1.8 to 1.10)
+
+    /** The numeric id of an old name; an unknown one gave the pig's. */
+    public static int getIDFromString(String name) {
+        Class<? extends Entity> cls = getClassFromName(name);
+        int id = cls == null ? -1 : getID(cls);
+        return id < 0 ? 90 : id;
+    }
+
+    public static int getEntityID(Entity entity) {
+        return entity == null ? 0 : Math.max(0, getID(entity.getClass()));
+    }
+
+    public static boolean isRegistered(String name) {
+        return getClassFromName(name) != null;
+    }
+
+    public static Entity createEntityByIDFromName(String name, legacyconnector.v1_12_2.net.minecraft.world.World world) {
+        Class<? extends Entity> cls = getClassFromName(name);
+        return cls == null ? null : newEntity(cls, world);
     }
 }

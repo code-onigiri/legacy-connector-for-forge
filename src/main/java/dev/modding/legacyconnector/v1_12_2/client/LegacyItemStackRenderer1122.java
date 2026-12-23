@@ -85,8 +85,15 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
         ItemStack view = Stacks1122.fromModern(stack);
         if (view == null || view.isEmpty()) return;
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem() : null;
         try {
             Tessellator.mcc$reset();
+            // 1.12's RenderItem.renderItemModel enabled alpha blending (SRC_ALPHA, ONE_MINUS_SRC_ALPHA, alpha func 0.1) before it drew any item
+            // model, built-in ones included, and item renderers rely on it for translucent layers (glass drawn from a texture with alpha 26/255:
+            // without it the pass draws opaque)
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.enableBlend();
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.blendFunc(770, 771);
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.alphaFunc(516, 0.1F);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
             var item = view.getItem();
             // 1.12's RenderItem bound the block atlas before every item model, so renderers that never bind a texture draw on it; without this
@@ -106,6 +113,7 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             RenderErrors1122.report("drawing a built-in item model", e);
         } finally {
             Tessellator.mcc$reset();
+            if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             RenderContext.end();
         }
     }

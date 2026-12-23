@@ -63,6 +63,21 @@ public abstract class EntityLivingBase extends Entity {
     public double newPosX, newPosY, newPosZ, newRotationYaw, newRotationPitch;
     protected int entityAge;
     protected float randomYawVelocity;
+    /** Phantom field: {@link #mcc$get$jumpTicks} (the modern jump cooldown; mods also reach it by field position). */
+    @Deprecated
+    protected int jumpTicks;
+    private int mcc$local_jumpTicks;
+
+    /** jumpTicks: the modern jump cooldown ({@code noJumpDelay}). */
+    public static int mcc$get$jumpTicks(EntityLivingBase e) {
+        return e.mcc$entity != null ? dev.modding.legacyconnector.v1_12_2.entity.ModernAccess1122.noJumpDelay(e.mcc$living()) : e.mcc$local_jumpTicks;
+    }
+
+    public static void mcc$set$jumpTicks(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) dev.modding.legacyconnector.v1_12_2.entity.ModernAccess1122.setNoJumpDelay(e.mcc$living(), v);
+        else e.mcc$local_jumpTicks = v;
+    }
+
     /** Phantom field: accesses are redirected to {@code mcc$get$moveForward} (the modern forward input). */
     @Deprecated
     public float moveForward;
@@ -124,10 +139,16 @@ public abstract class EntityLivingBase extends Entity {
     private float mcc$local_jumpMovementFactor = 0.02F;
 
     public static boolean mcc$get$isJumping(EntityLivingBase e) {
+        // a player's flag is the game's own (the local player's input sets it each tick): a coremod's movement code (Smart Moving) reads the jump key here
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) return dev.modding.legacyconnector.v1_12_2.entity.ModernAccess1122.jumping(p);
         return e.mcc$local_isJumping;
     }
 
     public static void mcc$set$isJumping(EntityLivingBase e, boolean v) {
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) {
+            p.setJumping(v);
+            return;
+        }
         e.mcc$local_isJumping = v;
         if (v) e.mcc$jumpPulse = true;
     }
@@ -288,6 +309,45 @@ public abstract class EntityLivingBase extends Entity {
         if (e.mcc$entity != null) e.mcc$living().hurtTime = v;
     }
 
+    /** Phantom field: how long the red flash of the last hit lasts. */
+    @Deprecated
+    public int maxHurtTime;
+
+    public static int mcc$get$maxHurtTime(EntityLivingBase e) {
+        return e.mcc$entity == null ? 0 : e.mcc$living().hurtDuration;
+    }
+
+    public static void mcc$set$maxHurtTime(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) e.mcc$living().hurtDuration = v;
+    }
+
+    /** Phantom field: ticks after a full hit in which only stronger ones count (20); one hurt test of the game serves both shims. */
+    @Deprecated
+    public int maxHurtResistantTime;
+    private int mcc$hurtWindow = 20;
+
+    public static int mcc$get$maxHurtResistantTime(EntityLivingBase e) {
+        return e.mcc$entity == null ? e.mcc$hurtWindow : legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$hurtWindow(e.mcc$living(), e.mcc$hurtWindow);
+    }
+
+    public static void mcc$set$maxHurtResistantTime(EntityLivingBase e, int v) {
+        e.mcc$hurtWindow = v;
+        if (e.mcc$entity != null) legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$setHurtWindow(e.mcc$living(), v);
+    }
+
+    /** Phantom field: the player whose hit makes the entity drop experience. */
+    @Deprecated
+    public legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer attackingPlayer;
+
+    public static legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer mcc$get$attackingPlayer(EntityLivingBase e) {
+        var by = e.mcc$entity == null ? null : e.mcc$living().lastHurtByPlayer;
+        return by != null && dev.modding.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(by) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p ? p : null;
+    }
+
+    public static void mcc$set$attackingPlayer(EntityLivingBase e, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer v) {
+        if (e.mcc$entity != null) e.mcc$living().lastHurtByPlayer = v != null && v.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
+    }
+
     public static int mcc$get$deathTime(EntityLivingBase e) {
         return e.mcc$entity == null ? 0 : e.mcc$living().deathTime;
     }
@@ -394,7 +454,10 @@ public abstract class EntityLivingBase extends Entity {
     public boolean isOnLadder() {
         // a hosted mob's modern onClimbable asks this method when the mod overrides it: the base answers with the vanilla rule instead
         if (mcc$host() != null) return mcc$host().mcc$superOnClimbable();
-        return mcc$entity != null && mcc$living().onClimbable();
+        if (mcc$entity == null) return false;
+        try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, dev.modding.legacyconnector.core.swap.SwapSlot.LADDER)) {
+            return mcc$living().onClimbable();
+        }
     }
 
     public boolean isPlayerSleeping() {
@@ -614,6 +677,25 @@ public abstract class EntityLivingBase extends Entity {
      * turret looks for targets here) overrides it, and {@link #mcc$serverAiStep} is what the host calls.
      */
     protected void updateEntityActionState() {
+        mcc$forwardActionState();
+    }
+
+    /**
+     * Inside the swap slot's dispatch of a coremod's override of {@link #updateEntityActionState} (Player API on the player: Smart Moving reads the
+     * jump flag there), the override's super call is the modern {@code serverAiStep}, run here; true when it ran.
+     */
+    protected final boolean mcc$forwardActionState() {
+        if (!(mcc$entity instanceof net.minecraft.world.entity.LivingEntity living)
+                || !dev.modding.legacyconnector.core.swap.SwapGuard.inside(living, dev.modding.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) return false;
+        try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(living, dev.modding.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) {
+            ((dev.modding.legacyconnector.mixin.LivingEntityServerAiStepInvoker) living).legacyconnector$serverAiStep();
+        }
+        return true;
+    }
+
+    /** The swap slot's call of {@link #updateEntityActionState} (protected). */
+    public static void mcc$swapActionState(EntityLivingBase entity) {
+        entity.updateEntityActionState();
     }
 
     public void mcc$serverAiStep() {
@@ -684,7 +766,19 @@ public abstract class EntityLivingBase extends Entity {
 
     /** Vanilla movement for one tick; legacy flying/swimming mobs override this. */
     public void moveEntityWithHeading(float strafe, float forward) {
-        if (mcc$host() instanceof dev.modding.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superTravel(strafe, forward);
+        if (mcc$host() instanceof dev.modding.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
+            h.mcc$superTravel(strafe, forward);
+            return;
+        }
+        // any other living entity (a player, a vanilla mob): the game's travel; inside a swap dispatch (a coremod's override of this method
+        // calling super) with the vertical input of the game's call, which 1.7.10's two arguments do not carry
+        if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
+            var pending = dev.modding.legacyconnector.core.swap.PlayerSwapRuntime.pending(living, dev.modding.legacyconnector.core.swap.SwapSlot.TRAVEL);
+            double up = pending != null && pending[2] instanceof net.minecraft.world.phys.Vec3 v ? v.y : 0.0;
+            try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(living, dev.modding.legacyconnector.core.swap.SwapSlot.TRAVEL)) {
+                living.travel(new net.minecraft.world.phys.Vec3(strafe, up, forward));
+            }
+        }
     }
 
     public void moveFlying(float strafe, float forward, float friction) {
@@ -711,7 +805,35 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected void jump() {
-        if (mcc$entity instanceof dev.modding.legacyconnector.v1_7_10.entity.LegacyMobHost m) m.mcc$jump();
+        if (mcc$entity instanceof dev.modding.legacyconnector.v1_7_10.entity.LegacyMobHost m) {
+            m.mcc$jump();
+            return;
+        }
+        // any other living entity: the game's jump (a coremod's override of this method calling super lands here)
+        if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
+            try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(living, dev.modding.legacyconnector.core.swap.SwapSlot.JUMP)) {
+                try {
+                    mcc$jumpFromGround().invoke(living);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Cannot invoke LivingEntity.jumpFromGround", e);
+                }
+            }
+        }
+    }
+
+    /** {@link #jump} for the class swap's dispatch ({@code PlayerSwaps1710}), which sits outside this package. */
+    public static void mcc$swapJump(EntityLivingBase entity) {
+        entity.jump();
+    }
+    private static volatile java.lang.reflect.Method mcc$jumpFromGround;
+
+    private static java.lang.reflect.Method mcc$jumpFromGround() throws NoSuchMethodException {
+        java.lang.reflect.Method method = mcc$jumpFromGround;
+        if (method == null) {
+            method = dev.modding.legacyconnector.core.util.SrgReflect.method(net.minecraft.world.entity.LivingEntity.class, "jumpFromGround");
+            mcc$jumpFromGround = method;
+        }
+        return method;
     }
 
     public float getRotationYawHead() {

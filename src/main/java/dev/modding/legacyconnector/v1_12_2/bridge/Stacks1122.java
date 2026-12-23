@@ -181,6 +181,7 @@ public final class Stacks1122 {
 
     /** A string with section-sign formatting codes as a styled component. */
     public static Component legacyText(String text) {
+        if (dev.modding.legacyconnector.core.PrivateUseColors.has(text)) return dev.modding.legacyconnector.core.PrivateUseColors.decode(text);
         if (text.indexOf('§') < 0) return Component.literal(text);
         var root = Component.empty();
         Style style = Style.EMPTY;
@@ -214,7 +215,10 @@ public final class Stacks1122 {
             var ref = WEAK_VIEWS.get(stack);
             view = ref == null ? null : ref.get();
         }
-        if (view != null && view.getItem() == legacyOf(stack.getItem())) return view;
+        if (view != null && view.getItem() == legacyOf(stack.getItem())) {
+            if (view.mcc$backing() != stack) view.mcc$rebind(stack); // it followed another stack (its capabilities)
+            return view;
+        }
         view = fromModern(stack);
         if (view.isEmpty()) return view;
         view.mcc$bind(stack);
@@ -270,6 +274,27 @@ public final class Stacks1122 {
         net.minecraft.world.item.Item variant = ItemBridge1122.modern(item, meta);
         if (variant == null || variant == backing.getItem()) return;
         CompatComponents.switchVariant(backing, variant);
+    }
+
+    /**
+     * A mod of 1.8 to 1.11.2 gave the stack a slot holds another item ({@code stack.setItem}): the modern stack becomes that item in place and keeps its
+     * tag and other components, also while the mod has its count at 0 (used up, turned into the other item, count raised again).
+     */
+    public static void followItem(ItemStack view, net.minecraft.world.item.ItemStack backing) {
+        if (backing == net.minecraft.world.item.ItemStack.EMPTY) return;
+        int count = backing.getCount();
+        if (count <= 0) backing.setCount(1); // a stack of 0 hides its item and components
+        try {
+            if (backing.isEmpty()) return;
+            net.minecraft.world.item.ItemStack now = toModern(new ItemStack(view.getItem(), 1, view.mcc$rawDamage()));
+            if (now.isEmpty() || now.getItem() == backing.getItem()) return;
+            CompatComponents.switchVariant(backing, now.getItem());
+            Integer meta = CompatComponents.getLegacyMeta(now);
+            if (meta == null) CompatComponents.removeLegacyMeta(backing);
+            else CompatComponents.setLegacyMeta(backing, meta);
+        } finally {
+            if (count <= 0) backing.setCount(count);
+        }
     }
 
     public static void touched(ItemStack view) {

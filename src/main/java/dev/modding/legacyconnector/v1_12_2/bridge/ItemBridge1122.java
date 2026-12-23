@@ -412,6 +412,19 @@ public final class ItemBridge1122 {
         catch (RuntimeException | LinkageError e) { propertyFailure(item, "damageable", e); return item.mcc$rawDamageable(); }
     }
 
+    /**
+     * An item whose durability depends on the stack (1.12 Forge's {@code getMaxDamage(ItemStack)}): it says it is damageable, has no subtypes and
+     * no fixed maximum (Tinkers' Construct's tools read theirs from the tool's stats). The modern item has no durability component then, so the
+     * damage stays in the stack's damage value unclamped ({@code Legacy1122Item}) and the legacy item answers the maximum per stack.
+     */
+    public static boolean stackDurability(Item item) {
+        try {
+            return item != null && item.mcc$vanillaModern == null && item.isDamageable() && item.getMaxDamage() <= 0 && !item.getHasSubtypes();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     static int stackLimit(Item item) {
         try { return item.getItemStackLimit(); }
         catch (RuntimeException | LinkageError e) { propertyFailure(item, "stackLimit", e); return item.mcc$rawStackLimit(); }

@@ -34,9 +34,17 @@ public final class DevConsoles {
         } catch (ClassNotFoundException e) {
             return null; // a release build
         } catch (java.lang.reflect.InvocationTargetException e) {
-            throw new IllegalStateException(name + "." + method + " failed", e.getCause());
+            throw failed(name + "." + method, e.getCause());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(name + "." + method + " is not callable", e);
         }
+    }
+
+    /**
+     * The exception for a console call that threw: its message carries the cause's own ("DevScript.eval failed: TypeError: ..."), since a
+     * console's caller often shows only the message (the {@code js} verb answers "error: " + the exception, which a client scenario reports).
+     */
+    static IllegalStateException failed(String call, Throwable cause) {
+        return new IllegalStateException(cause == null ? call + " failed" : call + " failed: " + cause, cause);
     }
 }

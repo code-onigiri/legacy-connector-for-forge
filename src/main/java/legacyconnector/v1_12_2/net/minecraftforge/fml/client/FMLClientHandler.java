@@ -136,6 +136,13 @@ public class FMLClientHandler {
 
     // ------------------------------------------------------------------ area R2b
 
+    /**
+     * Forge started a fresh table of the servers' mod lists before a server list or a direct connection (filled by the pings); the modern
+     * server list keeps its own, so there is nothing to reset.
+     */
+    public void setupServerList() {
+    }
+
     /** Connects to a server from a screen (the game's connecting screen; back to the screen when it fails). */
     public void connectToServer(GuiScreen guiMultiplayer, legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData serverEntry) {
         if (serverEntry == null) return;
@@ -180,5 +187,12 @@ public class FMLClientHandler {
         java.io.File path = file.getFile().getFilePath().toFile();
         return path.isDirectory() ? new legacyconnector.v1_12_2.net.minecraft.client.resources.FolderResourcePack(path)
                 : new legacyconnector.v1_12_2.net.minecraft.client.resources.FileResourcePack(path);
+    }
+
+    /** Opens a world of the world list, as its Play button does (the game asks itself about backups and experimental settings). */
+    public void tryLoadExistingWorld(legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection selectWorldGUI,
+            legacyconnector.v1_12_2.net.minecraft.world.storage.WorldSummary comparator) {
+        if (comparator == null) return;
+        getClient().launchIntegratedServer(comparator.getFileName(), comparator.getDisplayName(), null);
     }
 }

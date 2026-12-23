@@ -169,6 +169,22 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
         return view != null && binding.legacy().hasEffect(view, 0); // 1.7.10 RenderItem asked the pass form; its default asks hasEffect(stack)
     }
 
+    /** An ItemBlock draws a bar too (energy cells and tanks showing their charge through Forge's showDurabilityBar). */
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return ItemCallbacks.barVisible(binding.legacy(), stack);
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return ItemCallbacks.barWidth(binding.legacy(), stack);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return ItemCallbacks.barColor(binding.legacy(), stack);
+    }
+
     @Override
     public float getDestroySpeed(ItemStack stack, BlockState state) {
         return ItemCallbacks.destroySpeed(binding.legacy(), stack, state);
@@ -192,7 +208,8 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     @Override
     public int getBurnTime(ItemStack stack, RecipeType<?> recipeType) {
         int t = ItemCallbacks.burnTime(stack);
-        return t > 0 ? t : super.getBurnTime(stack, recipeType);
+        if (t <= 0) t = super.getBurnTime(stack, recipeType);
+        return t > 0 ? t : ItemCallbacks.woodBurnTime(binding.legacy());
     }
 
     @Override

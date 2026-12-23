@@ -48,4 +48,9 @@ public class ArrowNockEvent extends PlayerEvent {
     public void setAction(legacyconnector.v1_12_2.net.minecraft.util.ActionResult<ItemStack> action) {
         this.action = action;
     }
+
+    /** 1.8: there was one hand, and whether there is ammunition was not told. */
+    public ArrowNockEvent(EntityPlayer player, ItemStack bow) {
+        this(player, bow, EnumHand.MAIN_HAND, player.getEntityWorld(), true);
+    }
 }

@@ -44,4 +44,9 @@ public class ArrowLooseEvent extends PlayerEvent {
     public void setCharge(int charge) {
         this.charge = charge;
     }
+
+    /** 1.8: with ammunition, in the player's world. */
+    public ArrowLooseEvent(EntityPlayer player, ItemStack bow, int charge) {
+        this(player, bow, legacyconnector.v1_12_2.net.minecraft.entity.Entity.mcc$get$world(player), charge, true);
+    }
 }

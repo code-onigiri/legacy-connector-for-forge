@@ -32,9 +32,12 @@ public final class ViewLiveness {
         return ViewSweeper.twice(e, reason != null && reason != Entity.RemovalReason.CHANGED_DIMENSION);
     }
 
-    /** A block entity that was removed (broken, or unloaded with its chunk) or whose level unloaded. */
+    /**
+     * A block entity that was removed (broken, or unloaded with its chunk), whose level unloaded, or that still has no level at the second sweep: one of
+     * a generated chunk that was saved and dropped before it was finished is never marked removed.
+     */
     public static boolean blockEntityGone(BlockEntity be) {
-        return be.isRemoved() || LevelReleases.isDead(be.getLevel());
+        return be.isRemoved() || LevelReleases.isDead(be.getLevel()) || ViewSweeper.twice(be, be.getLevel() == null);
     }
 
     /** Whether views of connections and inventories are swept ({@code perf.sweepDeadViews}). */

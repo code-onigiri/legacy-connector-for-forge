@@ -145,6 +145,11 @@ public final class MixedViews1122 {
         if (!tag.mcc$modern().isEmpty()) modern.getPersistentData().put(NBT_KEY, tag.mcc$modern());
     }
 
+    public static void saveExisting(net.minecraft.world.entity.Entity modern) {
+        Entity view = VIEWS.get(modern);
+        if (view != null) save(modern, view);
+    }
+
     private static void saveAll() {
         for (var e : new java.util.ArrayList<>(VIEWS.entrySet())) save(e.getKey(), e.getValue());
     }

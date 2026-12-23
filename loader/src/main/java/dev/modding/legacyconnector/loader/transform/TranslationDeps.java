@@ -27,7 +27,7 @@ import dev.modding.legacyconnector.loader.shim.ClassInfo;
  *
  * <p>Questions are recorded on the translating thread (a jar is translated on one thread; {@link #during} binds the recorder). Kinds:
  * {@code peer} (a class of another legacy jar of the set, answered by the stamps of the jars that hold it), {@code native-info},
- * {@code native-presence}, {@code native-libpkg} (the native 1.21.1 mods, {@link NativeClasses1201}), {@code fallback} (the 1.20.1 library
+ * {@code native-declared}, {@code native-calls}, {@code native-presence}, {@code native-nowhere}, {@code native-overwrites}, {@code native-libpkg} (the native 1.21.1 mods, {@link NativeClasses1201}), {@code fallback} (the 1.20.1 library
  * fallback roots, {@link Mc1201Tables}). A translation that reads a whole set (iterates the peer classes) cannot list its questions: it is
  * marked {@link #whole} and is valid only for the same full mod-set digest, as before.
  */

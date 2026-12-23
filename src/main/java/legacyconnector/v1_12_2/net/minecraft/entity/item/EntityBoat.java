@@ -213,6 +213,31 @@ public class EntityBoat extends Entity {
         return !mcc$get$isDead(this);
     }
 
+    /**
+     * A hit on a mod's boat: it rocks and takes ten times the damage; past 40 (at once for a creative player) it breaks and drops
+     * {@link #getItemBoat} (nothing for a creative player). A shot fired by one of its riders passes. A game boat takes the hit itself.
+     */
+    @Override
+    public boolean attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource source, float amount) {
+        if (!mcc$hosted()) return super.attackEntityFrom(source, amount);
+        if (isEntityInvulnerable(source)) return false;
+        if (mcc$entity.level().isClientSide || mcc$get$isDead(this)) return true;
+        Entity attacker = source == null ? null : source.getTrueSource();
+        if (attacker != null && source.getImmediateSource() != attacker && isPassenger(attacker)) return false;
+        setForwardDirection(-getForwardDirection());
+        setTimeSinceHit(10);
+        markVelocityChanged();
+        setDamageTaken(getDamageTaken() + amount * 10.0F);
+        boolean creative = attacker instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p && p.isCreative();
+        if (!creative && getDamageTaken() <= 40.0F) return true;
+        if (!creative && mcc$entity.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOENTITYDROPS)) {
+            var item = getItemBoat();
+            if (item != null) entityDropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item), 0.0F);
+        }
+        setDead();
+        return true;
+    }
+
     @Override
     public boolean canBePushed() {
         return true;

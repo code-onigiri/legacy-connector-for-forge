@@ -74,8 +74,10 @@ public class Achievement extends StatBase {
         return name;
     }
 
-    /** 1.11.2's progress type of the statistic; kept for the mod, the record is the advancement. */
+    /** 1.11.2's progress type of the statistic (an exploration achievement's set of biomes; the record itself is the advancement). */
+    @Override
     public Achievement setSerializableClazz(Class<?> clazz) {
+        super.setSerializableClazz(clazz);
         return this;
     }
 

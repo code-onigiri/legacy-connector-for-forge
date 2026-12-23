@@ -47,6 +47,8 @@ public final class Advancements1122 {
     private static boolean registered;
     /** {@code namespace:path} of every converted advancement. */
     private static final Set<String> CONVERTED = new HashSet<>();
+    /** The 1.12 JSON of each converted file, by modern id (what a coremod hook that reads advancement files is given). */
+    private static final Map<String, JsonObject> ORIGINALS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Set<String> REPORTED = new HashSet<>();
 
     private Advancements1122() {}
@@ -116,7 +118,10 @@ public final class Advancements1122 {
             int c = id.indexOf(':');
             String ns = c < 0 ? "minecraft" : id.substring(0, c);
             String path = c < 0 ? id : id.substring(c + 1);
-            if (ns.equals("minecraft")) return "minecraft:" + Ids.normalizePath(path);
+            if (ns.equals("minecraft")) {
+                String renamed = dev.modding.legacyconnector.v1_12_2.bridge.GameRecipe1122.renamedVanilla(path);
+                return renamed != null ? renamed : "minecraft:" + Ids.normalizePath(path);
+            }
             return Ids.modernModId(ns) + ":" + Ids.normalizePath(path).replace('/', '_') + "_code";
         }
 
@@ -186,6 +191,7 @@ public final class Advancements1122 {
     private static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
         if (type != PackType.SERVER_DATA) return;
         CONVERTED.clear();
+        ORIGINALS.clear();
         Map<String, AdvancementConverter1122.Result> converted = new LinkedHashMap<>();
         int failed = 0;
         int custom = 0;
@@ -198,6 +204,7 @@ public final class Advancements1122 {
                 // Forge 1.12 advancement conditions ("forge:mod_loaded" and the like): files with a failing condition are skipped by Forge
                 if (root0.getAsJsonObject().has("conditions") && !conditionsHold(root0.getAsJsonObject().get("conditions"))) continue;
                 converted.put(entry.key, AdvancementConverter1122.convert(root0.getAsJsonObject(), RESOLVER));
+                ORIGINALS.put(entry.key, root0.getAsJsonObject());
             } catch (IOException | RuntimeException | LinkageError e) {
                 failed++;
                 LOG.warn("Cannot convert the 1.12.2 advancement {}: {}", entry.key, e.toString());
@@ -232,6 +239,11 @@ public final class Advancements1122 {
         }
         LOG.info("1.12.2 advancements of mod jars: {} converted, {} failed to convert; {} use a trigger of a mod, {} contain a criterion that can not be met here",
                 converted.size(), failed, custom, impossible);
+    }
+
+    /** The 1.12 JSON of a mod's advancement file the game loads under this id, or null for any other advancement. */
+    public static JsonObject original(String id) {
+        return ORIGINALS.get(id);
     }
 
     private record Entry(String key, Path file) {}

@@ -211,8 +211,23 @@ public abstract class RendererLivingEntity extends Render {
     protected void preRenderCallback(EntityLivingBase entity, float partialTicks) {
     }
 
-    /** Name tags are drawn by the modern renderer. */
+    /** Name tags are drawn by the modern renderer; preserve the legacy specials event and remember cancellation for its caller. */
     protected void passSpecialRender(EntityLivingBase entity, double x, double y, double z) {
+        var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        mcc$tagHidden = bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class)
+                && bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre(entity, this, x, y, z))
+                        ? entity : null;
+        if (mcc$tagHidden == null && bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) {
+            bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post(entity, this, x, y, z));
+        }
+    }
+
+    private static EntityLivingBase mcc$tagHidden;
+
+    public static boolean mcc$takeTagHidden(LivingEntity entity) {
+        EntityLivingBase hidden = mcc$tagHidden;
+        mcc$tagHidden = null;
+        return hidden != null && hidden.mcc$entity == entity;
     }
 
     /** 1.7.10 {@code func_110813_b}/{@code canRenderName}: whether the entity's name tag is drawn (HUD on, not the camera player, visible, not ridden). */

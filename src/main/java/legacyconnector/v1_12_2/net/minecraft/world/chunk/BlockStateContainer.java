@@ -154,4 +154,15 @@ public class BlockStateContainer {
     public static int mcc$get$bits(BlockStateContainer c) {
         return c.mcc$snapshot().bits;
     }
+
+    /** The air state, which an empty container holds everywhere. */
+    protected static final legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState AIR_BLOCK_STATE = mcc$air();
+
+    private static legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState mcc$air() {
+        try {
+            return legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
 }

@@ -566,7 +566,7 @@ public final class CoremodSitesWorld {
     public static final Site FIRE_PROTECTION = CoremodSites.site("fire protection level", new Class<?>[] {int.class, ENTITY}, "net/minecraft/enchantment/EnchantmentProtection.func_92093_a(Lnet/minecraft/entity/Entity;I)I#after:invokestatic net/minecraft/enchantment/EnchantmentHelper.func_77511_a(I[Lnet/minecraft/item/ItemStack;)I").returns(int.class);
 
     /** Entity.isInvisibleToPlayer, in place of "is it invisible". Values: entity, player; returns whether it is invisible to the player. */
-    public static final Site INVISIBLE_TO = CoremodSites.site("invisible to player", new Class<?>[] {ENTITY, PLAYER}, "net/minecraft/entity/Entity.func_98034_c(Lnet/minecraft/entity/player/EntityPlayer;)Z#replace:func_82150_aj()Z").returns(boolean.class);
+    public static final Site INVISIBLE_TO = CoremodSites.site("invisible to player", new Class<?>[] {ENTITY, PLAYER}, CoremodSites.withSwapped("net/minecraft/entity/Entity.func_98034_c(Lnet/minecraft/entity/player/EntityPlayer;)Z#replace:func_82150_aj()Z")).returns(boolean.class);
 
     /** EntityHorse.moveEntityWithHeading, at the start: false leaves the horse without the rider's steering. Value: the horse. */
     public static final Site RIDER_CONTROLS = CoremodSites.site("rider controls the mount", new Class<?>[] {LIVING}, "net/minecraft/entity/passive/EntityHorse.func_70612_e(FF)V#after:aload 0").returns(boolean.class);

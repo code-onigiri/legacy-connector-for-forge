@@ -6,6 +6,12 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /** 1.12.2 desert: sand surface, no trees, dead bushes, reeds and cacti, rabbits instead of farm animals, rare wells and fossils. */
 public class BiomeDesert extends Biome {
+    /** 1.8's {@code BiomeGenDesert(int id)}: unnamed until the mod's setters name it. */
+    public BiomeDesert(int id) {
+        this(new BiomeProperties("Unnamed"));
+        mcc$claim(id);
+    }
+
     public BiomeDesert(BiomeProperties properties) {
         super(properties);
         spawnableCreatureList.clear();

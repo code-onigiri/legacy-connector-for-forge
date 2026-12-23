@@ -15,7 +15,26 @@ public final class ClickAim {
 
     private static final ThreadLocal<Aim> CURRENT = new ThreadLocal<>();
 
+    /** Set while the server handles a packet whose block changes the player's client has predicted (a use, or an attack on a block). */
+    private static final ThreadLocal<Boolean> PREDICTED = new ThreadLocal<>();
+
     private ClickAim() {}
+
+    /** Runs the handler of a packet the client predicts block changes for; see {@link #wrote}. */
+    public static void predicted(Runnable handler) {
+        Boolean outer = PREDICTED.get();
+        PREDICTED.set(Boolean.TRUE);
+        try {
+            handler.run();
+        } finally {
+            if (outer == null) PREDICTED.remove();
+            else PREDICTED.set(outer);
+        }
+    }
+
+    static boolean clicking() {
+        return CURRENT.get() != null || PREDICTED.get() != null;
+    }
 
     /** Starts aiming {@code player} at {@code hit}; the returned handle ends it (and restores an outer click's aim). */
     public static AutoCloseable begin(Entity player, Vec3 hit) {
@@ -34,6 +53,26 @@ public final class ClickAim {
         if (aim == null || aim.player != entity) return null;
         Vec3 d = aim.hit.subtract(entity.getEyePosition()).normalize();
         return d.lengthSqr() < 1.0E-6 ? null : d;
+    }
+
+    /**
+     * Legacy code wrote a block with these {@code flags}. A placement without flag 2 told no client: the clicking player's own client had run the same code and
+     * kept what it placed (MalisisCore's multi-blocks set every cell but the first so). Today's client takes back whatever the server does not confirm by the
+     * time it acknowledges the click, so what a click writes is sent. The client has predicted since 1.19: mods of 1.14.4 to 1.18.2 come here too
+     * (forward/1.18.2/mc-calls.tsv), those of 1.19.2 and 1.20.1 do not, whose own game took such blocks back as well.
+     */
+    public static void wrote(net.minecraft.world.level.LevelAccessor level, net.minecraft.core.BlockPos pos, int flags) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server && unconfirmed(clicking(), flags, server.captureBlockSnapshots)) {
+            server.getChunkSource().blockChanged(pos);
+        }
+    }
+
+    /**
+     * {@code captured}: the write is recorded for the placement event of an item's use, and no client is told of it until that use says it did something.
+     * An item that changes blocks and answers "nothing done" left the old blocks standing on every client (#721).
+     */
+    static boolean unconfirmed(boolean clicking, int flags, boolean captured) {
+        return captured || clicking && (flags & net.minecraft.world.level.block.Block.UPDATE_CLIENTS) == 0;
     }
 
     public static void end(AutoCloseable handle) {

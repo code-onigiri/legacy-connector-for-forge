@@ -9,8 +9,8 @@ import dev.modding.legacyconnector.core.LegacyModRecord;
 
 /** The legacy-facing ModContainer of a 1.12.2 mod, plus the "currently active mod" used to attribute registrations. */
 public final class LegacyModContainer1122 extends legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLModContainer {
-    /** Mods (Pulsar) register listeners on a container's lifecycle bus, found by reflection on the container class. */
-    private final com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
+    /** Mods (Pulsar) register listeners on a container's lifecycle bus, found by reflection on the container class: this one or FMLModContainer, the same bus. */
+    private final com.google.common.eventbus.EventBus eventBus = super.mcc$bus();
     private final LegacyModRecord record;
     private final ModMetadata metadata = new ModMetadata();
     private java.util.List<String> ownedPackages;
@@ -32,6 +32,7 @@ public final class LegacyModContainer1122 extends legacyconnector.v1_12_2.net.mi
         legacyconnector.v1_12_2.net.minecraftforge.fml.common.LoadController.mcc$setActive(container);
     }
 
+    @Override
     public com.google.common.eventbus.EventBus mcc$bus() {
         return eventBus;
     }

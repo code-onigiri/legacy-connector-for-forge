@@ -104,15 +104,23 @@ public final class UserAttributes {
 
     /** {@code glVertexAttribPointer(index, size, normalized, stride, FloatBuffer)}: client memory. */
     public static synchronized void pointerClient(int index, int size, boolean normalized, int stride, FloatBuffer data) {
+        if (data == null) return;
+        ByteBuffer raw = ByteBuffer.allocate(data.remaining() * 4).order(ByteOrder.nativeOrder());
+        raw.asFloatBuffer().put(data.duplicate());
+        pointerClient(index, size, 0x1406, normalized, stride, raw);
+    }
+
+    /** Client memory of GL component type {@code type}, from the buffer's position to its limit; the bytes are copied. */
+    public static synchronized void pointerClient(int index, int size, int type, boolean normalized, int stride, ByteBuffer data) {
         if (index < 0 || index >= MAX || data == null) return;
         Ptr p = current.ptr(index);
         p.size = size;
-        p.type = 0x1406;
+        p.type = type;
         p.normalized = normalized;
         p.stride = stride;
         p.offset = 0;
-        ByteBuffer copy = ByteBuffer.allocate(data.remaining() * 4).order(ByteOrder.nativeOrder());
-        copy.asFloatBuffer().put(data.duplicate());
+        ByteBuffer copy = ByteBuffer.allocate(data.remaining()).order(ByteOrder.nativeOrder());
+        copy.put(data.duplicate()).clear();
         p.client = copy;
         p.buffer = 0;
     }
@@ -123,6 +131,11 @@ public final class UserAttributes {
 
     public static synchronized void constant(int index, float x, float y, float z, float w) {
         if (index >= 0 && index < MAX) current.ptr(index).constant = new float[] {x, y, z, w};
+    }
+
+    /** The bound vertex array's pointer {@code index} (tests). */
+    static synchronized Ptr pointerOf(int index) {
+        return current.ptr(index);
     }
 
     private static ByteBuffer source(Ptr p) {

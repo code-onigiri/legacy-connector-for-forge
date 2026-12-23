@@ -11,13 +11,29 @@ import dev.modding.legacyconnector.v1_7_10.client.LegacySoundSources;
  * {@link LegacySoundSources}; positions are world coordinates heard from the player, as before.
  */
 public class SoundSystem {
-    private final Map<String, LegacySoundSources.Source> sources = new ConcurrentHashMap<>();
+    private final Map<String, LegacySoundSources.Source> sources = new Sources();
     /** paulscode's library; mods reflect on this field to reach its stream thread (DragonAPI). */
     private final Library soundLibrary = new Library();
     private volatile float masterVolume = 1.0F;
     private int quickPlayCount;
 
     public SoundSystem() {
+    }
+
+    /**
+     * The sources by name. No source has the name null, and asking for it finds nothing, as in paulscode's own (hash) map: a mod keeps the null that
+     * {@link #quickPlay} answers for a missing file as its source's name and removes that later (IC2, on every client tick).
+     */
+    private static final class Sources extends ConcurrentHashMap<String, LegacySoundSources.Source> {
+        @Override
+        public LegacySoundSources.Source get(Object name) {
+            return name == null ? null : super.get(name);
+        }
+
+        @Override
+        public LegacySoundSources.Source remove(Object name) {
+            return name == null ? null : super.remove(name);
+        }
     }
 
     private static URL mcc$resource(String filename) {

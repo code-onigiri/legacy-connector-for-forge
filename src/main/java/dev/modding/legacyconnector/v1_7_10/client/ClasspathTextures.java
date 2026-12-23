@@ -29,6 +29,8 @@ public final class ClasspathTextures {
     private static final Map<String, ResourceLocation> LOCATIONS = new ConcurrentHashMap<>();
     /** Locations loaded (or found missing) already; the value is never retried. */
     private static final Set<ResourceLocation> DONE = ConcurrentHashMap.newKeySet();
+    /** Locations whose image was found and is registered. */
+    private static final Set<ResourceLocation> LOADED = ConcurrentHashMap.newKeySet();
     /** Locations waiting for the render thread. */
     private static final Set<ResourceLocation> QUEUED = ConcurrentHashMap.newKeySet();
 
@@ -82,7 +84,10 @@ public final class ClasspathTextures {
         var manager = mc.getTextureManager();
         if (manager == null || !DONE.add(rl)) return;
         // a legacy texture object registered under this name (TextureManager#loadTexture) stays
-        if (manager.getTexture(rl, null) != null) return;
+        if (manager.getTexture(rl, null) != null) {
+            LOADED.add(rl);
+            return;
+        }
         NativeImage image = opener == null ? read(path) : read(path, opener);
         if (image == null) {
             LOG.warn(opener == null ? "A legacy texture names the class path file {}, which no mod contains" : "The mod-served legacy texture {} was not found", path);
@@ -90,6 +95,7 @@ public final class ClasspathTextures {
             return;
         }
         manager.register(rl, new DynamicTexture(image));
+        LOADED.add(rl);
     }
 
     /**
@@ -110,7 +116,7 @@ public final class ClasspathTextures {
             opener = () -> own.getResource(legacy).getInputStream();
         } else {
             legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack pack = legacyPackOnly(domain, path, legacy);
-            if (pack == null) return null;
+            if (pack == null) return kept(domain + ":" + path);
             opener = () -> pack.getInputStream(legacy);
         }
         String key = domain + ":" + path;
@@ -120,6 +126,23 @@ public final class ClasspathTextures {
         });
         ensure(rl, key, opener);
         return rl;
+    }
+
+    /**
+     * The texture read earlier from a pack that no longer has the file, or null. 1.7.10 kept a loaded texture under its location until the next
+     * resource reload, so a mod may load its pack's textures at start and then drop the files (#151: a mod forgets its add-on packs' files when a
+     * world starts). A file the game has itself is the game's.
+     */
+    static ResourceLocation kept(String key) {
+        ResourceLocation rl = LOCATIONS.get(key);
+        return rl != null && LOADED.contains(rl) && !Boolean.TRUE.equals(GAME_HAS.get(key)) ? rl : null;
+    }
+
+    /** Test access: {@code key} was read and registered as {@code rl}; {@code gameHas} is what the game answered for it. */
+    static void mcc$loadedForTest(String key, ResourceLocation rl, boolean gameHas) {
+        LOCATIONS.put(key, rl);
+        LOADED.add(rl);
+        GAME_HAS.put(key, gameHas);
     }
 
     /** "domain:path" -> when a texture was last found in no legacy pack the game lacks it from; asked again after {@link #RECHECK_MS}. */
@@ -137,7 +160,11 @@ public final class ClasspathTextures {
         try {
             boolean gameHas = GAME_HAS.computeIfAbsent(key, k -> {
                 var mc = net.minecraft.client.Minecraft.getInstance();
-                ResourceLocation rl = ResourceLocation.tryBuild(Ids.namespace(domain), Ids.normalizePath(path));
+                // a 1.4.7 sheet bound as "/eloraam/machine/machine1.png" is "minecraft:/eloraam/...": without its leading slash, as
+                // TextureLocations.modern reads it (the packs log "Invalid segment ''" for a path that starts with one)
+                String p = Ids.normalizePath(path);
+                while (p.startsWith("/")) p = p.substring(1);
+                ResourceLocation rl = ResourceLocation.tryBuild(Ids.namespace(domain), p);
                 return mc == null || rl == null || mc.getResourceManager().getResource(rl).isPresent();
             });
             if (gameHas) return null;
@@ -186,6 +213,7 @@ public final class ClasspathTextures {
                 if (mc == null || mc.getTextureManager() == null) return;
                 mc.getTextureManager().release(rl); // the name is the layer's own: the image read before goes
                 DONE.remove(rl);
+                LOADED.remove(rl);
                 ensure(rl, e.getKey(), () -> pack.getInputStream(legacy));
             });
         }

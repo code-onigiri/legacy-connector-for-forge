@@ -52,6 +52,11 @@ public final class PlayerSwapRuntime {
         if (!ADAPTERS.contains(adapter)) ADAPTERS.add(adapter);
     }
 
+    /** Registers an adapter that is asked before the others; it passes on what they handle itself ({@code PlayerHooks}: the game's code of a slot may be a coremod's). */
+    public static void registerFirst(SwapAdapter adapter) {
+        if (!ADAPTERS.contains(adapter)) ADAPTERS.add(0, adapter);
+    }
+
     /** How many times an override of the slot was run from the modern player (server tests and the report read it). */
     public static int dispatched(SwapSlot slot) {
         return DISPATCHED.get(slot.ordinal());

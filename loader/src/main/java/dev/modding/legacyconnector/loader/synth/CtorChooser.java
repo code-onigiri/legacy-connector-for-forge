@@ -22,7 +22,8 @@ public final class CtorChooser {
 
     /**
      * As {@link #choose(ClassInfo, Type[])}; {@code narrowable}, when given, also lets an argument stand for a parameter of a subtype of its
-     * type (the caller casts it): 1.6.4 narrowed AI task owners from {@code EntityLiving} to {@code EntityCreature}.
+     * type (the caller casts it): 1.6.4 narrowed AI task owners from {@code EntityLiving} to {@code EntityCreature}. The linker's test also accepts
+     * the other direction, an argument that already is one of the parameter's type (a 1.3.2 {@code EntityDragonBase} for an {@code IEntityMultiPart}).
      */
     public static Choice choose(ClassInfo info, Type[] args, java.util.function.BiPredicate<Type, Type> narrowable) {
         Choice best = null;

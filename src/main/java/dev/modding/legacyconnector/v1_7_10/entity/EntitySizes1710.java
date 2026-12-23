@@ -7,8 +7,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.fml.ModList;
 
 /**
- * Optional Pehkui bridge for 1.7.10 {@code Entity.setSize(width, height)} and player {@code eyeHeight} writes. The class that links Pehkui's API is
- * loaded only when the mod is installed. Without it, legacy size requests are ignored with one warning rather than failing class loading.
+ * 1.7.10 {@code Entity.setSize(width, height)}, {@code width}/{@code height} and player {@code eyeHeight} writes on a modern entity (the player,
+ * vanilla mobs). Without Pehkui they become a per-entity size override that the modern dimensions answer ({@link LegacyEntitySizes}, absolute:
+ * a 1.7.10 player kept its size when sneaking); with Pehkui installed they go through its hitbox and eye scales as before (the class that links
+ * Pehkui's API is loaded only then).
  */
 public final class EntitySizes1710 {
     private static final String PEHKUI_HELPER = "dev.modding.legacyconnector.v1_7_10.entity.PehkuiEntitySizes1710";
@@ -20,8 +22,12 @@ public final class EntitySizes1710 {
 
     private EntitySizes1710() {}
 
-    /** Changes the hitbox and model when Pehkui is present. */
+    /** Changes the hitbox (and the eye with it). */
     public static void setSize(Entity entity, float width, float height) {
+        if (!pehkui()) {
+            dev.modding.legacyconnector.core.LegacyEntitySizes.setSize(entity, width, height, true);
+            return;
+        }
         MethodHandle target = helper("setSize");
         if (target == null) return;
         try {
@@ -32,8 +38,24 @@ public final class EntitySizes1710 {
         }
     }
 
-    /** Changes a player's camera height when Pehkui is present. */
+    /** A legacy write of {@code width} alone. */
+    public static void setWidth(Entity entity, float width) {
+        if (!pehkui()) dev.modding.legacyconnector.core.LegacyEntitySizes.setWidth(entity, width, true);
+        else setSize(entity, width, entity.getBbHeight());
+    }
+
+    /** A legacy write of {@code height} alone. */
+    public static void setHeight(Entity entity, float height) {
+        if (!pehkui()) dev.modding.legacyconnector.core.LegacyEntitySizes.setHeight(entity, height, true);
+        else setSize(entity, entity.getBbWidth(), height);
+    }
+
+    /** Changes a player's camera height (above the feet). */
     public static void setEyeHeight(Entity entity, float eye) {
+        if (!pehkui()) {
+            dev.modding.legacyconnector.core.LegacyEntitySizes.setEyeHeight(entity, eye, true);
+            return;
+        }
         MethodHandle target = helper("setEyeHeight");
         if (target == null) return;
         try {
@@ -46,16 +68,16 @@ public final class EntitySizes1710 {
 
     /** Whether {@link #setEyeHeight} reaches the modern player (the size bridge is linked), so its eye height already holds a legacy change. */
     public static boolean appliesEyeHeight() {
+        if (!pehkui()) return true;
         if (attempted) return setEyeHeight != null;
-        if (!dev.modding.legacyconnector.core.NativeMods.isLoaded("pehkui")) return false;
         return helper("setEyeHeight") != null;
     }
 
+    private static boolean pehkui() {
+        return dev.modding.legacyconnector.core.NativeMods.isLoaded("pehkui");
+    }
+
     private static MethodHandle helper(String method) {
-        if (!dev.modding.legacyconnector.core.NativeMods.isLoaded("pehkui")) {
-            warn("Pehkui is not installed; legacy Entity.setSize and eyeHeight requests will be ignored.", null);
-            return null;
-        }
         if (!attempted) {
             synchronized (EntitySizes1710.class) {
                 if (!attempted) {

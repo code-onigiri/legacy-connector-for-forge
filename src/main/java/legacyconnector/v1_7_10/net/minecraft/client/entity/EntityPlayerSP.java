@@ -25,6 +25,17 @@ public class EntityPlayerSP extends AbstractClientPlayer {
                 : new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("legacy-view-entity".getBytes()), "ViewEntity"));
         this.yOffset = (float) mcc$EYE;
         this.mcc$posYShift = mcc$EYE;
+        this.mcc$constructedWith = new Object[] {mc, world, session, dimension};
+    }
+
+    private Object[] mcc$constructedWith;
+
+    /** {@code (Minecraft, World, Session, int dimension)}: the arguments given, or for a view of the game's player the game, its world and session. */
+    @Override
+    protected Object[] mcc$legacyConstructorArgs() {
+        if (mcc$constructedWith != null) return mcc$constructedWith;
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        return new Object[] {mc, mcc$get$worldObj(this), mc == null ? null : mc.getSession(), mcc$get$dimension(this)};
     }
 
     /** 1.7.10's eye level above the feet: posY of the client player outside a frame's world render. */
@@ -50,6 +61,53 @@ public class EntityPlayerSP extends AbstractClientPlayer {
     @Override
     public float getEyeHeight() {
         return Float.isNaN(mcc$eyeHeightOverride) ? 0.12F : mcc$eyeHeightOverride;
+    }
+
+    /** Phantom: the game (1.7.10 set it in the constructor; Player API's {@code getMcField} and its mods read it every tick). */
+    @Deprecated
+    public legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc;
+
+    public static legacyconnector.v1_7_10.net.minecraft.client.Minecraft mcc$get$mc(EntityPlayerSP p) {
+        return legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+    }
+
+    public static void mcc$set$mc(EntityPlayerSP p, legacyconnector.v1_7_10.net.minecraft.client.Minecraft v) {
+        // there is one game
+    }
+
+    /** Phantom: the nether portal's screen effect, the modern spinning effect. */
+    @Deprecated
+    public float timeInPortal;
+    /** Phantom: the last tick's {@link #timeInPortal}. */
+    @Deprecated
+    public float prevTimeInPortal;
+
+    public static float mcc$get$timeInPortal(EntityPlayerSP p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l ? l.spinningEffectIntensity : 0.0F;
+    }
+
+    public static void mcc$set$timeInPortal(EntityPlayerSP p, float v) {
+        if (p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l) l.spinningEffectIntensity = v;
+    }
+
+    public static float mcc$get$prevTimeInPortal(EntityPlayerSP p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l ? l.oSpinningEffectIntensity : 0.0F;
+    }
+
+    public static void mcc$set$prevTimeInPortal(EntityPlayerSP p, float v) {
+        if (p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l) l.oSpinningEffectIntensity = v;
+    }
+
+    /** Phantom: how far the horse jump bar is charged (read only in the modern player; a write is dropped). */
+    @Deprecated
+    public float horseJumpPower;
+
+    public static float mcc$get$horseJumpPower(EntityPlayerSP p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.LocalPlayer l ? l.getJumpRidingScale() : 0.0F;
+    }
+
+    public static void mcc$set$horseJumpPower(EntityPlayerSP p, float v) {
+        // the modern player charges it from the jump key itself
     }
 
     // 1.7.10's first-person arm sway (the lagging copy of the view angles the held item swings by), read from the modern
@@ -96,6 +154,8 @@ public class EntityPlayerSP extends AbstractClientPlayer {
      * by its input; a mod calling it (a player subclass chaining to super) gets the input copied over again.
      */
     public void updateEntityActionState() {
+        // inside a coremod's override (swap slot): the modern serverAiStep copies the input into the move fields and the jump flag first
+        mcc$forwardActionState();
         mcc$syncInput();
         mcc$set$moveStrafing(this, movementInput.moveStrafe);
         mcc$set$moveForward(this, movementInput.moveForward);
@@ -120,5 +180,10 @@ public class EntityPlayerSP extends AbstractClientPlayer {
         if (connection == null || text == null) return;
         if (text.startsWith("/")) connection.sendCommand(text.substring(1));
         else connection.sendChat(text);
+    }
+
+    /** 1.0 {@code getPlayerArmorValue()}: the armour the bar above the hearts shows (0 to 20). */
+    public int mcc125$getDisplayArmorProtection() {
+        return getTotalArmorValue();
     }
 }

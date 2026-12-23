@@ -9,4 +9,25 @@ public final class Log {
     public static org.apache.logging.log4j.Logger get() {
         return LOGGER;
     }
+
+    // JEI 2 and 3 (Minecraft 1.8.9 to 1.10.2)
+    public static void trace(String message, Object... args) {
+        LOGGER.trace(message, args);
+    }
+
+    public static void debug(String message, Object... args) {
+        LOGGER.debug(message, args);
+    }
+
+    public static void info(String message, Object... args) {
+        LOGGER.info(message, args);
+    }
+
+    public static void warning(String message, Object... args) {
+        LOGGER.warn(message, args);
+    }
+
+    public static void error(String message, Object... args) {
+        LOGGER.error(message, args);
+    }
 }

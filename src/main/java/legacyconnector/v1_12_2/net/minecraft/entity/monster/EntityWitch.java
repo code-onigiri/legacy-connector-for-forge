@@ -47,6 +47,12 @@ public class EntityWitch extends EntityMob implements legacyconnector.v1_12_2.ne
         getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.25D);
     }
 
+    /** Whether the witch holds back its throws while it drinks. */
+    public void setDrinkingPotion(boolean drinking) {
+        var m = mcc$self();
+        if (m != null) m.setUsingItem(drinking);
+    }
+
     public boolean isDrinkingPotion() {
         var m = mcc$self();
         return m != null && m.isDrinkingPotion();

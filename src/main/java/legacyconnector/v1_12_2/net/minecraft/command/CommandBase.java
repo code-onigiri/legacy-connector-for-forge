@@ -520,4 +520,9 @@ public abstract class CommandBase implements ICommand {
             return isRelative;
         }
     }
+
+    /** 1.8: without the server. */
+    public static EntityPlayerMP getPlayer(ICommandSender sender, String target) throws CommandException {
+        return getPlayer(sender.getServer(), sender, target);
+    }
 }

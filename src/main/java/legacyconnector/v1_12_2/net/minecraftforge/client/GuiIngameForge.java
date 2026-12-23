@@ -28,4 +28,8 @@ public class GuiIngameForge extends legacyconnector.v1_12_2.net.minecraft.client
     public GuiIngameForge(legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc) {
         super(mc);
     }
+
+    public legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution getResolution() {
+        return new legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution(null);
+    }
 }

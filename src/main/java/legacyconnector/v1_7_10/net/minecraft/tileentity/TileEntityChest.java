@@ -52,6 +52,10 @@ public class TileEntityChest extends TileEntity implements IInventory {
 
     public void mcc$refresh() {
         if (mcc$inv == null) return;
+        if (mcc$inv instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+            prevLidAngle = chest.getOpenNess(0.0F);
+            lidAngle = chest.getOpenNess(1.0F);
+        }
         if (mcc$inv instanceof net.minecraft.world.Nameable named) {
             var name = named.getCustomName();
             mcc$customName = name == null ? null : name.getString();

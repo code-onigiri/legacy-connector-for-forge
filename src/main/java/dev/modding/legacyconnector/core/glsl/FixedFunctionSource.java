@@ -9,7 +9,10 @@ import java.util.List;
  * one program per format covers every legacy state the core shaders do not.
  *
  * <p>The attributes are named as the game's vertex formats name their elements: {@code Position} (required), {@code Color}, {@code UV0} (texture),
- * {@code UV1} (overlay), {@code UV2} (lightmap), {@code Normal}; other names are not read. A missing attribute means what GL did without it: white
+ * {@code UV1} (overlay), {@code UV2} (lightmap), {@code Normal}; other names are not read. A format whose {@code UV1}/{@code UV2} hold float
+ * coordinates (a mod's own format, Xaero's {@code POSITION_TEX_TEX_TEX}) has texture coordinate sets for units 1 and 2 instead: its program
+ * ({@link Attributes#multi}) samples units 0 to 2 through their texture matrices and combines them by each unit's texture environment
+ * ({@code legacy_ff_multi.fsh}), with no overlay or lightmap. A missing attribute means what GL did without it: white
  * vertex colour (the shader colour modulator still applies), GL's current texture coordinate (0, 0, 0, 1) unless texture coordinates are generated, no overlay, no lightmap, no lighting. The lightmap is sampled
  * per fragment from the interpolated coordinate, as GL 1.x's texture unit did. Pure Java, unit tested.
  */
@@ -17,11 +20,30 @@ public final class FixedFunctionSource {
     private FixedFunctionSource() {}
 
     /** The vertex attributes a format offers that the programs read. */
-    public record Attributes(boolean color, boolean uv0, boolean uv1, boolean uv2, boolean normal) {
+    public record Attributes(boolean color, boolean uv0, boolean uv1, boolean uv2, boolean normal, boolean tex1, boolean tex2) {
+        public Attributes(boolean color, boolean uv0, boolean uv1, boolean uv2, boolean normal) {
+            this(color, uv0, uv1, uv2, normal, false, false);
+        }
+
         /** The flags of a format's attribute names, or null when it has no {@code Position} (nothing to draw with). */
         public static Attributes of(List<String> names) {
+            return of(names, false, false);
+        }
+
+        /**
+         * As {@link #of(List)}, where {@code floatUv1}/{@code floatUv2}: the format's {@code UV1}/{@code UV2} hold float texture coordinates (sets for
+         * units 1 and 2), not the overlay and lightmap.
+         */
+        public static Attributes of(List<String> names, boolean floatUv1, boolean floatUv2) {
             if (names == null || !names.contains("Position")) return null;
-            return new Attributes(names.contains("Color"), names.contains("UV0"), names.contains("UV1"), names.contains("UV2"), names.contains("Normal"));
+            boolean t1 = floatUv1 && names.contains("UV1"), t2 = floatUv2 && names.contains("UV2");
+            return new Attributes(names.contains("Color"), names.contains("UV0"), names.contains("UV1") && !t1, names.contains("UV2") && !t2,
+                    names.contains("Normal"), t1, t2);
+        }
+
+        /** Texture coordinates for unit 1 or 2: the multi-texture program. */
+        public boolean multi() {
+            return tex1 || tex2;
         }
 
         /** Whether the program has a {@code LegacyShading} uniform (lighting, lightmap or overlay can be switched). */
@@ -31,7 +53,8 @@ public final class FixedFunctionSource {
 
         /** A short stable name for the set, used in the program's name. */
         public String signature() {
-            return "p" + (color ? "c" : "") + (uv0 ? "t" : "") + (uv1 ? "o" : "") + (uv2 ? "l" : "") + (normal ? "n" : "");
+            return "p" + (color ? "c" : "") + (uv0 ? "t" : "") + (tex1 ? "1" : "") + (tex2 ? "2" : "") + (uv1 ? "o" : "") + (uv2 ? "l" : "")
+                    + (normal ? "n" : "");
         }
     }
 
@@ -48,6 +71,8 @@ public final class FixedFunctionSource {
         if (a.uv0) s.append("in vec2 UV0;\n");
         if (a.uv1) s.append("in ivec2 UV1;\n");
         if (a.uv2) s.append("in ivec2 UV2;\n");
+        if (a.tex1) s.append("in vec2 UV1;\n");
+        if (a.tex2) s.append("in vec2 UV2;\n");
         if (a.normal) s.append("in vec3 Normal;\n");
         s.append('\n');
         if (a.uv1) s.append("uniform sampler2D Sampler1;\n");
@@ -62,6 +87,7 @@ public final class FixedFunctionSource {
         s.append("// texture coordinates has GL's current coordinate (0, 0, 0, 1), which texture coordinate generation replaces\n");
         s.append("uniform mat4 LegacyTexA;\n");
         s.append("uniform mat4 LegacyTexB;\n");
+        if (a.multi()) s.append("uniform mat4 LegacyTex1;\nuniform mat4 LegacyTex2;\n");
         if (a.normal) {
             s.append("uniform vec3 Light0_Direction;\n");
             s.append("uniform vec3 Light1_Direction;\n");
@@ -89,6 +115,7 @@ public final class FixedFunctionSource {
         s.append("out vec2 lightMapUV;\n");
         s.append("out vec4 overlayColor;\n");
         s.append("out vec4 texProj;\n");
+        if (a.multi()) s.append("out vec4 texProj1;\nout vec4 texProj2;\n");
         s.append("out vec4 clipA;\n");
         s.append("out vec2 clipB;\n\n");
         s.append("void main() {\n");
@@ -109,6 +136,10 @@ public final class FixedFunctionSource {
         else s.append("    overlayColor = vec4(1.0);\n");
         s.append("    texProj = LegacyTexA * ").append(a.uv0 ? "vec4(UV0, 0.0, 1.0)" : "vec4(0.0, 0.0, 0.0, 1.0)")
                 .append(" + LegacyTexB * vec4(Position, 1.0);\n");
+        if (a.multi()) {
+            s.append("    texProj1 = LegacyTex1 * ").append(a.tex1 ? "vec4(UV1, 0.0, 1.0)" : "vec4(0.0, 0.0, 0.0, 1.0)").append(";\n");
+            s.append("    texProj2 = LegacyTex2 * ").append(a.tex2 ? "vec4(UV2, 0.0, 1.0)" : "vec4(0.0, 0.0, 0.0, 1.0)").append(";\n");
+        }
         s.append("}\n");
         return s.toString();
     }
@@ -127,9 +158,10 @@ public final class FixedFunctionSource {
         // 1.20 binds attribute locations only when this array is present. Declaration order isn't buffer order.
         var names = new com.google.gson.JsonArray(attributes.size());
         attributes.forEach(names::add);
-        s.append("{\"vertex\":\"").append(vertexName).append("\",\"fragment\":\"legacyconnector:legacy_ff\",\"attributes\":")
+        s.append("{\"vertex\":\"").append(vertexName).append("\",\"fragment\":\"legacyconnector:legacy_ff")
+                .append(a.multi() ? "_multi" : "").append("\",\"attributes\":")
                 .append(names).append(",\"samplers\":[{\"name\":\"Sampler0\"}");
-        if (a.uv1) s.append(",{\"name\":\"Sampler1\"}");
+        if (a.uv1 || a.multi()) s.append(",{\"name\":\"Sampler1\"}");
         s.append(",{\"name\":\"Sampler2\"}"); // read by the shared fragment shader (only where the format has a lightmap coordinate)
         s.append("],\"uniforms\":[");
         uniform(s, "ModelViewMat", "matrix4x4", 16, IDENTITY);
@@ -157,6 +189,17 @@ public final class FixedFunctionSource {
             uniform(s, "LegacyLightAmbient", "float", 3, "[0.4,0.4,0.4]");
         }
         if (a.shaded()) uniform(s, "LegacyShading", "float", 4, "[1,1,1,0]");
+        if (a.multi()) {
+            uniform(s, "LegacyTex1", "matrix4x4", 16, IDENTITY);
+            uniform(s, "LegacyTex2", "matrix4x4", 16, IDENTITY);
+            for (int i = 0; i < 3; i++) {
+                // GL's initial environment: modulate, unit 0 textured
+                uniform(s, "LegacyEnv" + i, "float", 4, i == 0 ? "[0,1,1,1]" : "[0,1,1,0]");
+                uniform(s, "LegacyEnvRgb" + i, "float", 4, "[0,12,6,1]");
+                uniform(s, "LegacyEnvAlpha" + i, "float", 4, "[2,14,6,1]");
+                uniform(s, "LegacyEnvColor" + i, "float", 4, "[0,0,0,0]");
+            }
+        }
         s.setLength(s.length() - 1); // the last comma
         s.append("]}");
         return s.toString();

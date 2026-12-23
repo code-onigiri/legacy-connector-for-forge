@@ -86,4 +86,18 @@ public class ResourceLocation implements Comparable<ResourceLocation> {
     public net.minecraft.resources.ResourceLocation mcc$modern() {
         return new net.minecraft.resources.ResourceLocation(dev.modding.legacyconnector.core.Ids.normalizePath(namespace), dev.modding.legacyconnector.core.Ids.normalizePath(path));
     }
+
+    /** Gson form: the location as plain text. */
+    public static class Serializer implements com.google.gson.JsonDeserializer<ResourceLocation>, com.google.gson.JsonSerializer<ResourceLocation> {
+        @Override
+        public ResourceLocation deserialize(com.google.gson.JsonElement json, java.lang.reflect.Type type, com.google.gson.JsonDeserializationContext context)
+                throws com.google.gson.JsonParseException {
+            return new ResourceLocation(JsonUtils.getString(json, "location"));
+        }
+
+        @Override
+        public com.google.gson.JsonElement serialize(ResourceLocation location, java.lang.reflect.Type type, com.google.gson.JsonSerializationContext context) {
+            return new com.google.gson.JsonPrimitive(location.toString());
+        }
+    }
 }

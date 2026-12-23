@@ -180,6 +180,22 @@ public class ResourcePackRepository {
     }
 
     /** The legacy view of a modern pack, of the kind its source is. */
+    /**
+     * The headers 1.12.2 sent with a server resource pack download (mods read the game version from them): the player's name and id
+     * and the game version, the 1.12.2 one, as the mods expect.
+     */
+    public static java.util.Map<String, String> getDownloadHeaders() {
+        java.util.Map<String, String> map = new java.util.HashMap<>();
+        var user = net.minecraft.client.Minecraft.getInstance().getUser();
+        map.put("X-Minecraft-Username", user.getName());
+        map.put("X-Minecraft-UUID", user.getProfileId().toString().replace("-", ""));
+        map.put("X-Minecraft-Version", "1.12.2");
+        map.put("X-Minecraft-Version-ID", "1.12.2");
+        map.put("X-Minecraft-Pack-Format", "3");
+        map.put("User-Agent", "Minecraft Java/1.12.2");
+        return map;
+    }
+
     public static IResourcePack modernPack(net.minecraft.server.packs.repository.Pack pack) {
         String id = pack.getId();
         File file = new File(id.startsWith("file/") ? id.substring("file/".length()) : id);

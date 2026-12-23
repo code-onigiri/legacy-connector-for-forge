@@ -109,7 +109,8 @@ public final class EventBridge1122 {
             if (!wants(PlayerEvent.PlayerChangedDimensionEvent.class) || player(e.getEntity()) == null) return;
             var server = e.getEntity().getServer();
             int from = dimension(server, e.getFrom()), to = dimension(server, e.getTo());
-            post(new PlayerEvent.PlayerChangedDimensionEvent(player(e.getEntity()), from, to));
+            // a legacy transfer posts it once its teleporter placed the player, as FML did
+            Travel1122.whenPlaced(() -> post(new PlayerEvent.PlayerChangedDimensionEvent(player(e.getEntity()), from, to)));
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) -> {
             if (wants(PlayerEvent.ItemCraftedEvent.class) && player(e.getEntity()) != null) {
@@ -256,6 +257,7 @@ public final class EventBridge1122 {
             if (post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingAttackEvent(entity, source, e.getAmount()))) {
                 e.setCanceled(true);
             }
+
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingHurtEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingHurtEvent.class)) return;
@@ -382,7 +384,7 @@ public final class EventBridge1122 {
             }
             if (canceled) {
                 e.setCanceled(true);
-                e.setCancellationResult(result(event.getCancellationResult()));
+                e.setCancellationResult(FailedClick1122.answered(result(event.getCancellationResult()), e.getLevel().isClientSide()));
                 return;
             }
             e.setUseBlock(tri(event.getUseBlock()));
@@ -468,8 +470,14 @@ public final class EventBridge1122 {
         if (block == null) return drops;
         var legacy = new java.util.ArrayList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>(drops.size());
         var result = new java.util.ArrayList<net.minecraft.world.item.ItemStack>(drops.size());
+        java.util.Set<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> shownAsOre = null;
         for (var drop : drops) {
-            var view = Stacks1122.view(drop);
+            var ore = dev.modding.legacyconnector.core.OldOreDrops.asBefore(state, drop);
+            var view = Stacks1122.view(ore == null ? drop : ore);
+            if (ore != null) {
+                if (shownAsOre == null) shownAsOre = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                shownAsOre.add(view);
+            }
             if (!view.isEmpty()) legacy.add(view);
             else if (!drop.isEmpty()) result.add(drop); // keep modern-only items out of legacy filters
         }
@@ -478,8 +486,10 @@ public final class EventBridge1122 {
         float chance = legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(
                 legacy, WorldBridge1122.wrap(level), pos(at), block, fortune, 1, silk, player(breaker));
         for (var stack : legacy) {
-            if (stack != null && !stack.isEmpty() && (chance >= 1 || level.random.nextFloat() < chance))
-                result.add(Stacks1122.toModernLive(stack));
+            if (stack != null && !stack.isEmpty() && (chance >= 1 || level.random.nextFloat() < chance)) {
+                var modern = Stacks1122.toModernLive(stack);
+                result.add(shownAsOre != null && shownAsOre.contains(stack) ? dev.modding.legacyconnector.core.OldOreDrops.asNow(modern) : modern);
+            }
         }
         return result;
     }

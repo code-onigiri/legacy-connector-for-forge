@@ -237,9 +237,19 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
         return dataWatcher.getWatchableObjectByte(19);
     }
 
-    /** Changes a mod horse's type (a modern animal's kind is its class and stays). */
+    /** Changes the type: a vanilla horse becomes the modern animal of that kind, a mod's own keeps the value. */
     public void setHorseType(int type) {
-        if (mcc$horse() != null) return;
+        var h = mcc$horse();
+        if (h != null) {
+            if (type != getHorseType()) dev.modding.legacyconnector.core.EntityKinds.become(h, switch (type) {
+                case 1 -> net.minecraft.world.entity.EntityType.DONKEY;
+                case 2 -> net.minecraft.world.entity.EntityType.MULE;
+                case 3 -> net.minecraft.world.entity.EntityType.ZOMBIE_HORSE;
+                case 4 -> net.minecraft.world.entity.EntityType.SKELETON_HORSE;
+                default -> net.minecraft.world.entity.EntityType.HORSE;
+            }, e -> dev.modding.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, e));
+            return;
+        }
         dataWatcher.updateObject(19, (byte) type);
         resetTexturePrefix();
     }

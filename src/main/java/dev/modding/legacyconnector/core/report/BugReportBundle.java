@@ -39,6 +39,28 @@ public final class BugReportBundle {
     private static final Pattern BEARER = Pattern.compile("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]{16,}");
     private static final Pattern SETTING_USER = Pattern.compile("(?i)(Setting user:\\s*)\\S+");
 
+    private static final String IPV4 = "(?!127\\.|0\\.0\\.0\\.0)\\d{1,3}(?:\\.\\d{1,3}){3}";
+    /** An address with a port, or behind the slash Java prints before one; a bare four-part number is a mod version more often than an address. */
+    private static final Pattern ADDRESS = Pattern.compile("(?<![\\d.])" + IPV4 + "(?=:\\d{2,5}(?!\\d))|(?<=[\\[\\s(]/)" + IPV4 + "(?![\\d.])"
+            + "|\\[(?=[0-9A-Fa-f:]*:[0-9A-Fa-f:]*:)(?!::1?\\]|0:0:0:0:0:0:0:[01]\\])[0-9A-Fa-f:.]+(?:%\\w+)?\\](?=:\\d{2,5}(?!\\d))");
+    private static final Pattern CONNECTING = Pattern.compile("(?i)(Connecting to )[^\\s,]+(?=, ?\\d+)");
+    private static final Pattern UNKNOWN_HOST = Pattern.compile("(UnknownHostException: )[^\\s:]+");
+    private static final Pattern SERVER_ARG = Pattern.compile("(?i)(--(?:server|quickPlayMultiplayer)[ =]+)\\S+");
+
+    /** Launch options that say something about a problem and hold no data of the user: memory, collector, module access, and the game's own switches. */
+    private static final Pattern JVM_ARGUMENT = Pattern.compile("-X(?:m[nsx]|ss|int|comp|share).*|-XX:(?![A-Za-z]*(?:Path|File|Command|Error)\\b).*"
+            + "|--(?:add-opens|add-exports|add-modules|add-reads|enable-native-access|enable-preview).*"
+            + "|-D(?:legacyconnector|fml|neoforge|mixin|java\\.net\\.preferIPv[46]\\w*|file\\.encoding|user\\.language|sun\\.java2d|org\\.lwjgl|log4j2)[.=\\w].*"
+            + "|-D(?:file\\.encoding|user\\.language)=.*");
+
+    /** The launch options of the allow-list; the others are only counted. */
+    public static String jvmArguments(List<String> arguments) {
+        List<String> kept = new ArrayList<>();
+        for (String a : arguments) if (JVM_ARGUMENT.matcher(a).matches()) kept.add(a);
+        int left = arguments.size() - kept.size();
+        return String.join(" ", kept) + (left == 0 ? "" : (kept.isEmpty() ? "" : " ") + "(" + left + " more not shown)");
+    }
+
     /** Removes personal data from log and report text. */
     public static final class Redactor {
         private final List<String> homes = new ArrayList<>();
@@ -72,6 +94,10 @@ public final class BugReportBundle {
             s = TOKEN_FIELD.matcher(s).replaceAll("$1<redacted>");
             s = SESSION_TOKEN.matcher(s).replaceAll("token:<redacted>");
             s = BEARER.matcher(s).replaceAll("$1<redacted>");
+            s = SERVER_ARG.matcher(s).replaceAll("$1<server>");
+            s = CONNECTING.matcher(s).replaceAll("$1<server>");
+            s = UNKNOWN_HOST.matcher(s).replaceAll("$1<server>");
+            s = ADDRESS.matcher(s).replaceAll("<address>");
             s = SETTING_USER.matcher(s).replaceAll("$1<player>");
             return s;
         }

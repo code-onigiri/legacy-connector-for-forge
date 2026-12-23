@@ -150,7 +150,8 @@ public abstract class EntityHanging extends Entity {
         }
         direction &= 3;
         mcc$local_hangingDirection = direction;
-        float yaw = direction * 90;
+        // north and south look the other way than their direction says (1.7.10: Direction.rotateOpposite), which renderers that turn by the yaw expect
+        float yaw = ((direction & 1) == 0 ? direction ^ 2 : direction) * 90;
         mcc$set$rotationYaw(this, yaw);
         mcc$set$prevRotationYaw(this, yaw);
         float halfX = getWidthPixels();

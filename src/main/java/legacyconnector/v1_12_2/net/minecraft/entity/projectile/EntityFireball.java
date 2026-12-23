@@ -100,7 +100,7 @@ public abstract class EntityFireball extends Entity {
     public static void mcc$set$shootingEntity(EntityFireball f, EntityLivingBase v) {
         f.mcc$shooter = v;
         var m = f.mcc$modernFireball();
-        if (m != null) m.setOwner(v == null ? null : v.mcc$entity);
+        if (m != null) dev.modding.legacyconnector.core.entity.ProjectileOwner.set(m, v == null ? null : v.mcc$entity);
     }
 
     private static net.minecraft.world.phys.Vec3 mcc$modernAccel(EntityFireball f) {

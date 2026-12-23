@@ -36,8 +36,41 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     private EntityPlayer buyingPlayer;
     protected MerchantRecipeList buyingList;
     private final InventoryBasic villagerInventory = new InventoryBasic("Items", false, 8);
+    private int mcc$careerId;
+    private int mcc$careerLevel;
+    /** Phantom fields: {@link #mcc$get$careerId}, {@link #mcc$get$careerLevel}. */
+    @Deprecated
     private int careerId;
+    @Deprecated
     private int careerLevel;
+
+    /** The career by its place in the profession, from 1 (0: none yet). */
+    public static int mcc$get$careerId(EntityVillager self) {
+        var v = self.mcc$villager();
+        if (v == null) return self.mcc$careerId;
+        var career = dev.modding.legacyconnector.v1_12_2.entity.Professions1122.career(v);
+        return career == null ? 0 : career.getId() + 1;
+    }
+
+    public static void mcc$set$careerId(EntityVillager self, int id) {
+        self.mcc$careerId = id;
+        var v = self.mcc$villager();
+        if (v == null) return;
+        var profession = dev.modding.legacyconnector.v1_12_2.entity.Professions1122.legacy(v.getVillagerData().getProfession());
+        if (profession != null) dev.modding.legacyconnector.v1_12_2.entity.Professions1122.career(v, id <= 0 ? null : profession.getCareer(id - 1));
+    }
+
+    /** How many levels of the career's trades the villager offers. */
+    public static int mcc$get$careerLevel(EntityVillager self) {
+        var v = self.mcc$villager();
+        return v == null ? self.mcc$careerLevel : v.getVillagerData().getLevel();
+    }
+
+    public static void mcc$set$careerLevel(EntityVillager self, int level) {
+        self.mcc$careerLevel = level;
+        var v = self.mcc$villager();
+        if (v != null) v.setVillagerData(v.getVillagerData().setLevel(Math.max(1, Math.min(5, level))));
+    }
 
     public EntityVillager(World world) {
         this(world, 0);
@@ -69,7 +102,11 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
             case 3 -> net.minecraft.world.entity.npc.VillagerProfession.ARMORER;
             case 4 -> net.minecraft.world.entity.npc.VillagerProfession.BUTCHER;
             case 5 -> net.minecraft.world.entity.npc.VillagerProfession.NITWIT;
-            default -> net.minecraft.world.entity.npc.VillagerProfession.NONE;
+            default -> {
+                var profession = id < 0 ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(id);
+                var modern = profession == null ? null : dev.modding.legacyconnector.v1_12_2.entity.Professions1122.modern(profession);
+                yield modern != null ? modern : net.minecraft.world.entity.npc.VillagerProfession.NONE;
+            }
         };
     }
 
@@ -82,6 +119,8 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
                 || p == net.minecraft.world.entity.npc.VillagerProfession.TOOLSMITH) return 3;
         if (p == net.minecraft.world.entity.npc.VillagerProfession.BUTCHER || p == net.minecraft.world.entity.npc.VillagerProfession.LEATHERWORKER) return 4;
         if (p == net.minecraft.world.entity.npc.VillagerProfession.NITWIT) return 5;
+        var legacy = dev.modding.legacyconnector.v1_12_2.entity.Professions1122.legacy(p);
+        if (legacy != null) return legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getId(legacy);
         return 0;
     }
 
@@ -95,6 +134,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         var v = mcc$villager();
         if (v != null) {
             v.setVillagerData(v.getVillagerData().setProfession(mcc$modernProfession(professionId)));
+            dev.modding.legacyconnector.core.entity.LegacyProfessions.keep(v);
             return;
         }
         dataManager.set(PROFESSION, professionId);
@@ -124,12 +164,12 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         if (mcc$villager() != null) return;
         var profession = getProfessionForge();
         if (profession == null) return;
-        if (careerId == 0) careerId = profession.getRandomCareer(rand) + 1;
-        var career = profession.getCareer(careerId - 1);
+        if (mcc$careerId == 0) mcc$careerId = profession.getRandomCareer(rand) + 1;
+        var career = profession.getCareer(mcc$careerId - 1);
         if (career == null) return;
         if (buyingList == null) buyingList = new MerchantRecipeList();
-        var trades = career.getTrades(careerLevel);
-        ++careerLevel;
+        var trades = career.getTrades(mcc$careerLevel);
+        ++mcc$careerLevel;
         if (trades != null) for (ITradeList t : trades) t.addMerchantRecipe(this, buyingList, rand);
     }
 
@@ -396,7 +436,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     @Override
     public BlockPos getPos() {
-        return getPosition();
+        return new BlockPos(this);
     }
 
     /** Right-click: trading with a villager that has trades (a view opens the modern villager's own screen). */
@@ -420,8 +460,8 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         super.writeEntityToNBT(tag);
         if (mcc$villager() != null) return;
         tag.setInteger("Profession", getProfession());
-        tag.setInteger("Career", careerId);
-        tag.setInteger("CareerLevel", careerLevel);
+        tag.setInteger("Career", mcc$careerId);
+        tag.setInteger("CareerLevel", mcc$careerLevel);
         if (buyingList != null) tag.setTag("Offers", buyingList.getRecipiesAsTags());
         var items = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
         for (int i = 0; i < villagerInventory.getSizeInventory(); ++i) {
@@ -436,8 +476,8 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         super.readEntityFromNBT(tag);
         if (mcc$villager() != null) return;
         setProfession(tag.getInteger("Profession"));
-        careerId = tag.getInteger("Career");
-        careerLevel = tag.getInteger("CareerLevel");
+        mcc$careerId = tag.getInteger("Career");
+        mcc$careerLevel = tag.getInteger("CareerLevel");
         if (tag.hasKey("Offers", 10)) buyingList = new MerchantRecipeList(tag.getCompoundTag("Offers"));
         var items = tag.getTagList("Inventory", 10);
         for (int i = 0; i < items.tagCount(); ++i) {

@@ -332,6 +332,8 @@ public class ChunkGeneratorHell implements IChunkGenerator {
                 this.hellPortalGen.generate(this.world, this.rand, blockpos.add(this.rand.nextInt(16) + 8, this.rand.nextInt(128), this.rand.nextInt(16) + 8));
             }
         }
+        // Forge's order: populate ends before the decoration here, and no ore Pre/Post is posted
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, this.world, this.rand, x, z, false));
         MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(this.world, this.rand, chunkpos));
         if (TerrainGen.decorate(this.world, this.rand, chunkpos, DecorateBiomeEvent.Decorate.EventType.SHROOM)) {
             if (this.rand.nextBoolean()) {
@@ -341,7 +343,6 @@ public class ChunkGeneratorHell implements IChunkGenerator {
                 this.redMushroomFeature.generate(this.world, this.rand, blockpos.add(this.rand.nextInt(16) + 8, this.rand.nextInt(128), this.rand.nextInt(16) + 8));
             }
         }
-        MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Pre(this.world, this.rand, blockpos));
         if (quartzGen != null && TerrainGen.generateOre(this.world, this.rand, this.quartzGen, blockpos, OreGenEvent.GenerateMinable.EventType.QUARTZ)) {
             for (int l1 = 0; l1 < 16; ++l1) {
                 this.quartzGen.generate(this.world, this.rand, blockpos.add(this.rand.nextInt(16), this.rand.nextInt(108) + 10, this.rand.nextInt(16)));
@@ -358,9 +359,7 @@ public class ChunkGeneratorHell implements IChunkGenerator {
                 this.lavaTrapGen.generate(this.world, this.rand, blockpos.add(this.rand.nextInt(16), this.rand.nextInt(108) + 10, this.rand.nextInt(16)));
             }
         }
-        MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Post(this.world, this.rand, blockpos));
         MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(this.world, this.rand, chunkpos));
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, this.world, this.rand, x, z, false));
     }
 
     @Override

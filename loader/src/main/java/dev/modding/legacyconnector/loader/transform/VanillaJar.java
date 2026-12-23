@@ -38,6 +38,11 @@ public final class VanillaJar {
 
     private VanillaJar() {}
 
+    /** Where Mojang keeps the client jar of a known version. */
+    static String url(String mc) {
+        return "https://piston-data.mojang.com/v1/objects/" + SHA1S.get(mc) + "/client.jar";
+    }
+
     /** Whether the client jar of this Minecraft version is known. */
     public static boolean knows(String mc) {
         return SHA1S.containsKey(mc);
@@ -61,7 +66,7 @@ public final class VanillaJar {
     private static Path find(Path gameDir, Properties config, String mc, boolean quiet) {
         final String SHA1 = SHA1S.get(mc);
         if (SHA1 == null) return null;
-        final String URL = "https://piston-data.mojang.com/v1/objects/" + SHA1 + "/client.jar";
+        final String URL = url(mc);
         Path own = gameDir.resolve(".legacyconnector").resolve("vanilla").resolve("client-" + mc + ".jar");
         List<Path> candidates = new ArrayList<>();
         String configured = LoaderFlags.VANILLA_JAR.getFor(mc.replace(".", ""), config.getProperty("coremods.vanillaJar", "")).trim();

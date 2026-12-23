@@ -69,7 +69,28 @@ public class CreativeTabs {
     }
 
     public ItemStack getIconItemStack() {
-        return createIcon();
+        ItemStack icon = createIcon();
+        int damage = getIconItemDamage();
+        if (damage != 0 && icon != null && !icon.isEmpty() && icon.getMetadata() == 0) {
+            icon = icon.copy();
+            icon.setItemDamage(damage);
+        }
+        return icon;
+    }
+
+    /** 1.8 to 1.10: the icon's metadata, next to the tab's icon item. */
+    public int getIconItemDamage() {
+        return 0;
+    }
+
+    /** 1.8 to 1.10: a book of the highest level of every enchantment of the given types. */
+    public void addEnchantmentBooksToList(java.util.List<ItemStack> items, legacyconnector.v1_12_2.net.minecraft.enchantment.EnumEnchantmentType... types) {
+        if (types == null) return;
+        for (var enchantment : legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY) {
+            if (enchantment == null || enchantment.type == null || !java.util.Arrays.asList(types).contains(enchantment.type)) continue;
+            items.add(legacyconnector.v1_12_2.net.minecraft.item.ItemEnchantedBook.getEnchantedItemStack(
+                    new legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentData(enchantment, enchantment.getMaxLevel())));
+        }
     }
 
     /** Forge 14.23.5.2800+ replaced {@link #getTabIconItem()} by this one; either may be overridden. */
@@ -117,6 +138,17 @@ public class CreativeTabs {
      * lists its stacks only when asked for a given one ({@code if (tab == MyTabs.ITEMS)}) showed there.
      */
     public void displayAllRelevantItems(NonNullList<ItemStack> items) {
+        mcc$defaultDisplay(items);
+    }
+
+    /** 1.8 to 1.10's form (a plain list): a mod's override is bridged to the one above; its {@code super} call lands here, on the default listing. */
+    public void displayAllRelevantItems(java.util.List<ItemStack> items) {
+        NonNullList<ItemStack> target = items instanceof NonNullList<ItemStack> n ? n : NonNullList.create();
+        mcc$defaultDisplay(target);
+        if (target != items) items.addAll(target);
+    }
+
+    public final void mcc$defaultDisplay(NonNullList<ItemStack> items) {
         for (Item item : dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValues()) {
             try {
                 item.getSubItems(this, items);

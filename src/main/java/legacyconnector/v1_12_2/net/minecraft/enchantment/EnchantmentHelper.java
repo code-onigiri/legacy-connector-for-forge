@@ -21,6 +21,12 @@ public class EnchantmentHelper {
         return stack.getEnchantmentTagList();
     }
 
+    /** 1.8: the enchantment by numeric id. */
+    public static int getEnchantmentLevel(int id, ItemStack stack) {
+        Enchantment e = Enchantment.getEnchantmentByID(id);
+        return e == null ? 0 : getEnchantmentLevel(e, stack);
+    }
+
     public static int getEnchantmentLevel(Enchantment enchantment, ItemStack stack) {
         if (stack.isEmpty() || enchantment == null) return 0;
         int level = storedLevel(enchantment, stack);
@@ -94,7 +100,8 @@ public class EnchantmentHelper {
         return max;
     }
 
-    private static int mcc$level(String name, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+    /** The plain level of a vanilla enchantment, without what mods' hooks make of the getters below. */
+    public static int mcc$level(String name, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
         return getMaxEnchantmentLevel(Enchantment.getEnchantmentByLocation(name), entity);
     }
 
@@ -172,44 +179,38 @@ public class EnchantmentHelper {
         return out;
     }
 
-    /** Thorns-like enchantments of the hurt entity's equipment answer the attacker ({@code Enchantment.onUserHurt}). */
+    private static void mcc$each(ItemStack stack, java.util.function.ObjIntConsumer<Enchantment> hook) {
+        if (isBook(stack)) return; // a book in the hand only stores its enchantments
+        for (Map.Entry<Enchantment, Integer> e : getEnchantments(stack).entrySet()) {
+            Enchantment enchantment = e.getKey();
+            if (enchantment == null) continue;
+            hook.accept(enchantment, e.getValue());
+        }
+    }
+
+    /**
+     * Thorns-like enchantments of the hurt entity's equipment answer the attacker ({@code Enchantment.onUserHurt}). Each piece answers once: 1.12.2 asked
+     * the hurt entity's main hand a second time when the attacker was a player, on top of the whole equipment.
+     */
     public static void applyThornEnchantments(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase user, legacyconnector.v1_12_2.net.minecraft.entity.Entity attacker) {
         if (user == null) return;
-        for (ItemStack stack : mcc$equipment(user)) {
-            for (Map.Entry<Enchantment, Integer> e : getEnchantments(stack).entrySet()) {
-                if (e.getKey() != null) e.getKey().onUserHurt(user, attacker, e.getValue());
-            }
-        }
-        if (attacker instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p) {
-            ItemStack held = p.getHeldItemMainhand();
-            for (Map.Entry<Enchantment, Integer> e : getEnchantments(held).entrySet()) {
-                if (e.getKey() != null) e.getKey().onUserHurt(user, attacker, e.getValue());
-            }
-        }
+        for (ItemStack stack : mcc$equipment(user)) mcc$each(stack, (e, level) -> e.onUserHurt(user, attacker, level));
     }
 
-    /** Bane-of-arthropods-like enchantments of the attacker's equipment act on the target ({@code Enchantment.onEntityDamaged}). */
+    /** Bane-of-arthropods-like enchantments of the attacker's equipment act on the target ({@code Enchantment.onEntityDamaged}), each piece once. */
     public static void applyArthropodEnchantments(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase user, legacyconnector.v1_12_2.net.minecraft.entity.Entity target) {
         if (user == null) return;
-        for (ItemStack stack : mcc$equipment(user)) {
-            for (Map.Entry<Enchantment, Integer> e : getEnchantments(stack).entrySet()) {
-                if (e.getKey() != null) e.getKey().onEntityDamaged(user, target, e.getValue());
-            }
-        }
+        for (ItemStack stack : mcc$equipment(user)) mcc$each(stack, (e, level) -> e.onEntityDamaged(user, target, level));
     }
 
-    /** The total protection the entity's armour gives against a damage source ({@code Enchantment.calcModifierDamage}), capped as vanilla does at the caller. */
+    /**
+     * The total protection the entity's armour gives against a damage source ({@code Enchantment.calcModifierDamage}), capped as vanilla does at the caller.
+     */
     public static int getEnchantmentModifierDamage(Iterable<ItemStack> stacks, legacyconnector.v1_12_2.net.minecraft.util.DamageSource source) {
-        int total = 0;
-        for (ItemStack stack : stacks) {
-            for (Map.Entry<Enchantment, Integer> e : getEnchantments(stack).entrySet()) {
-                if (e.getKey() != null) total += e.getKey().calcModifierDamage(e.getValue(), source);
-            }
-        }
-        // coremod hook site (no-op unless listed)
-        return dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProtection(total, stacks, source);
+        int[] total = {0};
+        for (ItemStack stack : stacks) mcc$each(stack, (e, level) -> total[0] += e.calcModifierDamage(level, source));
+        return dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProtection(total[0], stacks, source);
     }
-
 
     /** A random piece of the entity's equipment carrying the enchantment (EMPTY when none does). */
     public static ItemStack getEnchantedItem(Enchantment enchantment, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
@@ -231,7 +232,7 @@ public class EnchantmentHelper {
 
     /** The enchanting table level offered in a row (0, 1, 2) for a bookshelf power, as 1.12 rolled it. */
     public static int calcItemStackEnchantability(java.util.Random rand, int enchantNum, int power, ItemStack stack) {
-        int enchantability = stack.getItem().getItemEnchantability();
+        int enchantability = stack.getItem().getItemEnchantability(stack);
         if (enchantability <= 0) return 0;
         if (power > 15) power = 15;
         int j = rand.nextInt(8) + 1 + (power >> 1) + rand.nextInt(power + 1);
@@ -257,7 +258,7 @@ public class EnchantmentHelper {
     /** The enchantments the enchanting table would roll for the stack at a level. */
     public static java.util.List<EnchantmentData> buildEnchantmentList(java.util.Random randomIn, ItemStack itemStackIn, int level, boolean allowTreasure) {
         java.util.List<EnchantmentData> list = new java.util.ArrayList<>();
-        int enchantability = itemStackIn.getItem().getItemEnchantability();
+        int enchantability = itemStackIn.getItem().getItemEnchantability(itemStackIn);
         if (enchantability <= 0) return list;
         level = level + 1 + randomIn.nextInt(enchantability / 4 + 1) + randomIn.nextInt(enchantability / 4 + 1);
         float f = (randomIn.nextFloat() + randomIn.nextFloat() - 1.0F) * 0.15F;
@@ -300,5 +301,35 @@ public class EnchantmentHelper {
             }
         }
         return list;
+    }
+
+    // ------------------------------------------------------------------ 1.8 forms: the tool in the hand
+
+    public static boolean getSilkTouchModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+        return entity != null && getEnchantmentLevel(Enchantment.getEnchantmentByLocation("silk_touch"), entity.getHeldItemMainhand()) > 0;
+    }
+
+    public static int getFortuneModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+        return entity == null ? 0 : getEnchantmentLevel(Enchantment.getEnchantmentByLocation("fortune"), entity.getHeldItemMainhand());
+    }
+
+    public static ItemStack addRandomEnchantment(java.util.Random random, ItemStack stack, int level) {
+        return addRandomEnchantment(random, stack, level, false);
+    }
+
+    public static int getEnchantmentModifierDamage(ItemStack[] stacks, legacyconnector.v1_12_2.net.minecraft.util.DamageSource source) {
+        java.util.List<ItemStack> all = new java.util.ArrayList<>();
+        for (ItemStack s : stacks) if (s != null && !s.isEmpty()) all.add(s);
+        return getEnchantmentModifierDamage(all, source);
+    }
+
+    /** 1.8: asked with the player. */
+    public static int getLuckOfSeaModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase player) {
+        return getFishingLuckBonus(player.getHeldItemMainhand());
+    }
+
+    /** 1.8: asked with the player. */
+    public static int getLureModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase player) {
+        return getFishingSpeedBonus(player.getHeldItemMainhand());
     }
 }

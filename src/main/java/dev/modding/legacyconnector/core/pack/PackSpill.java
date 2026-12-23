@@ -59,7 +59,11 @@ final class PackSpill {
 
     /** Wraps a pack file's content: read from {@code source} the first time, from the scratch file after that. */
     Supplier<byte[]> wrap(Supplier<byte[]> source) {
-        return disabled ? source : new Entry(source);
+        return disabled || source instanceof Uncached ? source : new Entry(source);
+    }
+
+    /** Content that may differ from one read to the next (late atlas definitions): never written to the scratch file. */
+    interface Uncached extends Supplier<byte[]> {
     }
 
     private static Path dir() {

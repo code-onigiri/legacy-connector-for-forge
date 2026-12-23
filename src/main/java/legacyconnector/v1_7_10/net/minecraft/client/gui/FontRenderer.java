@@ -157,24 +157,7 @@ public class FontRenderer implements IResourceManagerReloadListener {
         int w = image.getWidth(), h = image.getHeight();
         int[] pixels = new int[w * h];
         image.getRGB(0, 0, w, h, pixels, 0, w);
-        int cellH = h / 16, cellW = w / 16;
-        float scale = 8.0F / cellW;
-        for (int i = 0; i < 256; ++i) {
-            int col = i % 16, row = i / 16;
-            int x;
-            for (x = cellW - 1; x >= 0; --x) {
-                int px = col * cellW + x;
-                boolean blank = true;
-                for (int y = 0; y < cellH && blank; ++y) {
-                    int idx = (row * cellH + y) * w;
-                    if ((pixels[px + idx] >> 24 & 255) != 0) blank = false;
-                }
-                if (!blank) break;
-            }
-            ++x;
-            charWidth[i] = (int) (0.5D + x * scale) + 1;
-        }
-        charWidth[32] = 4;
+        dev.modding.legacyconnector.core.client.LegacyFontWidths.measure(pixels, w, h, charWidth);
     }
 
     private void readGlyphSizes() {

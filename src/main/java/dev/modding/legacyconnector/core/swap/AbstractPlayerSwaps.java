@@ -23,6 +23,20 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
     private static final Class<?> MISSING = Void.class;
     private final ConcurrentHashMap<String, Class<?>> classes = new ConcurrentHashMap<>();
+    /**
+     * Methods ({@code name/arity}) a coremod changed or added in place on the shim classes a class extends (the loader's list, {@link ClassSwaps#inPlace}):
+     * the coremod mixin on the shim class runs the transformer's code there, so the slot dispatches to the view as it would to a mod subclass.
+     */
+    private final ClassValue<Set<String>> inPlace = new ClassValue<>() {
+        @Override
+        protected Set<String> computeValue(Class<?> type) {
+            Set<String> names = new LinkedHashSet<>();
+            for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+                if (c.getName().startsWith(shim())) names.addAll(ClassSwaps.inPlace(mc(), c.getName().substring(shim().length()).replace('.', '/')));
+            }
+            return names;
+        }
+    };
     private final ClassValue<Set<String>> declared = new ClassValue<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
@@ -141,20 +155,27 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
         Object view = currentView(entity);
         if (view == null) return null;
         Class<?> cls = view.getClass();
-        return cls.getName().startsWith(shim()) || cls.getName().startsWith("dev.modding.legacyconnector.") ? null : cls;
+        if (cls.getName().startsWith("dev.modding.")) return null;
+        // the plain shim view: swapped only where a coremod replaced the shim class's methods in place
+        if (cls.getName().startsWith(shim())) return ClassSwaps.anyInPlace() && !inPlace.get(cls).isEmpty() ? cls : null;
+        return cls;
     }
 
     @Override
     public final boolean overrides(Class<?> swapped, SwapSlot slot) {
         String name = methodName(slot);
-        return name != null && declared.get(swapped).contains(name + "/" + arity(slot));
+        if (name == null) return false;
+        String key = name + "/" + arity(slot);
+        if (swapped.getName().startsWith(shim())) return inPlace.get(swapped).contains(key);
+        return declared.get(swapped).contains(key) || ClassSwaps.anyInPlace() && inPlace.get(swapped).contains(key);
     }
 
     /** One start-up line per swap: which overrides are forwarded and which have no place yet. */
     public final void report() {
+        reportInPlace();
         Set<String> seen = new LinkedHashSet<>();
         for (ClassSwaps.Swap swap : ClassSwaps.all()) {
-            if (!swap.mc().equals(mc()) || !swap.kind().equals("new") || !seen.add(swap.vanilla() + ">" + swap.mod())) continue;
+            if (!ClassSwaps.host(swap.mc()).equals(mc()) || !swap.kind().equals("new") || !seen.add(swap.vanilla() + ">" + swap.mod())) continue;
             if (swap.vanilla().contains("/client/") && !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) continue; // a client class is not loaded on a server
             Class<?> cls = modClass(swap.mod());
             if (cls == null) {
@@ -172,6 +193,20 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
             }
             LOG.info("Legacy coremod class swap: the game's {} is a {} for the legacy mods; {} override(s) are forwarded from the modern player {}, {} have no place yet {}",
                     swap.vanilla().substring(swap.vanilla().lastIndexOf('/') + 1), cls.getSimpleName(), forwarded.size(), forwarded, noPlace.size(), noPlace);
+        }
+    }
+
+    /** One start-up line per class a coremod changed in place: which of its changed methods the modern player's slots reach, which have no slot yet. */
+    private void reportInPlace() {
+        Set<String> slotNames = new LinkedHashSet<>();
+        for (SwapSlot slot : SwapSlot.values()) if (methodName(slot) != null) slotNames.add(methodName(slot) + "/" + arity(slot));
+        for (String vanilla : ClassSwaps.inPlaceClasses(mc())) {
+            if (vanilla.contains("/client/") && !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) continue;
+            List<String> reached = new ArrayList<>();
+            List<String> noSlot = new ArrayList<>();
+            for (String m : ClassSwaps.inPlace(mc(), vanilla)) (slotNames.contains(m) ? reached : noSlot).add(m.substring(0, m.indexOf('/')));
+            LOG.info("Legacy coremod in-place swap: {} keeps its shim class, changed by the coremod's mixin; {} method(s) are reached from the modern player {}, {} run only when legacy code calls them {}",
+                    vanilla.substring(vanilla.lastIndexOf('/') + 1), reached.size(), reached, noSlot.size(), noSlot);
         }
     }
 

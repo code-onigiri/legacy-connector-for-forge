@@ -20,6 +20,16 @@ public final class FoundryClientApi1122 {
         initialize(nativeId, true, Thread.currentThread().getContextClassLoader(), CLIENT_PROXY);
     }
 
+    /** Tinkers' Construct 1.7.10 standing in: add-ons' tools and parts are drawn by the original's model loaders, which nobody else registers. */
+    static void modelLoaders(ClassLoader loader) {
+        if (!FMLEnvironment.dist.isClient()) return;
+        try {
+            Tinkers1122On1710.asOriginal(() -> Class.forName(CLIENT_PROXY, true, loader).getMethod("initClient").invoke(null)); // it registers materials
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            LOG.warn("The tools of Tinkers' Construct 1.12.2 add-ons have no models", e.getCause() == null ? e : e.getCause());
+        }
+    }
+
     static boolean initialize(String nativeId, boolean client, ClassLoader loader, String proxyName) {
         if (!client || !"modernfoundry".equals(nativeId) && !"tconstruct".equals(nativeId)) return false;
         try {
@@ -29,7 +39,7 @@ public final class FoundryClientApi1122 {
             // legacy content or client hooks owned by the replaced mod.
             Object materials = proxy.getField("RenderMaterials").get(null);
             if (materials != null) return false;
-            proxy.getMethod("initRenderMaterials").invoke(null);
+            Tinkers1122On1710.asOriginal(() -> proxy.getMethod("initRenderMaterials").invoke(null));
             LOG.info("Initialized original TConstruct client API for add-ons ({} provides the content)", nativeId);
             return true;
         } catch (ClassNotFoundException absent) {

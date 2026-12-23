@@ -1,0 +1,4 @@
+# Methods with the same owner, descriptor and code in 1.11.2 (and older) and 1.12.2 whose SRG id changed: old<TAB>1.12.2. Coremods of the older versions look
+# them up by the old id (transform/SourceCoremodView). Not for methods whose arguments changed too.
+# RenderItem.renderEffect (the item glint)
+func_180451_a	func_191966_a

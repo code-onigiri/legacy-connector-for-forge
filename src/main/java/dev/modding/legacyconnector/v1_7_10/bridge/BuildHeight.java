@@ -45,6 +45,25 @@ public final class BuildHeight {
         return (int) Math.floor(y);
     }
 
+    /**
+     * {@code world.getBlock(x, y, z)} counted from the world's bottom: the loader's WorldFloorReadRewriter makes a read of 1.7.10's bedrock
+     * layer by its literal height ({@code getBlock(x, 0, z)}, "is there ground under this column", Too Much TNT's house TNTs) read the
+     * real bottom layer of a world that starts below y=0. The same read in worlds that keep 1.7.10's range.
+     */
+    public static legacyconnector.v1_7_10.net.minecraft.block.Block floorBlock(IBlockAccess world, int x, int y, int z) {
+        return world.getBlock(x, bottom(world) + y, z);
+    }
+
+    /** {@code world.isAirBlock(x, y, z)} counted from the world's bottom, as {@link #floorBlock} ("void world" checks). */
+    public static boolean floorAir(IBlockAccess world, int x, int y, int z) {
+        return world.isAirBlock(x, bottom(world) + y, z);
+    }
+
+    /** {@code world.getBlockMetadata(x, y, z)} counted from the world's bottom, as {@link #floorBlock}. */
+    public static int floorMeta(IBlockAccess world, int x, int y, int z) {
+        return world.getBlockMetadata(x, bottom(world) + y, z);
+    }
+
     /** The highest y (255 in 1.7.10). */
     public static int lastY(IBlockAccess world) {
         return top(world) - 1;
@@ -53,5 +72,21 @@ public final class BuildHeight {
     /** Shifts a 1.7.10 negative void-kill threshold (e.g. {@code posY > -10.0}) by the world's real build bottom. */
     public static double shiftBottom(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double threshold) {
         return threshold + (entity != null ? bottom(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$worldObj(entity)) : 0);
+    }
+
+    /**
+     * Shifts a 1.7.10 negative void threshold that code compares with the camera entity's position by the bottom of the world being viewed (the
+     * client's level; the threshold itself without one, or where the level keeps 1.7.10's range).
+     */
+    public static double shiftBottomView(double threshold) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return threshold;
+        return threshold + ClientBottom.get();
+    }
+
+    private static final class ClientBottom {
+        static int get() {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            return level == null ? 0 : Math.min(0, level.getMinBuildHeight());
+        }
     }
 }

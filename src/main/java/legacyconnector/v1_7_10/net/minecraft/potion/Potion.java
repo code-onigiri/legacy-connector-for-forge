@@ -283,4 +283,9 @@ public class Potion {
     public String toString() {
         return "LegacyPotion{" + id + " " + name + "}";
     }
+
+    /** Forge: whether the inventory's effect panel shows the potion's name and time next to its icon (mods that draw their own row answer false). */
+    public boolean shouldRenderInvText(PotionEffect effect) {
+        return true;
+    }
 }

@@ -5,6 +5,10 @@ public abstract class FMLModContainer implements ModContainer {
     /** Mods (Pulsar) register their own listeners on a container's lifecycle bus. */
     private final com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
 
+    public com.google.common.eventbus.EventBus mcc$bus() {
+        return eventBus;
+    }
+
     /**
      * FML's table of lifecycle handler methods by event class; mods (InfinityLib) read it by reflection and add their own handlers, which the
      * platform then calls next to the {@code @Mod.EventHandler} methods.

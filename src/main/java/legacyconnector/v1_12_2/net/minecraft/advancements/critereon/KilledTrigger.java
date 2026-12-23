@@ -38,7 +38,7 @@ public class KilledTrigger implements ICriterionTrigger<KilledTrigger.Instance> 
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance(id, EntityPredicate.ANY, DamageSourcePredicate.ANY);
+        return (Instance) new Instance(id, EntityPredicate.ANY, DamageSourcePredicate.ANY).mcc$with(json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,
@@ -59,6 +59,7 @@ public class KilledTrigger implements ICriterionTrigger<KilledTrigger.Instance> 
             super(criterion);
             this.entity = entity;
             this.killingBlow = killingBlow;
+            mcc$with(dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entity", entity, "killing_blow", killingBlow));
         }
 
         public boolean test(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,

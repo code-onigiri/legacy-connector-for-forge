@@ -156,4 +156,13 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
             animal.setInLove(player == null ? null : (net.minecraft.world.entity.player.Player) player.mcc$entity);
         }
     }
+
+    /** 1.0 and 1.1 {@code getDelay} of an animal: below zero a baby, above zero the wait until it breeds again (1.2: {@code getGrowingAge}). */
+    public int mcc125$getAge() {
+        return getGrowingAge();
+    }
+
+    public void mcc125$setAge(int age) {
+        setGrowingAge(age);
+    }
 }

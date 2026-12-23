@@ -152,6 +152,7 @@ public final class CommandBridge1710 {
      */
     private static boolean canUse(CommandSourceStack src, ICommand command) {
         try {
+            if (dev.modding.legacyconnector.core.permission.SourceRights.lessThanPlayer(src)) return command.canCommandSenderUseCommand(new SourceSender(src));
             // a permission mod (LuckPerms, FTB Ranks) decides for real players; without one the node's default is this same legacy check
             if (src.getEntity() instanceof ServerPlayer player) {
                 Boolean native_ = dev.modding.legacyconnector.core.permission.NativePermissions.query(player, nodeOf(command));
@@ -232,7 +233,43 @@ public final class CommandBridge1710 {
             var view = EntityBridge.wrap(source.getEntity());
             if (view != null) return view;
         }
-        return MinecraftServer.mcc$wrap(source.getServer());
+        // the console; a command block or a function has less
+        if (source.hasPermission(4)) return MinecraftServer.mcc$wrap(source.getServer());
+        return new SourceSender(source);
+    }
+
+    /** A command block, a function or another source without an entity: permission questions are answered with the level the source has. */
+    private record SourceSender(CommandSourceStack source) implements ICommandSender {
+        @Override
+        public String getCommandSenderName() {
+            return source.getTextName();
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.util.IChatComponent getFormattedCommandSenderName() {
+            return new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText(getCommandSenderName());
+        }
+
+        @Override
+        public void addChatMessage(legacyconnector.v1_7_10.net.minecraft.util.IChatComponent message) {
+            if (message != null) source.sendSystemMessage(message.mcc$toModern());
+        }
+
+        @Override
+        public boolean canCommandSenderUseCommand(int permissionLevel, String command) {
+            return source.hasPermission(permissionLevel);
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates getPlayerCoordinates() {
+            var at = net.minecraft.core.BlockPos.containing(source.getPosition());
+            return new legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates(at.getX(), at.getY(), at.getZ());
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.world.World getEntityWorld() {
+            return legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(source.getLevel());
+        }
     }
 
     static boolean isPlayer(ICommandSender sender) {

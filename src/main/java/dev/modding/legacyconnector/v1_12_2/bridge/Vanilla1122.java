@@ -282,6 +282,72 @@ public final class Vanilla1122 {
         return new VanillaItem();
     }
 
+    /**
+     * 1.8-1.12 declared every {@code Items} constant as {@code Item}, but mods cast the ones they know the class of ({@code (ItemRecord) Items.record_13},
+     * {@code (ItemBow) Items.bow}, {@code (ItemPotion) Items.potionitem}): the wrapper of such an item is an instance of that class.
+     */
+    private static Item typedVanilla(net.minecraft.world.item.Item modern) {
+        if (modern == null) return null;
+        var id = BuiltInRegistries.ITEM.getKey(modern);
+        if (id == null || !"minecraft".equals(id.getNamespace())) return null;
+        String path = id.getPath();
+        try {
+            if (path.startsWith("music_disc_")) {
+                String name = path.substring("music_disc_".length());
+                legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound = null;
+                try {
+                    sound = sound("RECORD_" + name.toUpperCase(java.util.Locale.ROOT));
+                } catch (RuntimeException e) {
+                    // a disc 1.12 did not have: no sound
+                }
+                return new VanillaRecord(name, sound);
+            }
+            return switch (path) {
+                case "bow" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemBow();
+                case "shears" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemShears();
+                case "fishing_rod" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemFishingRod();
+                case "carrot_on_a_stick" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemCarrotOnAStick();
+                case "flint_and_steel" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemFlintAndSteel();
+                case "lead" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemLead();
+                case "name_tag" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemNameTag();
+                case "snowball" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemSnowball();
+                case "written_book" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemWrittenBook();
+                case "writable_book" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemWritableBook();
+                case "potion" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemPotion();
+                case "elytra" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemElytra();
+                case "shield" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemShield();
+                case "compass" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemCompass();
+                case "glass_bottle" -> new legacyconnector.v1_12_2.net.minecraft.item.ItemGlassBottle();
+                case "map" -> new VanillaEmptyMap();
+                case "filled_map" -> new VanillaMap();
+                default -> null;
+            };
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** A vanilla music disc as 1.12's {@code ItemRecord}. */
+    public static final class VanillaRecord extends legacyconnector.v1_12_2.net.minecraft.item.ItemRecord {
+        VanillaRecord(String name, legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound) {
+            super(name, sound);
+        }
+    }
+
+    /** Vanilla's empty map as {@code ItemEmptyMap}. */
+    public static final class VanillaEmptyMap extends legacyconnector.v1_12_2.net.minecraft.item.ItemEmptyMap {
+        VanillaEmptyMap() {
+            super();
+        }
+    }
+
+    /** Vanilla's filled map as {@code ItemMap}. */
+    public static final class VanillaMap extends legacyconnector.v1_12_2.net.minecraft.item.ItemMap {
+        VanillaMap() {
+            super();
+        }
+    }
+
     /** The legacy wrapper of a modern vanilla block (made on first use, named after the modern block). */
     public static synchronized Block blockForModern(net.minecraft.world.level.block.Block modern) {
         Block existing = BLOCK_REVERSE.get(modern);
@@ -453,7 +519,7 @@ public final class Vanilla1122 {
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment enchantment(String field) {
-        var e = new VanillaEnchantment();
+        var e = new VanillaEnchantment1122(field);
         e.setRegistryName("minecraft", field.toLowerCase(java.util.Locale.ROOT));
         Registries1122.ENCHANTMENTS.registerVanilla(e);
         return e;
@@ -491,14 +557,6 @@ public final class Vanilla1122 {
         }
     }
 
-    /** A vanilla enchantment as a legacy object. */
-    public static final class VanillaEnchantment extends legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment {
-        VanillaEnchantment() {
-            super(Rarity.COMMON, legacyconnector.v1_12_2.net.minecraft.enchantment.EnumEnchantmentType.ALL,
-                    new legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot[0]);
-        }
-    }
-
     /**
      * Vanilla constants typed with a class only the synthesizer provides (Blocks.GRASS is a BlockGrass): an instance of that class,
      * made like the plain wrappers. Called by the synthesized static-field accessor on first read.
@@ -513,6 +571,8 @@ public final class Vanilla1122 {
         for (var m : accessor.getDeclaredMethods()) if (m.getName().equals("sget$" + field)) getter = m;
         if (getter == null) return null;
         Class<?> type = getter.getReturnType();
+        // the compiler's own array of an enum's constants, which mods' class patches read by its name
+        if (field.equals("$VALUES") && type.isArray() && type.getComponentType().isEnum()) return type.getComponentType().getEnumConstants();
         if (field.equals("REGISTRY") && key.equals("net.minecraft.potion.PotionType.REGISTRY")) return Registries1122.view(Registries1122.POTION_TYPES, "empty");
         if (type == legacyconnector.v1_12_2.net.minecraft.potion.PotionType.class && key.startsWith("net.minecraft.init.PotionTypes.")) {
             return legacyconnector.v1_12_2.net.minecraft.potion.PotionType.mcc$vanilla(field.toLowerCase(java.util.Locale.ROOT));
@@ -827,10 +887,11 @@ public final class Vanilla1122 {
         }
     }
 
-    /** A vanilla biome as a legacy object (named by its field; properties are not tracked). */
+    /** A vanilla biome as a legacy object (named by its field, with its 1.12.2 climate). */
     public static legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome(String field) {
-        var b = new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome(new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.BiomeProperties(field.toLowerCase(java.util.Locale.ROOT)));
-        b.setRegistryName("minecraft", field.toLowerCase(java.util.Locale.ROOT));
+        var b = new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome(new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.BiomeProperties(VanillaBiomeNames1122.display(field)));
+        b.setRegistryName("minecraft", VanillaBiomeNames1122.registryPath(field));
+        b.mcc$vanillaClimate(VanillaClimates1122.of(field));
         Registries1122.BIOMES.registerVanilla(b);
         return b;
     }

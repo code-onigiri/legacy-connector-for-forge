@@ -110,6 +110,7 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         if (!refresh) return;
         invalidateLegacy(legacy);
         legacy = null;
+        HOSTS.changed(level);
         pending = null;
         createFailed = false;
         tickerMayChange();
@@ -156,6 +157,8 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
             saved = null;
         }
         te.mcc$host = this;
+        te.mcc$unlisted = false; // a tile entity set into the world is in its list again
+        HOSTS.changed(level);
         te.xCoord = worldPosition.getX();
         te.yCoord = worldPosition.getY();
         te.zCoord = worldPosition.getZ();
@@ -200,21 +203,22 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
 
     @Override
     public void setLevel(Level level) {
+        if (this.level != null && this.level != level) HOSTS.remove(this.level, this);
         super.setLevel(level);
+        HOSTS.add(level, this);
         if (legacy != null) {
             GenerationTiles.forget(level, worldPosition, legacy);
             legacy.setWorldObj(World.mcc$wrap(level));
         }
         if (level instanceof net.minecraft.server.level.ServerLevel) {
-            LIVE.add(this);
             listenForSaves();
         }
     }
 
     // ------------------------------------------------------------------ saving
 
-    /** Server-side hosts of loaded chunks (removed when the host is removed or its chunk unloads). */
-    private static final java.util.Set<LegacyBlockEntity> LIVE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The hosts by level, both sides (removed when the host is removed or its chunk unloads). */
+    private static final dev.modding.legacyconnector.core.HostedTiles<LegacyBlockEntity> HOSTS = new dev.modding.legacyconnector.core.HostedTiles<>();
     private static boolean listening;
 
     /**
@@ -242,8 +246,7 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
     }
 
     private static void markChunksUnsaved(net.minecraft.server.level.ServerLevel level) {
-        for (LegacyBlockEntity be : LIVE) {
-            if (be.level != level || be.isRemoved() || be.legacy == null) continue;
+        for (LegacyBlockEntity be : HOSTS.hosts(level, h -> h.level == level && !h.isRemoved() && h.legacy != null)) {
             net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(be.worldPosition.getX() >> 4, be.worldPosition.getZ() >> 4);
             if (chunk != null) chunk.setUnsaved(true);
         }
@@ -295,7 +298,7 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
 
     /** Whether 1.7.10 would have ticked this tile entity at all (Forge's canUpdate(), or the IC2 rule of {@link #overridesUpdate}). */
     private static boolean ticks(TileEntity te) {
-        if (EMPTY_UPDATE.get(te.getClass())) return false;
+        if (te.mcc$unlisted || EMPTY_UPDATE.get(te.getClass())) return false;
         try {
             return te.canUpdate() || te.mcc$modTicked || !clientSide(te) && overridesUpdate(te.getClass());
         } catch (RuntimeException | LinkageError e) {
@@ -312,10 +315,87 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         return te.mcc$host != null && te.mcc$host.getLevel() != null && te.mcc$host.getLevel().isClientSide;
     }
 
-    /** The mod added the tile entity to the world's ticking list: a ticker dropped for it is restored. */
+    /** The mod added the tile entity to the world's ticking list (a ticker dropped for it is restored) or took it out. */
     public void mcc$tickingChanged() {
         tickedTile = null;
+        HOSTS.changed(level);
         tickerMayChange();
+    }
+
+    /** Whether 1.7.10's world had the tile entity in its list: Forge added those that ask for updates, a mod may add or remove any. */
+    private static boolean listed(TileEntity te) {
+        if (te.mcc$unlisted) return false;
+        try {
+            return te.mcc$modTicked || te.canUpdate();
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
+    /** The list of the level's ticked tile entities, for {@code World.loadedTileEntityList}. */
+    public static dev.modding.legacyconnector.v1_7_10.bridge.LoadedTiles1710 mcc$listOf(Level level) {
+        return new dev.modding.legacyconnector.v1_7_10.bridge.LoadedTiles1710(new Listing(new java.lang.ref.WeakReference<>(level)));
+    }
+
+    /** All loaded legacy tile entities of the level inside the box (inclusive corners), ticking or not. */
+    public static java.util.List<TileEntity> mcc$inBox(Level level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        return tiles(level, HOSTS.hosts(level, h -> {
+            BlockPos p = h.worldPosition;
+            return p.getX() >= minX && p.getX() <= maxX && p.getY() >= minY && p.getY() <= maxY && p.getZ() >= minZ && p.getZ() <= maxZ;
+        }), dev.modding.legacyconnector.core.EntityUpdates.onOwnThread(level));
+    }
+
+    /** The tile entities of the hosts; {@code create} (the level's own thread only) makes those of loaded chunks that nothing has asked for yet. */
+    private static java.util.List<TileEntity> tiles(Level level, java.util.List<LegacyBlockEntity> hosts, boolean create) {
+        java.util.List<TileEntity> out = new java.util.ArrayList<>(hosts.size());
+        for (LegacyBlockEntity host : hosts) {
+            if (host.isRemoved() || host.level != level) continue;
+            TileEntity te = host.legacy;
+            // a client also holds hosts made for drawing an item: only those a chunk holds are in the world
+            if (create && (te == null || level.isClientSide)) {
+                if (!dev.modding.legacyconnector.core.HostedTiles.inChunk(level, host)) continue;
+                te = host.legacy();
+            }
+            if (te != null && !te.isInvalid()) out.add(te);
+        }
+        return out;
+    }
+
+    private record Listing(java.lang.ref.WeakReference<Level> of) implements dev.modding.legacyconnector.v1_7_10.bridge.LoadedTiles1710.Source {
+        @Override
+        public long version() {
+            Level level = of.get();
+            // once a second as well: canUpdate() of a tile entity may answer differently later, a chunk may have finished loading
+            return level == null ? 0 : (level.getGameTime() / 20 << 32) ^ HOSTS.changes(level);
+        }
+
+        @Override
+        public boolean mayCreate() {
+            Level level = of.get();
+            return level != null && dev.modding.legacyconnector.core.EntityUpdates.onOwnThread(level);
+        }
+
+        @Override
+        public java.util.List<TileEntity> tiles(boolean create) {
+            Level level = of.get();
+            if (level == null) return java.util.List.of();
+            java.util.List<TileEntity> out = LegacyBlockEntity.tiles(level, HOSTS.hosts(level), create);
+            out.removeIf(te -> !listed(te));
+            return out;
+        }
+
+        @Override
+        public boolean lists(TileEntity te) {
+            return te.mcc$host instanceof LegacyBlockEntity host && host.legacy == te && !host.isRemoved() && host.level != null && host.level == of.get()
+                    && !te.isInvalid() && listed(te);
+        }
+
+        @Override
+        public void list(TileEntity te, boolean on) {
+            te.mcc$modTicked = on;
+            te.mcc$unlisted = !on;
+            if (te.mcc$host instanceof LegacyBlockEntity host) host.mcc$tickingChanged();
+        }
     }
 
     @Override
@@ -381,14 +461,14 @@ public class LegacyBlockEntity extends BlockEntity implements dev.modding.legacy
         // Forge never invalidated a tile entity whose chunk unloaded (only onChunkUnload): BuildCraft's quarry releases its chunk loading ticket in invalidate()
         // and the ticket would be gone from the world's save.
         if (legacy != null && !chunkUnloading) invalidateLegacy(legacy);
-        LIVE.remove(this);
+        HOSTS.remove(level, this);
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
         chunkUnloading = true;
-        LIVE.remove(this);
+        HOSTS.remove(level, this);
         if (legacy != null) legacy.onChunkUnload();
         super.onChunkUnloaded();
     }

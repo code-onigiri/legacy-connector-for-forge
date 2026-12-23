@@ -29,6 +29,22 @@ public final class CustomModels1122 {
         return baking;
     }
 
+    /**
+     * The model being baked under a location, or null for none: outside the bake, or when the map has no model there. A lazily baked registry
+     * (ModernFix's dynamic resources) answers the missing model for a name it does not know, where the game's own map answers null; taken as a
+     * model, it kept a blockstate file no block owns from being baked from the mod's json (a loader model's parts drew the missing cube).
+     */
+    public static BakedModel bakingModel(net.minecraft.client.resources.model.ModelResourceLocation location) {
+        return present(baking, location);
+    }
+
+    static BakedModel present(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models,
+            net.minecraft.client.resources.model.ModelResourceLocation location) {
+        if (models == null) return null;
+        BakedModel found = models.get(location);
+        return found == null || found == models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION) ? null : found;
+    }
+
     static void setBaking(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models) {
         baking = models;
     }
@@ -435,6 +451,36 @@ public final class CustomModels1122 {
     }
 
     /** The loader model of a legacy location string ({@code domain:path#variant}), or null when no loader takes it. */
+    /**
+     * An item location with another variant than "inventory" whose blockstate file does not exist: 1.12's ModelLoader.loadItemModels tried the
+     * blockstate variant first and, when that failed, the item's model file (getItemLocation), which a custom loader may take (IC2's universal
+     * fluid cell is "ic2:cell/fluid_cell#normal", its Ic2ModelLoader serves models/item/cell/fluid_cell).
+     */
+    private static volatile java.util.Set<String> itemLocations;
+
+    /** The model locations the mods gave their items (setCustomModelResourceLocation), as strings. */
+    private static java.util.Set<String> itemLocations() {
+        var known = itemLocations;
+        if (known != null) return known;
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (var item : dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
+            for (int meta : dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).keySet()) {
+                var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
+                if (mrl != null) out.add(mrl.toString());
+            }
+        }
+        itemLocations = out;
+        return out;
+    }
+
+    static boolean itemFileFallback(ModelResourceLocation mrl) {
+        String variant = mrl.getVariant();
+        if (variant == null || variant.equals("inventory") || !itemLocations().contains(mrl.toString())) return false;
+        String ns = mrl.getNamespace(), path = mrl.getPath();
+        return !dev.modding.legacyconnector.core.pack.ModAssetIndex.exists("assets/" + ns + "/blockstates/" + path + ".json",
+                Thread.currentThread().getContextClassLoader());
+    }
+
     static IModel load(String key) {
         ResourceLocation location;
         ResourceLocation fallback = null;
@@ -443,7 +489,7 @@ public final class CustomModels1122 {
             ModelResourceLocation mrl = Models1122.originalLocation(key);
             if (mrl == null) mrl = new ModelResourceLocation(key);
             location = mrl;
-            if ("inventory".equals(mrl.getVariant())) {
+            if ("inventory".equals(mrl.getVariant()) || itemFileFallback(mrl)) {
                 // an item's model: Forge loaded the file models/item/<path> (ModelLoader.getItemLocation, then ModelLoaderRegistry's actual location)
                 // and gave that plain location to the custom loaders (Tinkers' Construct reads its .tmat/.tcon json from it)
                 String path = mrl.getPath();

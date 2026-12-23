@@ -202,8 +202,10 @@ public class ForgeEventFactory {
         return MinecraftForge.EVENT_BUS.post(event) ? 0.0F : event.amount;
     }
 
-    /** How many of a mob may spawn together in a chunk (its own limit; 1.7.10 had no event to change it). */
+    /** How many of a mob may spawn together: its own limit, or what a handler of the event allows. */
     public static int getMaxSpawnPackSize(legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving entity) {
-        return entity.getMaxSpawnedInChunk();
+        var event = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingPackSizeEvent(entity);
+        MinecraftForge.EVENT_BUS.post(event);
+        return event.getResult() == legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.ALLOW ? event.maxPackSize : entity.getMaxSpawnedInChunk();
     }
 }

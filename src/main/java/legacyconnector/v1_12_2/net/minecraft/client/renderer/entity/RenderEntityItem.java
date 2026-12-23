@@ -39,11 +39,11 @@ public class RenderEntityItem extends Render<EntityItem> {
 
     @Override
     public void doRender(EntityItem entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        var host = entity.mcc$entity;
+        var host = entity.mcc$entity != null ? entity.mcc$entity : mcc$worldless(entity);
         boolean bob = shouldBob(), spread = shouldSpreadItems();
         if (host != null && (!bob || !spread)) {
             // a subclass that keeps the item still or its copies together (a display, a pedestal): the modern renderer always does both
-            mcc$drawStill(entity, x, y, z, partialTicks, bob, spread);
+            mcc$drawStill(entity, host, x, y, z, partialTicks, bob, spread);
         } else if (host != null && !(host instanceof net.minecraft.world.entity.item.ItemEntity)) {
             // a mod's subclass: the game's item renderer draws a stand-in with its stack, age and bob phase
             var shown = new net.minecraft.world.entity.item.ItemEntity(host.level(), host.getX(), host.getY(), host.getZ(), entity.mcc$modernStack().copy());
@@ -57,19 +57,43 @@ public class RenderEntityItem extends Render<EntityItem> {
         super.doRender(entity, x, y, z, entityYaw, partialTicks);
     }
 
+    /** Stand-ins of item entities a mod made without a world, see {@link #mcc$worldless}. */
+    private static final java.util.Map<EntityItem, net.minecraft.world.entity.item.ItemEntity> MCC_WORLDLESS = new java.util.WeakHashMap<>();
+
+    /**
+     * A mod's item entity that has no modern one behind it: {@code new EntityItem(mc.theWorld, 0, 0, 0, stack)} in a renderer's constructor, which runs
+     * before a world is open. The renderer never asked for the entity's world, so it drew; here the game's renderer gets an item entity of the open
+     * world with the same stack, age and bob phase.
+     */
+    private static net.minecraft.world.entity.Entity mcc$worldless(EntityItem entity) {
+        // (through Object: verifying this class must not load the client's level class, a dedicated server refuses it)
+        net.minecraft.world.level.Level level = (net.minecraft.world.level.Level) (Object) net.minecraft.client.Minecraft.getInstance().level;
+        var stack = entity.mcc$modernStack();
+        if (level == null || stack == null || stack.isEmpty()) return null;
+        var shown = MCC_WORLDLESS.get(entity);
+        if (shown == null || shown.level() != level) {
+            shown = new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, stack);
+            MCC_WORLDLESS.put(entity, shown);
+        }
+        shown.setItem(stack);
+        shown.bobOffs = EntityItem.mcc$get$hoverStart(entity);
+        dev.modding.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(shown, EntityItem.mcc$get$age(entity));
+        return shown;
+    }
+
     /**
      * 1.12's drawing of a dropped stack (transformModelCount): lifted by its ground scale, bobbing only when {@link #shouldBob}, turning
      * with its age, the copies of a stack spread only when {@link #shouldSpreadItems} (else one model stands for them all).
      */
-    private void mcc$drawStill(EntityItem entity, double x, double y, double z, float partialTicks, boolean bob, boolean spread) {
+    private void mcc$drawStill(EntityItem entity, net.minecraft.world.entity.Entity host, double x, double y, double z, float partialTicks, boolean bob, boolean spread) {
         var pose = dev.modding.legacyconnector.v1_7_10.client.RenderContext.pose();
         var buffers = dev.modding.legacyconnector.v1_7_10.client.RenderContext.buffers();
         net.minecraft.world.item.ItemStack stack = entity.mcc$modernStack();
         if (pose == null || buffers == null || stack == null || stack.isEmpty()) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         var items = mc.getItemRenderer();
-        var level = entity.mcc$entity.level();
-        var model = items.getModel(stack, level, null, entity.mcc$entity.getId());
+        var level = host.level();
+        var model = items.getModel(stack, level, null, host.getId());
         int light = dev.modding.legacyconnector.v1_7_10.client.RenderContext.vertexLight();
         float age = EntityItem.mcc$get$age(entity) + partialTicks, hover = EntityItem.mcc$get$hoverStart(entity);
         float lift = bob ? net.minecraft.util.Mth.sin(age / 10.0F + hover) * 0.1F + 0.1F : 0.0F;

@@ -5,4 +5,10 @@ public interface IModIngredientRegistration {
     legacyconnector.v1_12_2.mezz.jei.api.IJeiHelpers getJeiHelpers();
     <V> void register(legacyconnector.v1_12_2.mezz.jei.api.recipe.IIngredientType<V> ingredientType, java.util.Collection<V> allIngredients,
             IIngredientHelper<V> ingredientHelper, IIngredientRenderer<V> ingredientRenderer);
+
+    /** JEI 4.0-4.11 (Minecraft 1.11.2): the same, the type named by its class. */
+    default <V> void register(Class<V> ingredientClass, java.util.Collection<V> allIngredients, IIngredientHelper<V> ingredientHelper,
+            IIngredientRenderer<V> ingredientRenderer) {
+        register((legacyconnector.v1_12_2.mezz.jei.api.recipe.IIngredientType<V>) () -> ingredientClass, allIngredients, ingredientHelper, ingredientRenderer);
+    }
 }

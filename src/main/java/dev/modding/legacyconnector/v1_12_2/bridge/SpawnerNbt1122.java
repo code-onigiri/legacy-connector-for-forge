@@ -7,7 +7,7 @@ import net.minecraft.nbt.Tag;
 /**
  * Monster spawner data in the two formats: 1.12 held the entity itself in {@code SpawnData} and {@code {Entity, Weight}} entries in
  * {@code SpawnPotentials}; the modern spawner wants {@code SpawnData.entity} and {@code {data: {entity}, weight}} entries. Either format is
- * accepted by both conversions.
+ * accepted by both conversions. The entity's own data (items, name, attributes, effects) changes its form with it.
  */
 public final class SpawnerNbt1122 {
     private SpawnerNbt1122() {}
@@ -40,7 +40,7 @@ public final class SpawnerNbt1122 {
         CompoundTag out = spawner.copy();
         if (out.contains("SpawnData", Tag.TAG_COMPOUND)) {
             CompoundTag data = out.getCompound("SpawnData");
-            if (data.contains("entity", Tag.TAG_COMPOUND)) out.put("SpawnData", data.getCompound("entity"));
+            if (data.contains("entity", Tag.TAG_COMPOUND)) out.put("SpawnData", PlacedData1122.oldEntity(data.getCompound("entity")));
         }
         if (out.contains("SpawnPotentials", Tag.TAG_LIST)) {
             ListTag list = new ListTag();
@@ -49,7 +49,7 @@ public final class SpawnerNbt1122 {
                 if (entry.contains("data", Tag.TAG_COMPOUND)) {
                     CompoundTag legacy = new CompoundTag();
                     legacy.putInt("Weight", entry.getInt("weight"));
-                    legacy.put("Entity", entry.getCompound("data").getCompound("entity"));
+                    legacy.put("Entity", PlacedData1122.oldEntity(entry.getCompound("data").getCompound("entity")));
                     list.add(legacy);
                 } else {
                     list.add(entry);
@@ -60,13 +60,18 @@ public final class SpawnerNbt1122 {
         return out;
     }
 
-    /** The modern spawn data of a 1.12 spawner entity compound, under the entity's modern id. */
-    private static CompoundTag wrap(CompoundTag entity) {
-        CompoundTag copy = entity.copy();
+    /** A 1.12 spawner entity compound as the modern spawner has it, under the entity's modern id. */
+    public static CompoundTag entity(CompoundTag entity) {
+        CompoundTag copy = PlacedData1122.entity(entity);
+        if (copy == entity) copy = entity.copy();
         String id = copy.getString("id");
         if (!id.isEmpty()) copy.putString("id", Registries1122.modernEntityId(id));
+        return copy;
+    }
+
+    private static CompoundTag wrap(CompoundTag entity) {
         CompoundTag data = new CompoundTag();
-        data.put("entity", copy);
+        data.put("entity", entity(entity));
         return data;
     }
 }

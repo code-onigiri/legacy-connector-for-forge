@@ -16,6 +16,11 @@ public class NBTPredicate {
         this.tag = tag;
     }
 
+    /** 1.12's JSON of this condition (the tag as SNBT text), JSON null for any tag. */
+    public JsonElement mcc$json() {
+        return tag == null ? com.google.gson.JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(tag.toString());
+    }
+
     public boolean test(ItemStack item) {
         return this == ANY || test(item.getTagCompound());
     }

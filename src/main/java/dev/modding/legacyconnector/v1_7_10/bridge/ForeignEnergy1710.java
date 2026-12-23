@@ -462,7 +462,6 @@ public final class ForeignEnergy1710 {
 
         /** The packet to offer: the tier of the block's output when it has one, else the low-voltage packet (32 EU). */
         int packet(TileEntity tile) {
-            if (!dev.modding.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return 32; // the storage tiers are verified for Minecraft 1.2.5 only
             int out = units(output, tile);
             return out <= 0 ? 32 : EnergyRates.packetForOutput(out);
         }

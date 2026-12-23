@@ -68,7 +68,7 @@ public abstract class EntityAIMoveToBlock extends EntityAIBase {
 
     private boolean searchForDestination() {
         int i = searchLength;
-        BlockPos origin = creature.getPosition();
+        BlockPos origin = new BlockPos(creature);
         for (int k = 0; k <= 1; k = k > 0 ? -k : 1 - k) {
             for (int l = 0; l < i; ++l) {
                 for (int i1 = 0; i1 <= l; i1 = i1 > 0 ? -i1 : 1 - i1) {

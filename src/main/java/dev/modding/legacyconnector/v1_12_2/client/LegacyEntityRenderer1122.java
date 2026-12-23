@@ -178,9 +178,36 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
                     pose.popPose();
                     RenderContext.end();
                 }
+                if (drawn && renderer.isMultipass()) {
+                    int passLight = light;
+                    dev.modding.legacyconnector.client.SecondPasses.add(entity, pose, (p, b) -> secondPass(renderer, legacy, entity, partialTicks, p, b, passLight, overlay));
+                }
             }
         }
         return drawn;
+    }
+
+    /** {@code renderMultipass}, where 1.12's boats keep the water out and other mods draw see-through parts. */
+    private static void secondPass(Render<legacyconnector.v1_12_2.net.minecraft.entity.Entity> renderer, legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy, Entity entity,
+            float partialTicks, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double x = Mth.lerp(partialTicks, entity.xOld, entity.getX()) - cam.x;
+        double y = Mth.lerp(partialTicks, entity.yOld, entity.getY()) - cam.y;
+        double z = Mth.lerp(partialTicks, entity.zOld, entity.getZ()) - cam.z;
+        // the exact depth state: a pass that writes depth alone (colorMask off) is flushed with it
+        RenderContext.beginWorld(pose, buffers, light, overlay, RenderContext.KIND_WORLD, true);
+        pose.pushPose();
+        try {
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator.mcc$reset();
+            pose.translate(-x, -y, -z);
+            renderer.renderMultipass(legacy, x, y, z, Mth.lerp(partialTicks, entity.yRotO, entity.getYRot()), partialTicks);
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("running the second pass of the entity renderer " + renderer.getClass().getName(), e);
+        } finally {
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator.mcc$reset();
+            pose.popPose();
+            RenderContext.end();
+        }
     }
 
     /** RenderManager's view of the frame (1.12 cached it in cacheActiveRenderInfo): camera, angles, viewer, pointed entity, world. */

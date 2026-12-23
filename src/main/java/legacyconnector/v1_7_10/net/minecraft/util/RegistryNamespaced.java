@@ -232,6 +232,12 @@ public class RegistryNamespaced extends RegistrySimple implements Iterable<Objec
     private static boolean WARNED;
 
     public void addObject(int id, String name, Object obj) {
+        // an object that is registered already, written again under its mod's own unprefixed name and a numeric id (MCreator: registerBlock, then
+        // blockRegistry.addObject(id, name, block)): nothing to add, and the id must not read as a swap of the vanilla entry that holds it
+        if (obj != null && name != null && nameOf.apply(obj) != null) {
+            Object named = getObject(ensureNamespaced(name));
+            if (named == null || named == obj) return;
+        }
         // an object put at a name or id another object holds is a swap (1.7.10's addObject wrote both tables), as through putObject
         Object held = name == null ? null : getObject(name);
         if (held == null) held = getObjectById(id);

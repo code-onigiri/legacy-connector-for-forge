@@ -115,8 +115,11 @@ public class ItemArmor extends Item {
             return soundEvent;
         }
 
+        /** The repair item of Minecraft 1.9 to 1.10 mods, which set this field instead of calling {@code setRepairItem}. */
+        public Item customCraftingMaterial;
+
         public Item getRepairItem() {
-            return repairMaterial.getItem();
+            return getRepairItemStack().getItem();
         }
 
         public ArmorMaterial setRepairItem(ItemStack stack) {
@@ -125,6 +128,7 @@ public class ItemArmor extends Item {
         }
 
         public ItemStack getRepairItemStack() {
+            if (repairMaterial.isEmpty() && customCraftingMaterial != null) return new ItemStack(customCraftingMaterial);
             return repairMaterial;
         }
 
@@ -183,6 +187,13 @@ public class ItemArmor extends Item {
         if (material != ArmorMaterial.LEATHER) return 16777215;
         var display = stack.getSubCompound("display");
         return display != null && display.hasKey("color", 3) ? display.getInteger("color") : 10511680;
+    }
+
+    /** 1.8: the first layer of the icon has the armour's colour, the one over it none. Asked for the items of 1.8 mods only (Colors1122). */
+    @Override
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        int color = renderPass > 0 ? -1 : getColor(stack);
+        return color < 0 ? 16777215 : color;
     }
 
     public void removeColor(ItemStack stack) {

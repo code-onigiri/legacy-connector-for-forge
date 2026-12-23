@@ -46,6 +46,12 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
         return (legacy != null && legacy.isImmuneToFire) || super.fireImmune();
     }
 
+    /** Forge {@code getPickedResult}: the stack the middle click gives. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        return LegacyHosts.customPick(legacy) ? LegacyHosts.pick(legacy) : super.getPickResult();
+    }
+
     @Override
     public float maxUpStep() {
         return legacy != null ? legacy.mcc$localStepHeight() : super.maxUpStep();
@@ -184,8 +190,13 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (legacy == null) return false;
+        if (legacy == null || LegacyHookState.ownFireDamage(legacy, source, amount)) return false;
         return legacy.attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source), amount);
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!LegacyHookState.ownLavaDamage(legacy)) super.lavaHurt();
     }
 
     @Override
@@ -221,6 +232,14 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
     @Override
     public void playerTouch(Player player) {
         if (legacy != null) legacy.onCollideWithPlayer((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) EntityBridge.wrap(player));
+    }
+
+    /** Forge 1.7.10 {@code shouldDismountInWater}: a living mount lets its rider go under water. */
+    @Override
+    public boolean dismountsUnderwater() {
+        if (legacy == null) return super.dismountsUnderwater();
+        var rider = getFirstPassenger();
+        return legacy.shouldDismountInWater(rider == null ? null : EntityBridge.wrap(rider));
     }
 
     /** Forge 1.7.10 {@code shouldRiderSit}: stand-on vehicles (OreSpawn's Hoverboard) say false, and the renderers ask the vehicle. */

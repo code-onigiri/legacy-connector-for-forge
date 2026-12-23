@@ -120,7 +120,7 @@ public final class LegacySupport {
         return new Support(Level.NOT_APPLICABLE, note);
     }
 
-    /** One row; the arguments follow the version order 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.12.2, b1.7.3, 1.20.1, 1.2.5 (a column of its own that mirrors 1.4.7: hosted by the 1.4.7 layer), 1.11.2 (mirrors 1.12.2: hosted by the 1.12.2 layer), 1.7.2 (mirrors 1.7.10: hosted on the 1.7.10 shim). */
+    /** One row; the arguments follow the version order 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.12.2, b1.7.3, 1.20.1, 1.2.5 and 1.3.2 (columns of their own that mirror 1.4.7: hosted by the 1.4.7 layer), 1.7.2, 1.11.2 (mirrors 1.12.2: hosted by the 1.12.2 layer), 1.10.2, 1.9.4 and 1.8.9 (the same), 1.1 and 1.0 (mirror 1.4.7 like 1.2.5; last), 1.7.2 (mirrors 1.7.10: hosted on the 1.7.10 shim). */
     private static void row(Feature f, Support v147, Support v152, Support v164, Support v1710, Support v1122, Support beta, Support v1201) {
         MATRIX.put(f, new Support[] {v147, v152, v164, v1710, v1122, beta, v1201, v147, v1710, v1122});
     }

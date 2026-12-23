@@ -74,6 +74,16 @@ public class Mouse {
         wheel += (int) Math.round(vertical * 120.0D);
     }
 
+    /**
+     * LWJGL 2's {@code setGrabbed} dropped the movement and wheel counted so far, which happened whenever a screen opened over the game: the wheel
+     * turned in earlier screens is not the new screen's.
+     */
+    public static void mcc$resetMotion() {
+        wheel = 0;
+        lastX = Double.NaN;
+        lastY = Double.NaN;
+    }
+
     /** Movement since the last call, in window pixels (up is positive in LWJGL 2's y axis). */
     public static int getDX() {
         try {
@@ -151,12 +161,14 @@ public class Mouse {
         eventButtonState = state;
     }
 
+    // While a screen event is dispatched it is that event which is read, also one without a button (a movement right after a click, in the same
+    // frame): answered with the held click it was handled as a second press or release, which put a picked up item back into its slot.
     public static int getEventButton() {
-        return eventButton == -1 && readBuffer.hasRemaining() ? heldButton : eventButton;
+        return !inScreenEvent && eventButton == -1 && readBuffer.hasRemaining() ? heldButton : eventButton;
     }
 
     public static boolean getEventButtonState() {
-        return eventButton == -1 && readBuffer.hasRemaining() ? heldState : eventButtonState;
+        return !inScreenEvent && eventButton == -1 && readBuffer.hasRemaining() ? heldState : eventButtonState;
     }
 
     /**

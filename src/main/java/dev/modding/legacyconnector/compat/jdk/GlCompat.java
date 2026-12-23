@@ -286,6 +286,22 @@ public final class GlCompat {
         return dev.modding.legacyconnector.core.glsl.UserAttributes.genVertexArray();
     }
 
+    public static void glGenVertexArraysARB(java.nio.IntBuffer out) {
+        for (int i = out.position(); i < out.limit(); i++) out.put(i, glGenVertexArraysARB());
+    }
+
+    public static void glDeleteVertexArraysARB(int array) {
+        dev.modding.legacyconnector.core.glsl.UserAttributes.deleteVertexArray(array);
+    }
+
+    public static void glDeleteVertexArraysARB(java.nio.IntBuffer arrays) {
+        for (int i = arrays.position(); i < arrays.limit(); i++) glDeleteVertexArraysARB(arrays.get(i));
+    }
+
+    public static boolean glIsVertexArrayARB(int array) {
+        return dev.modding.legacyconnector.core.glsl.UserAttributes.isVertexArray(array);
+    }
+
     public static void glBindVertexArrayARB(int array) {
         dev.modding.legacyconnector.core.glsl.UserAttributes.bindVertexArray(array);
     }
@@ -320,6 +336,40 @@ public final class GlCompat {
 
     public static void glVertexAttribPointerBuffer(int index, int size, boolean normalized, int stride, java.nio.FloatBuffer data) {
         dev.modding.legacyconnector.core.glsl.UserAttributes.pointerClient(index, size, normalized, stride, data);
+    }
+
+    public static void glVertexAttribPointerBuffer(int index, int size, boolean normalized, int stride, java.nio.DoubleBuffer data) {
+        if (data == null) return;
+        java.nio.ByteBuffer raw = attributeBytes(data.remaining() * 8L);
+        raw.asDoubleBuffer().put(data.duplicate());
+        glVertexAttribPointerBuffer(index, size, 0x140A, normalized, stride, raw);
+    }
+
+    public static void glVertexAttribPointerBuffer(int index, int size, boolean unsigned, boolean normalized, int stride, java.nio.ByteBuffer data) {
+        glVertexAttribPointerBuffer(index, size, unsigned ? 0x1401 : 0x1400, normalized, stride, data);
+    }
+
+    public static void glVertexAttribPointerBuffer(int index, int size, boolean unsigned, boolean normalized, int stride, java.nio.ShortBuffer data) {
+        if (data == null) return;
+        java.nio.ByteBuffer raw = attributeBytes(data.remaining() * 2L);
+        raw.asShortBuffer().put(data.duplicate());
+        glVertexAttribPointerBuffer(index, size, unsigned ? 0x1403 : 0x1402, normalized, stride, raw);
+    }
+
+    public static void glVertexAttribPointerBuffer(int index, int size, boolean unsigned, boolean normalized, int stride, java.nio.IntBuffer data) {
+        if (data == null) return;
+        java.nio.ByteBuffer raw = attributeBytes(data.remaining() * 4L);
+        raw.asIntBuffer().put(data.duplicate());
+        glVertexAttribPointerBuffer(index, size, unsigned ? 0x1405 : 0x1404, normalized, stride, raw);
+    }
+
+    /** The form that names the component type: the bytes are read in the order the machine has, as GL did. */
+    public static void glVertexAttribPointerBuffer(int index, int size, int type, boolean normalized, int stride, java.nio.ByteBuffer data) {
+        dev.modding.legacyconnector.core.glsl.UserAttributes.pointerClient(index, size, type, normalized, stride, data);
+    }
+
+    private static java.nio.ByteBuffer attributeBytes(long length) {
+        return java.nio.ByteBuffer.allocate(Math.toIntExact(length)).order(java.nio.ByteOrder.nativeOrder());
     }
 
     // Uniform uploads: they apply to the program bound now (LegacyPrograms keeps the values until a draw applies the program).

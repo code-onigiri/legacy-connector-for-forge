@@ -31,7 +31,7 @@ import dev.modding.legacyconnector.v1_12_2.compat.srparasites.SrpStationary1122;
  * jump control, attributes, equipment, combat and despawning; the legacy object's overrides run in their place (tick -> onUpdate,
  * aiStep -> onLivingUpdate, the server AI step -> the legacy task lists and updateAITasks, ...).
  */
-public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.modding.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
+public class MobHost1122 extends PathfinderMob implements dev.modding.legacyconnector.util.TravelSide.Hosted, LivingHost1122, dev.modding.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
         net.minecraft.world.entity.PlayerRideableJumping {
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(MobHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -341,7 +341,13 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (legacy == null) return super.hurt(source, amount);
+        if (HookState1122.ownFireDamage(legacy, source, amount)) return false;
         return legacy.attackEntityFrom(legacySource(source), amount);
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!HookState1122.ownLavaDamage(legacy)) super.lavaHurt();
     }
 
     @Override
@@ -908,6 +914,15 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
         return l != null ? Sounds1122.modern(l.mcc$deathSound()) : super.getDeathSound();
     }
 
+    /** 1.12 {@code getFallSound(height)}: more than 4 blocks is the big fall. A mod's null is silence. */
+    @Override
+    public Fallsounds getFallSounds() {
+        EntityLivingBase l = living();
+        if (l == null) return super.getFallSounds();
+        SoundEvent small = Sounds1122.modern(l.mcc$fallSound(4)), big = Sounds1122.modern(l.mcc$fallSound(5));
+        return new Fallsounds(small == null ? net.minecraft.sounds.SoundEvents.EMPTY : small, big == null ? net.minecraft.sounds.SoundEvents.EMPTY : big);
+    }
+
     @Override
     protected float getSoundVolume() {
         EntityLivingBase l = living();
@@ -1034,6 +1049,30 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
         }
     }
 
+    /**
+     * Despawning goes through the legacy {@code despawnEntity}, as in 1.12: a boss that overrides it with nothing stays however far the players are,
+     * one that calls super gets the game's rules. What Peaceful removes goes afterwards (Twilight Forest's bosses put their spawner back first).
+     */
+    @Override
+    public void checkDespawn() {
+        if (!(legacy instanceof EntityLiving l) || level().isClientSide()) {
+            super.checkDespawn();
+            return;
+        }
+        try {
+            l.mcc$despawnEntity();
+        } catch (RuntimeException | LinkageError e) {
+            super.checkDespawn();
+            return;
+        }
+        if (!isRemoved() && level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && shouldDespawnInPeaceful()) discard();
+    }
+
+    /** The game's own despawn rules: what the base {@code EntityLiving.despawnEntity} does. */
+    public void mcc$vanillaDespawn() {
+        super.checkDespawn();
+    }
+
     @Override
     public boolean removeWhenFarAway(double distanceSq) {
         return legacy instanceof EntityLiving l ? l.mcc$canDespawn() : super.removeWhenFarAway(distanceSq);
@@ -1046,6 +1085,8 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        // a living entity that is no EntityLiving (a stand, a dummy, an easel) has only Entity's own hook
+        if (legacy != null && !(legacy instanceof EntityLiving)) return HookState1122.interact(legacy, player, hand, level().isClientSide());
         if (!(legacy instanceof EntityLiving l) || !(EntityBridge1122.wrap(player) instanceof EntityPlayer p)) return InteractionResult.PASS;
         try {
             return l.mcc$processInteract(p, HookState1122.hand(hand)) ? InteractionResult.sidedSuccess(level().isClientSide()) : InteractionResult.PASS;
@@ -1103,6 +1144,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
         if (legacy == null) return;
         // a throwing writeEntityToNBT must not fail the chunk save: the last good legacy keys are saved instead
         lastGoodNbt = dev.modding.legacyconnector.core.NbtSaveGuard.guardInPlace(tag, lastGoodNbt, () -> {
+            legacy.mcc$saveExtended(new NBTTagCompound(tag));
             legacy.mcc$writeEntityToNBT(new NBTTagCompound(tag));
             legacy.mcc$writeCaps(new NBTTagCompound(tag));
         }, legacy, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(getType()), blockPosition().toShortString());
@@ -1126,6 +1168,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
         super.readAdditionalSaveData(tag);
         if (legacy == null) return;
         try {
+            legacy.mcc$loadExtended(new NBTTagCompound(tag));
             legacy.mcc$readEntityFromNBT(new NBTTagCompound(tag));
             legacy.mcc$readCaps(new NBTTagCompound(tag));
         } catch (RuntimeException | LinkageError e) {
@@ -1174,6 +1217,11 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, dev.mo
             net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.material.FluidState fluid, float resistance) {
         Float own = HostForwards1122.explosionResistance(legacy, explosion, pos, state);
         return own != null ? own : super.getBlockExplosionResistance(explosion, level, pos, state, fluid, resistance);
+    }
+
+    @Override
+    public boolean legacyconnector$ownSteering() {
+        return HostForwards1122.ownSteering(legacy);
     }
 
     @Override

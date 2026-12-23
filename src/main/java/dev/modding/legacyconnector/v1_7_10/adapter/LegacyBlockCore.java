@@ -158,6 +158,8 @@ public final class LegacyBlockCore {
         final boolean pickBlock;
         final boolean fireSource;
         final boolean entityDestroy;
+        /** 1.4.7 to 1.6.4: the mod overrides {@code canDragonDestroy(world, x, y, z)}. */
+        final boolean dragonDestroy;
         /** The mod overrides {@code Block.canHarvestBlock(player, meta)}: it decides itself whether the drop needs a tool (IC2's cables: always). */
         final boolean customCanHarvest;
         /** The mod overrides harvestBlock (drops twice with an axe, awards stats...): its code runs instead of the plain drop. */
@@ -167,6 +169,8 @@ public final class LegacyBlockCore {
         final boolean customExplosion;
         /** The mod overrides {@code canConnectRedstone(world, x, y, z, side)}: it decides whether redstone dust connects to it. */
         final boolean redstoneConnect;
+        /** The mod overrides {@code shouldCheckWeakPower(world, x, y, z, side)}: it decides whether the block passes on strong power. */
+        final boolean checkWeakPower;
         /** The mod overrides the position and exploder aware {@code getExplosionResistance(entity, world, x, y, z, ex, ey, ez)}. */
         final boolean explosionResistance;
         /** The mod overrides {@code canDropFromExplosion(explosion)}. */
@@ -220,6 +224,7 @@ public final class LegacyBlockCore {
                             legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.class);
             this.entityDestroy = overrides(legacy, "canEntityDestroy", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class,
                     int.class, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class);
+            this.dragonDestroy = overrides(legacy, "canDragonDestroy", World.class, int.class, int.class, int.class);
             this.customCanHarvest = overrides(legacy, "canHarvestBlock", EntityPlayer.class, int.class);
             this.customHarvest = overrides(legacy, "harvestBlock", World.class, EntityPlayer.class, int.class, int.class, int.class, int.class);
             this.customRemoval = overrides(legacy, "removedByPlayer", World.class, EntityPlayer.class, int.class, int.class, int.class)
@@ -231,8 +236,10 @@ public final class LegacyBlockCore {
                     legacyconnector.v1_7_10.net.minecraft.world.Explosion.class);
             this.redstoneConnect = overrides(legacy, "canConnectRedstone", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class,
                     int.class, int.class);
-            this.explosionResistance = overrides(legacy, "getExplosionResistance", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class, World.class, int.class,
-                    int.class, int.class, double.class, double.class, double.class);
+            this.checkWeakPower = overrides(legacy, "shouldCheckWeakPower", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class,
+                    int.class, int.class);
+            this.explosionResistance = overrides(legacy, "getExplosionResistance", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class, World.class,
+                    int.class, int.class, int.class, double.class, double.class, double.class);
             this.explosionDrops = overrides(legacy, "canDropFromExplosion", legacyconnector.v1_7_10.net.minecraft.world.Explosion.class);
             this.expDrop = overrides(legacy, "getExpDrop", legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class);
             this.customRotate = overrides(legacy, "rotateBlock", World.class, int.class, int.class, int.class,
@@ -296,7 +303,7 @@ public final class LegacyBlockCore {
             LegacyBlockCore core = a.mcc$core();
             try {
                 core.refreshProperties();
-                if (cachesBuilt) for (BlockState state : core.block.getStateDefinition().getPossibleStates()) state.initCache();
+                if (cachesBuilt) dev.modding.legacyconnector.util.StateCaches.rebuild(core.block);
             } catch (RuntimeException | LinkageError e) {
                 LegacyCall.failed("refreshProperties", core.legacy, e, null);
             }
@@ -926,8 +933,8 @@ public final class LegacyBlockCore {
         Vec3 h = hit.getLocation();
         AutoCloseable aim = dev.modding.legacyconnector.core.ClickAim.begin(player, h);
         try {
-            return legacy.onBlockActivated(world(level), pos.getX(), pos.getY(), pos.getZ(), player(player), hit.getDirection().get3DDataValue(),
-                    (float) (h.x - pos.getX()), (float) (h.y - pos.getY()), (float) (h.z - pos.getZ()));
+            return legacy.onBlockActivated(world(level), pos.getX(), pos.getY(), pos.getZ(), player(player),
+                    hit.getDirection().get3DDataValue(), (float) (h.x - pos.getX()), (float) (h.y - pos.getY()), (float) (h.z - pos.getZ()));
         } finally {
             dev.modding.legacyconnector.core.ClickAim.end(aim);
         }
@@ -973,11 +980,26 @@ public final class LegacyBlockCore {
             for (Direction d : Direction.values()) {
                 BlockPos at = pos.relative(d);
                 if (!server.isLoaded(at)) continue;
-                if (server.getBlockState(at).getBlock() instanceof LegacyBlockAdapter neighbour) {
-                    neighbour.mcc$core().notifyTileChange(server, at, pos);
+                BlockState beside = server.getBlockState(at);
+                if (beside.getBlock() instanceof LegacyBlockAdapter neighbour) neighbour.mcc$core().notifyTileChange(server, at, pos);
+                if (!beside.isRedstoneConductor(server, at)) continue;
+                BlockPos behind = at.relative(d);
+                if (server.isLoaded(behind) && server.getBlockState(behind).getBlock() instanceof LegacyBlockAdapter far) {
+                    tileChanged(far, server, behind, pos, true);
                 }
             }
         }));
+    }
+
+    /** {@code through}: the block sits behind a solid one and hears of the change only when its {@code getWeakChanges} says so. */
+    private void tileChanged(LegacyBlockAdapter listener, net.minecraft.server.level.ServerLevel server, BlockPos at, BlockPos tile, boolean through) {
+        try {
+            var block = listener.mcc$core().legacy;
+            if (through && !block.getWeakChanges(world(server), at.getX(), at.getY(), at.getZ())) return;
+            block.onNeighborChange(world(server), at.getX(), at.getY(), at.getZ(), tile.getX(), tile.getY(), tile.getZ());
+        } catch (RuntimeException | LinkageError e) {
+            legacyFailure("onNeighborChange", e);
+        }
     }
 
     @HostOverride
@@ -1255,11 +1277,13 @@ public final class LegacyBlockCore {
     // ------------------------------------------------------------------ shape and rendering
 
     /**
-     * A render id above the vanilla ones with no ISimpleBlockRenderingHandler behind it draws nothing in 1.7.10 (BiblioCraft
-     * gives its tile-entity-rendered blocks such ids): the block is invisible, not a cube.
+     * A render id outside the vanilla ones (above 41, or negative: mods write -2 as well as -1) with no ISimpleBlockRenderingHandler behind it
+     * draws nothing in 1.7.10 (BiblioCraft gives its tile-entity-rendered blocks such ids): the block is invisible, not a cube over the tile's model.
      */
     public static boolean drawnByNobody(int type) {
-        if (type <= 41) return false;
+        // 0 to 41 are the shapes RenderBlocks drew itself; every other id (a mod's, or a negative one other than -1, as Wintercraft's
+        // snow globe uses -2 for a block drawn only by its tile entity renderer) went to FML's handlers, which drew nothing without one
+        if (type >= 0 && type <= 41) return false;
         try {
             return legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(type) == null;
         } catch (RuntimeException | LinkageError e) {
@@ -1284,7 +1308,7 @@ public final class LegacyBlockCore {
                 // Forge's getLightOpacity(world, x, y, z), which 1.7.10's light engine asked: blocks keyed by metadata answer it per variant
                 // (Thaumcraft's amber dims light, its warded glass does not). Vanilla caches the answer per state over an empty getter, so
                 // the state asked about is what the legacy code reads back.
-                BlockGetter view = lightView(state, level, pos);
+                BlockGetter view = dev.modding.legacyconnector.core.LightViews.forQuery(state, level, pos);
                 if (view != null) {
                     return Math.min(15, Math.max(0, legacy.getLightOpacity(BlockAccessView.of(view), pos.getX(), pos.getY(), pos.getZ())));
                 }
@@ -1300,32 +1324,14 @@ public final class LegacyBlockCore {
      * Light that depends on the metadata or the tile entity ({@code getLightValue(IBlockAccess, x, y, z)}): the block properties only
      * hold the plain {@code getLightValue()}, so RotaryCraft's floodlight beam and ChromatiCraft's crystals gave no light.
      */
-    /** The view the light engine's questions to legacy code read (see getLightEmission); null when it cannot be read safely. */
-    private BlockGetter lightView(BlockState state, BlockGetter level, BlockPos pos) {
-        if (level == null || pos == null) return null;
-        BlockGetter view = level;
-        if (level instanceof net.minecraft.world.level.Level l && !onOwnThread(l)) {
-            // the light engine's worker threads: the legacy code reads the chunk being lit, never the level, whose block reads
-            // wait for chunks the busy server thread cannot finish (ChromatiCraft's pylon reads its tile entity: the server hung)
-            var chunk = l.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4);
-            if (!(chunk instanceof BlockGetter)) return null;
-            view = new LightingView(l);
-        }
-        // The light engine asks about a state before (or after) the level holds it there (a block being placed, a state another
-        // block leaves behind): the legacy code reads its own metadata back from the world, so it must see the state it is asked
-        // about (an ore's light table indexed by whatever block the spot held: index 15 of a 7-entry table).
-        if (view.getBlockState(pos) != state) view = new StateAtView(view, pos.immutable(), state);
-        return view;
-    }
-
     @HostOverride
     public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
         if (!bound.dynamicLight || level == null || pos == null) return host.mcc$super$getLightEmission(state, level, pos);
-        BlockGetter view = lightView(state, level, pos);
+        BlockGetter view = dev.modding.legacyconnector.core.LightViews.forQuery(state, level, pos);
         if (view == null) return host.mcc$super$getLightEmission(state, level, pos);
         try {
             return Math.min(15, Math.max(0, legacy.getLightValue(BlockAccessView.of(view), pos.getX(), pos.getY(), pos.getZ())));
-        } catch (RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError | StackOverflowError e) {
             LegacyCall.failed("getLightEmission", legacy, e, null);
             return host.mcc$super$getLightEmission(state, level, pos);
         }
@@ -1564,6 +1570,17 @@ public final class LegacyBlockCore {
                 if (bound.selectedBox) {
                     AxisAlignedBB box = legacy.getSelectedBoundingBoxFromPool(world(level), pos.getX(), pos.getY(), pos.getZ());
                     if (box != null) {
+                        // a block of a larger door answers the whole door's box: where the look meets it, that is the target and the outline
+                        VoxelShape whole = wholeSelection(box, pos, eye, end);
+                        if (whole != null) {
+                            // today's server refuses a click further than a block from the middle of the block it names, 1.7.10 did not: name the cell the
+                            // look meets the box in when it is one of the same door, else keep to this block's own part of the box
+                            BlockPos met = meetingCell(box, eye, end);
+                            if (met == null || met.equals(pos)) return whole;
+                            if (level.getBlockState(met).getBlock() == level.getBlockState(pos).getBlock()
+                                    && sameBox(box, legacy.getSelectedBoundingBoxFromPool(world(level), met.getX(), met.getY(), met.getZ()))) return Shapes.empty();
+                            if (clickAccepted(box, pos, eye, end)) return whole;
+                        }
                         VoxelShape selected = Shapes.create(Math.max(0, box.minX - pos.getX()), Math.max(0, box.minY - pos.getY()), Math.max(0, box.minZ - pos.getZ()),
                                 Math.min(1, box.maxX - pos.getX()), Math.min(1, box.maxY - pos.getY()), Math.min(1, box.maxZ - pos.getZ()));
                         if (!selected.isEmpty()) return selected;
@@ -1582,12 +1599,54 @@ public final class LegacyBlockCore {
         }
     }
 
+    /** How far a selection box may reach out of its block's cell, in blocks. */
+    private static final double SELECTION_REACH = 8;
+
+    /**
+     * A selection box (world coordinates) that leaves its block's cell, relative to the block, when the look from {@code eye} to {@code end} meets it: 1.7.10 drew it
+     * whole and hit it through every cell whose block answers it (a 2x2 hatch lies in one layer of its 2x3x2 cells). Null for a box inside the cell, or one not met.
+     */
+    static VoxelShape wholeSelection(AxisAlignedBB box, BlockPos pos, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 end) {
+        double x1 = box.minX - pos.getX(), y1 = box.minY - pos.getY(), z1 = box.minZ - pos.getZ();
+        double x2 = box.maxX - pos.getX(), y2 = box.maxY - pos.getY(), z2 = box.maxZ - pos.getZ();
+        if (x1 >= 0 && y1 >= 0 && z1 >= 0 && x2 <= 1 && y2 <= 1 && z2 <= 1 || !reachable(x1, y1, z1, x2, y2, z2)) return null;
+        var modern = new net.minecraft.world.phys.AABB(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+        if (!modern.contains(eye) && modern.clip(eye, end).isEmpty()) return null;
+        return Shapes.create(x1, y1, z1, x2, y2, z2);
+    }
+
+    private static net.minecraft.world.phys.AABB modern(AxisAlignedBB box) {
+        return new net.minecraft.world.phys.AABB(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+    }
+
+    /** See {@link dev.modding.legacyconnector.core.WholeBox#meetingCell}. */
+    static BlockPos meetingCell(AxisAlignedBB box, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 end) {
+        return dev.modding.legacyconnector.core.WholeBox.meetingCell(modern(box), eye, end);
+    }
+
+    /** See {@link dev.modding.legacyconnector.core.WholeBox#clickAccepted}. */
+    static boolean clickAccepted(AxisAlignedBB box, BlockPos pos, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 end) {
+        return dev.modding.legacyconnector.core.WholeBox.clickAccepted(modern(box), pos, eye, end);
+    }
+
+    private static boolean sameBox(AxisAlignedBB a, AxisAlignedBB b) {
+        return b != null && a.minX == b.minX && a.minY == b.minY && a.minZ == b.minZ && a.maxX == b.maxX && a.maxY == b.maxY && a.maxZ == b.maxZ;
+    }
+
+    /** A box (relative to the block) with a volume, not further than {@link #SELECTION_REACH} from the cell. */
+    private static boolean reachable(double x1, double y1, double z1, double x2, double y2, double z2) {
+        return x2 > x1 && y2 > y1 && z2 > z1 && x1 >= -SELECTION_REACH && y1 >= -SELECTION_REACH && z1 >= -SELECTION_REACH
+                && x2 <= 1 + SELECTION_REACH && y2 <= 1 + SELECTION_REACH && z2 <= 1 + SELECTION_REACH;
+    }
+
     /** True when the block's legacy selection box is empty: the shape stays targetable (ray traces use the bounds) but no outline is drawn. */
     public boolean hidesOutline(BlockGetter level, BlockPos pos) {
         if (!bound.selectedBox || !(level instanceof LevelAccessor acc)) return false;
         synchronized (legacy) {
             try {
                 AxisAlignedBB box = legacy.getSelectedBoundingBoxFromPool(world(acc), pos.getX(), pos.getY(), pos.getZ());
+                if (box != null && bound.ownRaycast && reachable(box.minX - pos.getX(), box.minY - pos.getY(), box.minZ - pos.getZ(),
+                        box.maxX - pos.getX(), box.maxY - pos.getY(), box.maxZ - pos.getZ())) return false; // the target itself, see wholeSelection
                 return box != null && (box.maxX - pos.getX() <= 0 || box.maxY - pos.getY() <= 0 || box.maxZ - pos.getZ() <= 0
                         || box.minX - pos.getX() >= 1 || box.minY - pos.getY() >= 1 || box.minZ - pos.getZ() >= 1
                         || box.maxX <= box.minX || box.maxY <= box.minY || box.maxZ <= box.minZ);
@@ -1928,6 +1987,18 @@ public final class LegacyBlockCore {
         }
     }
 
+    /** Forge's {@code Block.shouldCheckWeakPower(world, x, y, z, side)}: whether the block passes on the strong power it gets from its neighbours. */
+    @HostOverride
+    public boolean shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, Direction direction) {
+        if (!bound.checkWeakPower) return host.mcc$super$shouldCheckWeakPower(state, level, pos, direction);
+        try {
+            return legacy.shouldCheckWeakPower(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(), direction.get3DDataValue());
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("shouldCheckWeakPower", legacy, e, null);
+            return host.mcc$super$shouldCheckWeakPower(state, level, pos, direction);
+        }
+    }
+
     /**
      * Forge's {@code Block.rotateBlock(world, x, y, z, axis)} for a modern wrench or rotation request: a quarter turn about the vertical axis (clockwise
      * about up, counter-clockwise about down) is asked of the mod's own code, which changes the world itself; the state it leaves is the answer.
@@ -2084,8 +2155,11 @@ public final class LegacyBlockCore {
 
     @HostOverride
     public boolean canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
-        if (!bound.entityDestroy) return host.mcc$super$canEntityDestroy(state, level, pos, entity);
+        boolean dragon = bound.dragonDestroy && level instanceof Level && entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+        if (!bound.entityDestroy && !dragon) return host.mcc$super$canEntityDestroy(state, level, pos, entity);
         try {
+            if (dragon && !legacy.canDragonDestroy(World.mcc$wrap((Level) level), pos.getX(), pos.getY(), pos.getZ())) return false;
+            if (!bound.entityDestroy) return true;
             return legacy.canEntityDestroy(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(), EntityBridge.wrap(entity));
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("canEntityDestroy", legacy, e, null);
@@ -2100,7 +2174,6 @@ public final class LegacyBlockCore {
             var item = legacy.getItem(w, pos.getX(), pos.getY(), pos.getZ());
             if (item != null) {
                 int damage = legacy.getDamageValue(w, pos.getX(), pos.getY(), pos.getZ());
-                if (damage == 0 && metadataPicks(item)) damage = w.getBlockMetadata(pos.getX(), pos.getY(), pos.getZ());
                 return asDeepStack(new ItemStack(item, 1, damage).mcc$modern());
             }
         }
@@ -2114,12 +2187,4 @@ public final class LegacyBlockCore {
         return twin != null ? twin : stack;
     }
 
-    /**
-     * 1.4.7 to 1.6.4 pick block (the client's middle click): a block whose item has subtypes and whose mod says nothing of the pick damage
-     * (no damageDropped, getDamageValue, idPicked or getPickBlock) is picked as the subtype of its own metadata. The base getDamageValue answers
-     * damageDropped(meta), which is 0 for such a block, so every Forestry ore picked as apatite.
-     */
-    private boolean metadataPicks(legacyconnector.v1_7_10.net.minecraft.item.Item item) {
-        return false;
-    }
 }

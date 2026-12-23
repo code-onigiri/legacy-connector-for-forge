@@ -16,8 +16,13 @@ import org.slf4j.LoggerFactory;
  * the tag with {@code "forge:pollen"} then never matches. The script's text is translated in memory as it is read (like a mod jar at load; the file on
  * disk is never written): a string literal that is exactly {@code "#forge:x"}, or exactly {@code "forge:x"} where {@code x} is not one of Forge's own
  * non-tag ids ({@code forge:nbt}, {@code forge:mod_loaded}, {@code forge:conditional}...), becomes the tag name the data converter gives it (the same
- * table, through {@code ConventionTags1201}). A counted ingredient ({@code "4x #forge:x"}) keeps its count. A literal that only begins a tag ({@code "#forge:ingots/" + metal}) or names a Forge id is left alone and
- * logged. Every rewrite is logged once with its file and line. Off with {@code compat.kubejs.legacyScriptTags = false}.
+ * table, through {@code ConventionTags1201}). A literal is judged by its use as well as its text: the value of an object key that names a resource, not
+ * a tag ({@code parent: "forge:item/default"} of a generated model, {@code loader:}, {@code type:}, {@code texture:}...), stays as written (the layer
+ * answers Forge's model parents and loaders under their Forge names). A counted ingredient ({@code "4x #forge:x"}) keeps its count. A template literal
+ * that is one tag built from parts ({@code `#forge:ores/${metal}`}, as 1.20.1 packs' ore and unification scripts write them) gets its fixed category
+ * in the {@code c:} spelling; where the table renames whole paths under that category ({@code forge:ingots/brick} is {@code c:bricks/normal}), the
+ * template asks those few at run time, so every value reads as the data converter would read it. A literal that only begins a tag
+ * ({@code "#forge:ingots/" + metal}) or names a Forge id is left alone and logged. Every rewrite is logged once with its file and line. Off with {@code compat.kubejs.legacyScriptTags = false}.
  *
  * <p>{@link #translate} is the hook: call it with a script's location and its source lines once they are read.
  */
@@ -36,7 +41,17 @@ public final class LegacyScriptTags {
 
     private static final Pattern TAG_PATH = Pattern.compile("[a-z0-9_.\\-]+(/[a-z0-9_.\\-]+)*");
     private static final Pattern COUNTED = Pattern.compile("(\\d+x\\s+)(#forge:.*)");
+    /** A template literal that is one tag built from fixed parts and {@code ${...}} expressions (no braces or backquotes inside an expression). */
+    private static final Pattern TEMPLATE_TAG = Pattern.compile("(#?)forge:((?:[a-z0-9_.\\-/]|\\$\\{[^{}`]+\\})+)");
+    private static final Pattern TEMPLATE_PART = Pattern.compile("\\$\\{([^{}`]+)\\}");
+    private static final Pattern STATIC_PREFIX = Pattern.compile("[a-z0-9_.\\-]+/[a-z0-9_.\\-/]*");
+    private static final String PROBE = "lcprobe";
     private static final Set<String> LOGGED = ConcurrentHashMap.newKeySet();
+
+    /** Object keys whose value is a resource id, never a tag: model JSON written by a script ({@code parent}, {@code loader}, textures), a type. */
+    static final Set<String> RESOURCE_KEYS = Set.of("parent", "loader", "type", "render_type", "model", "texture", "particle", "base", "id");
+    private static final Pattern KEY_BEFORE = Pattern.compile("(?:^|[{,(\\s])[\"']?([A-Za-z_][\\w-]*)[\"']?\\s*:\\s*$");
+    private static final Pattern LAYER_KEY = Pattern.compile("layer\\d+");
 
     private LegacyScriptTags() {
     }
@@ -58,8 +73,15 @@ public final class LegacyScriptTags {
         return r.toString();
     }
 
-    /** The scanner: string literals outside comments, across lines (block comments and multi-line template literals carry over). */
     static int translate(String location, String[] lines, UnaryOperator<String> map) {
+        return translate(location, lines, map, prefix -> java.util.Map.of());
+    }
+
+    /**
+     * The scanner: string literals outside comments, across lines (block comments and multi-line template literals carry over). {@code map} gives a
+     * {@code forge:} tag's {@code c:} name; {@code wholePaths} the paths under a fixed prefix that the table renames as a whole (forge path to c path).
+     */
+    static int translate(String location, String[] lines, UnaryOperator<String> map, java.util.function.Function<String, java.util.Map<String, String>> wholePaths) {
         int rewritten = 0;
         boolean inBlockComment = false;
         char openTemplate = 0;
@@ -106,7 +128,8 @@ public final class LegacyScriptTags {
                         break;
                     }
                     String body = line.substring(i + 1, end);
-                    String replacement = literal(location, li + 1, body, ch == '`', map);
+                    String replacement = resourceKey(line.substring(0, i)) != null ? keptAsResource(location, li + 1, body, line.substring(0, i))
+                            : literal(location, li + 1, body, ch == '`', map, wholePaths);
                     if (replacement != null) {
                         if (out == null) out = new StringBuilder(n + 8);
                         out.append(line, copied, i + 1).append(replacement);
@@ -126,6 +149,20 @@ public final class LegacyScriptTags {
         return rewritten;
     }
 
+    /** The object key a literal is the value of, when it names a resource ({@link #RESOURCE_KEYS}, a texture layer), else null. */
+    static String resourceKey(String before) {
+        java.util.regex.Matcher m = KEY_BEFORE.matcher(before);
+        if (!m.find()) return null;
+        String key = m.group(1);
+        return RESOURCE_KEYS.contains(key) || LAYER_KEY.matcher(key).matches() ? key : null;
+    }
+
+    /** A literal used as a resource id: kept (null), logged once when it names {@code forge:}. */
+    private static String keptAsResource(String location, int line, String body, String before) {
+        if (body.contains("forge:")) log(location, line, "left alone (a resource id, the value of '" + resourceKey(before) + "'): '" + body + "'");
+        return null;
+    }
+
     /** The index of the quote closing a literal begun before {@code from}, or -1 (escapes skipped). */
     private static int closing(String line, int from, char quote) {
         for (int i = from; i < line.length(); i++) {
@@ -140,13 +177,17 @@ public final class LegacyScriptTags {
     }
 
     /** The new text of a literal's body, or null to keep it. */
-    private static String literal(String location, int line, String body, boolean template, UnaryOperator<String> map) {
+    private static String literal(String location, int line, String body, boolean template, UnaryOperator<String> map,
+            java.util.function.Function<String, java.util.Map<String, String>> wholePaths) {
         int at = body.indexOf("forge:");
         if (at < 0) return null;
+        // a template literal without an expression is a plain string
+        if (template && body.indexOf("${") < 0) template = false;
+        if (template) return templateTag(location, line, body, map, wholePaths);
         // KubeJS's counted ingredient string ("4x #forge:dusts/lead"): the count stays, the tag after it is read as a whole tag literal
         java.util.regex.Matcher counted = COUNTED.matcher(body);
         if (!template && counted.matches()) {
-            String tag = literal(location, line, counted.group(2), false, map);
+            String tag = literal(location, line, counted.group(2), false, map, wholePaths);
             return tag == null ? null : counted.group(1) + tag;
         }
         boolean hash = body.startsWith("#forge:");
@@ -168,6 +209,70 @@ public final class LegacyScriptTags {
         String result = (hash ? "#" : "") + mapped;
         log(location, line, "'" + body + "' -> '" + result + "'");
         return result;
+    }
+
+    /**
+     * A template literal that is one tag ({@code `#forge:ores/${m}`}, {@code `forge:storage_blocks/raw_${m}`}): the fixed part up to the first
+     * expression names the category, which must be whole (it has a {@code /}); it is mapped as the table maps any path under it. The paths under it
+     * that the table renames as a whole are asked at run time by a small function around the rest, so a value naming one of them gets its own name.
+     */
+    private static String templateTag(String location, int line, String body, UnaryOperator<String> map,
+            java.util.function.Function<String, java.util.Map<String, String>> wholePaths) {
+        java.util.regex.Matcher m = TEMPLATE_TAG.matcher(body);
+        if (!m.matches()) {
+            log(location, line, "left alone (a template literal, not one tag): '" + body + "'");
+            return null;
+        }
+        String hash = m.group(1);
+        String path = m.group(2);
+        int expr = path.indexOf("${");
+        String prefix = path.substring(0, expr);
+        if (!STATIC_PREFIX.matcher(prefix).matches()) {
+            log(location, line, "left alone (a template literal whose category is not fixed): '" + body + "'");
+            return null;
+        }
+        String probe = map.apply("forge:" + prefix + PROBE);
+        if (probe == null || !probe.startsWith("c:") || !probe.endsWith(PROBE)) {
+            log(location, line, "left alone (no c: name for the category): '" + body + "'");
+            return null;
+        }
+        String mappedPrefix = probe.substring(2, probe.length() - PROBE.length());
+        String rest = path.substring(expr);
+        java.util.Map<String, String> renamed = wholePaths.apply(prefix);
+        String result;
+        if (renamed == null || renamed.isEmpty()) {
+            result = hash + "c:" + mappedPrefix + rest;
+        } else {
+            StringBuilder table = new StringBuilder("{");
+            for (var e : new java.util.TreeMap<>(renamed).entrySet()) {
+                if (!e.getKey().startsWith(prefix)) continue;
+                if (table.length() > 1) table.append(',');
+                table.append(jsString(e.getKey().substring(prefix.length()))).append(':').append(jsString(e.getValue()));
+            }
+            table.append('}');
+            result = hash + "c:${(function(r){var t=" + table + ";return Object.prototype.hasOwnProperty.call(t,r)?t[r]:" + jsString(mappedPrefix)
+                    + "+r;})(" + concatenation(rest) + ")}";
+        }
+        log(location, line, "`" + body + "` -> `" + result + "`");
+        return result;
+    }
+
+    /** The rest of a template tag ({@code ${m}_ore}) as a JavaScript string expression ({@code ""+(m)+"_ore"}). */
+    private static String concatenation(String rest) {
+        StringBuilder out = new StringBuilder("\"\"");
+        java.util.regex.Matcher m = TEMPLATE_PART.matcher(rest);
+        int from = 0;
+        while (m.find()) {
+            if (m.start() > from) out.append('+').append(jsString(rest.substring(from, m.start())));
+            out.append("+(").append(m.group(1)).append(')');
+            from = m.end();
+        }
+        if (from < rest.length()) out.append('+').append(jsString(rest.substring(from)));
+        return out.toString();
+    }
+
+    private static String jsString(String s) {
+        return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
     private static void log(String location, int line, String what) {

@@ -228,6 +228,13 @@ public class LegacyMenu extends AbstractContainerMenu {
         crafterAdded = true;
     }
 
+    /** While the server hosts a container a mod opened by hand, before the mod adds its listener (see {@link #broadcastChanges}). */
+    private boolean opening;
+
+    public void mcc$setOpening(boolean opening) {
+        this.opening = opening;
+    }
+
     /** Client: the screen was built from a mod's own packet and the server's window id has not arrived yet. */
     private boolean detached;
 
@@ -355,8 +362,9 @@ public class LegacyMenu extends AbstractContainerMenu {
         LegacySlot.syncing(super::broadcastChanges);
         // A container whose mod registers the player itself (IC2's launchGui: openContainer = c, then addCraftingToCrafters) is hosted
         // before that call: change detection with no listener cached the first values (a BatBox's energy) without sending them, and the
-        // mod sends a value again only when it changes, so the client showed 0 for a full, idle machine.
-        if (legacy.mcc$hasCrafters()) legacy.detectAndSendChanges();
+        // mod sends a value again only when it changes, so the client showed 0 for a full, idle machine. From the next tick on the container is asked
+        // with or without a listener, as EntityPlayerMP.onUpdate did: a container that has none sends its slots to its owner itself.
+        if (!opening || legacy.mcc$hasCrafters()) legacy.detectAndSendChanges();
     }
 
     @Override

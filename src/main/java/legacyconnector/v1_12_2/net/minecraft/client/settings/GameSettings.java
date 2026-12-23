@@ -30,6 +30,20 @@ public class GameSettings {
         return out;
     }
 
+    /** Switches one skin layer and tells the server, so other players see it too. */
+    public void setModelPartEnabled(legacyconnector.v1_12_2.net.minecraft.entity.player.EnumPlayerModelParts part, boolean enable) {
+        net.minecraft.client.Minecraft.getInstance().options.toggleModelPart(part.mcc$modern(), enable);
+    }
+
+    public void switchModelPartEnabled(legacyconnector.v1_12_2.net.minecraft.entity.player.EnumPlayerModelParts part) {
+        setModelPartEnabled(part, !net.minecraft.client.Minecraft.getInstance().options.isModelPartEnabled(part.mcc$modern()));
+    }
+
+    /** Sends the settings a server knows (language, view distance, chat, skin layers, main hand); nothing outside a world. */
+    public void sendSettingsToServer() {
+        net.minecraft.client.Minecraft.getInstance().options.broadcastOptions();
+    }
+
     public boolean advancedItemTooltips;
     @Deprecated
     public int particleSetting;
@@ -150,6 +164,68 @@ public class GameSettings {
         return out;
     }
 
+    /** Phantom: the tutorial step the options hold, the modern option of the same name ({@link #mcc$get$tutorialStep}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps tutorialStep;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps mcc$get$tutorialStep(GameSettings s) {
+        return legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps.getTutorial(
+                dev.modding.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
+    }
+
+    /** Sets the option (saved with the options, as 1.12.2 did when it next wrote them). */
+    public static void mcc$set$tutorialStep(GameSettings s, legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps v) {
+        try {
+            dev.modding.legacyconnector.v1_12_2.client.Tutorials1122.setOption(v == null ? "none" : v.getName());
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+    }
+
+    /**
+     * Phantom: the resource packs the player chose, by name ({@link #mcc$get$resourcePacks}): the game's selected packs in its order, a pack
+     * file by its file name (as {@code ResourcePackRepository.Entry.getResourcePackName()} gives it), without the packs the game always
+     * loads (the vanilla assets, the mods' resources), which 1.12.2 did not list either.
+     */
+    @Deprecated
+    public java.util.List<String> resourcePacks;
+
+    public static java.util.List<String> mcc$get$resourcePacks(GameSettings s) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            var repo = mc().getResourcePackRepository();
+            for (String id : mc().options.resourcePacks) {
+                var pack = repo.getPack(id);
+                if (pack != null && pack.isRequired()) continue;
+                out.add(id.startsWith("file/") ? id.substring("file/".length()) : id);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+        return out;
+    }
+
+    /** Sets the chosen packs by name (applied at the next resource reload, as in 1.12.2); the packs the game always loads stay. */
+    public static void mcc$set$resourcePacks(GameSettings s, java.util.List<String> names) {
+        try {
+            var repo = mc().getResourcePackRepository();
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            for (String id : mc().options.resourcePacks) {
+                var pack = repo.getPack(id);
+                if (pack != null && pack.isRequired()) ids.add(id);
+            }
+            if (names != null) {
+                for (String name : names) {
+                    String id = repo.getPack("file/" + name) != null ? "file/" + name : name;
+                    if (!ids.contains(id)) ids.add(id);
+                }
+            }
+            mc().options.resourcePacks = ids;
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+    }
+
     public static int mcc$get$thirdPersonView(GameSettings s) {
         try {
             var o = mc().options;
@@ -180,7 +256,9 @@ public class GameSettings {
     public static void mcc$set$fancyGraphics(GameSettings s, boolean v) {
         try {
             var o = mc().options;
-            o.graphicsMode().set(v ? net.minecraft.client.GraphicsStatus.FANCY : net.minecraft.client.GraphicsStatus.FAST);
+            // a save and restore of the field keeps Fabulous (LegacyOptionValues)
+            o.graphicsMode().set(net.minecraft.client.GraphicsStatus.byId(
+                    dev.modding.legacyconnector.v1_12_2.client.LegacyOptionValues.graphicsMode(v, o.graphicsMode().get().getId())));
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -299,7 +377,7 @@ public class GameSettings {
     public static void mcc$set$fovSetting(GameSettings s, float v) {
         try {
             var o = mc().options;
-            o.fov().set((int) v);
+            o.fov().set(dev.modding.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(v)); // out of range: the option logs and resets to 70
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -317,7 +395,7 @@ public class GameSettings {
     public static void mcc$set$gammaSetting(GameSettings s, float v) {
         try {
             var o = mc().options;
-            o.gamma().set((double) v);
+            o.gamma().set(dev.modding.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v)); // out of range: the option logs and resets to 0.5
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -354,18 +432,36 @@ public class GameSettings {
     }
 
     public static int mcc$get$guiScale(GameSettings s) {
+        return mcc$legacyGuiScale();
+    }
+
+    /** The GUI scale legacy code sees: its own last write of the field until that reaches the game's option, else the option (see LegacyGuiScale). */
+    public static int mcc$legacyGuiScale() {
+        return dev.modding.legacyconnector.v1_12_2.client.LegacyGuiScale.read(GameSettings::mcc$modernGuiScale);
+    }
+
+    private static int mcc$modernGuiScale() {
         try {
-            var o = mc().options;
-            return o.guiScale().get();
+            return mc().options.guiScale().get();
         } catch (RuntimeException | LinkageError e) {
             return 0;
         }
     }
 
-    /** The option only, as 1.12's field: the scale applies when the window is next resized (mods set it around their own rendering and restore it). */
+    /**
+     * 1.12's field was plain data (the scale applied at the next resize; mods set it around their own computation and restore it). The modern option
+     * resizes and rebuilds the open screen at once, which re-entered the writing screen's initGui (Botania's Lexica Botania, #470): the write is
+     * visible to legacy reads now and reaches the option once, on the next render-thread task, only if it still differs then.
+     */
     public static void mcc$set$guiScale(GameSettings s, int v) {
         try {
-            mc().options.guiScale().set(Math.max(0, v));
+            dev.modding.legacyconnector.v1_12_2.client.LegacyGuiScale.writeDeferred(v, GameSettings::mcc$modernGuiScale, value -> {
+                try {
+                    mc().options.guiScale().set(value);
+                } catch (RuntimeException | LinkageError e) {
+                    // an option the game refuses stays as it was
+                }
+            });
         } catch (RuntimeException | LinkageError e) {
             // no client options (a server)
         }
@@ -438,18 +534,31 @@ public class GameSettings {
     }
 
     public static int mcc$get$ambientOcclusion(GameSettings s) {
+        return dev.modding.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.read(GameSettings::mcc$modernAmbientOcclusion);
+    }
+
+    private static int mcc$modernAmbientOcclusion() {
         try {
-            var o = mc().options;
-            return o.ambientOcclusion().get() ? 2 : 0;
+            return mc().options.ambientOcclusion().get() ? 2 : 0;
         } catch (RuntimeException | LinkageError e) {
             return 0;
         }
     }
 
-    /** 1.12: 0 off, 1 minimum, 2 maximum; the modern option is on or off. */
+    /**
+     * 1.12: 0 off, 1 minimum, 2 maximum; the modern option is on or off. The modern option rebuilds every render section on a change
+     * ({@code LevelRenderer.allChanged}), and mods set the field around their own rendering and restore it: the write is visible to legacy reads now
+     * and reaches the option once, on the next render-thread task, only if it still differs (see DeferredOption).
+     */
     public static void mcc$set$ambientOcclusion(GameSettings s, int v) {
         try {
-            mc().options.ambientOcclusion().set(v != 0);
+            dev.modding.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.writeDeferred(v, GameSettings::mcc$modernAmbientOcclusion, value -> {
+                try {
+                    mc().options.ambientOcclusion().set(value != 0);
+                } catch (RuntimeException | LinkageError e) {
+                    // no level renderer yet
+                }
+            });
         } catch (RuntimeException | LinkageError e) {
             // no client options (a server)
         }
@@ -722,7 +831,7 @@ public class GameSettings {
         if (code == 0 || code < 0 && dev.modding.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
         try {
             long window = mc().getWindow().getWindow();
-            if (code < 0) return org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, code + 100) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            if (code < 0) return dev.modding.legacyconnector.core.input.MouseButtons.down(window, code + 100);
             int glfw = dev.modding.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(code);
             return glfw > 0 && com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, glfw); // a code without a key: asking GLFW logs "Invalid key"
         } catch (RuntimeException | LinkageError e) {
@@ -1007,8 +1116,8 @@ public class GameSettings {
                 var o = mc().options;
                 switch (option) {
                     case SENSITIVITY -> o.sensitivity().set((double) v);
-                    case FOV -> o.fov().set(Math.round(v));
-                    case GAMMA -> o.gamma().set((double) v);
+                    case FOV -> o.fov().set(dev.modding.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(Math.round(v)));
+                    case GAMMA -> o.gamma().set(dev.modding.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v));
                     case RENDER_DISTANCE -> o.renderDistance().set(Math.round(v));
                     case FRAMERATE_LIMIT -> o.framerateLimit().set(Math.round(v));
                     case CHAT_OPACITY -> o.chatOpacity().set((double) v);

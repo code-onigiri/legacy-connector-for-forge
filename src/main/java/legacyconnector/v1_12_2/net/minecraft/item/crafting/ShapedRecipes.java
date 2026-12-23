@@ -21,6 +21,19 @@ public class ShapedRecipes extends IForgeRegistryEntry.Impl<IRecipe> implements 
         this.recipeOutput = result;
     }
 
+    /** The 1.9 to 1.11 constructor: a grid of stacks (null or empty for no ingredient) and the result. */
+    public ShapedRecipes(int width, int height, ItemStack[] stacks, ItemStack result) {
+        this("", width, height, mcc$ingredients(stacks), result);
+    }
+
+    private static NonNullList<Ingredient> mcc$ingredients(ItemStack[] stacks) {
+        NonNullList<Ingredient> out = NonNullList.withSize(stacks == null ? 0 : stacks.length, Ingredient.EMPTY);
+        for (int i = 0; stacks != null && i < stacks.length; i++) {
+            if (stacks[i] != null && !stacks[i].isEmpty()) out.set(i, Ingredient.fromStacks(stacks[i]));
+        }
+        return out;
+    }
+
     @Override
     public String getGroup() {
         return group;

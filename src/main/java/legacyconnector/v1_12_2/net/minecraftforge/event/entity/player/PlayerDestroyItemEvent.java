@@ -30,4 +30,9 @@ public class PlayerDestroyItemEvent extends PlayerEvent {
     public EnumHand getHand() {
         return hand;
     }
+
+    /** 1.8: there was one hand. */
+    public PlayerDestroyItemEvent(EntityPlayer player, ItemStack original) {
+        this(player, original, EnumHand.MAIN_HAND);
+    }
 }

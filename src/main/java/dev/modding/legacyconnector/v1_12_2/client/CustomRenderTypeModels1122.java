@@ -14,8 +14,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat
 import legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -186,7 +186,7 @@ final class CustomRenderTypeModels1122 {
                 u += Float.intBitsToFloat(data[base + uv / 4]) / 4;
                 v += Float.intBitsToFloat(data[base + uv / 4 + 1]) / 4;
             }
-            TextureAtlasSprite sprite = spriteAt(u, v);
+            TextureAtlasSprite sprite = dev.modding.legacyconnector.core.client.AtlasSprites.blockSpriteAt(u, v);
             var legacyQuad = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.BakedQuad(data, -1, face(x, y, z),
                     Quads1122.legacySprite(sprite), false, format);
             out.add(Quads1122.toModern(legacyQuad));

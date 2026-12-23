@@ -14,7 +14,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * 1.12.2 EntityArrow: flies on an arc, sticks in blocks, hurts what it hits ({@link #arrowHit} for the extra effects) and can be picked
  * up. A mod's arrow class runs this flight itself on its host; views of modern arrows use the modern arrow's state.
  */
-public abstract class EntityArrow extends Entity implements IProjectile {
+public class EntityArrow extends Entity implements IProjectile {
     /** What arrows can hit: living, non-spectating, collidable entities. */
     public static final com.google.common.base.Predicate<legacyconnector.v1_12_2.net.minecraft.entity.Entity> ARROW_TARGETS = com.google.common.base.Predicates.and(
             legacyconnector.v1_12_2.net.minecraft.util.EntitySelectors.NOT_SPECTATING, legacyconnector.v1_12_2.net.minecraft.util.EntitySelectors.IS_ALIVE,
@@ -33,7 +33,10 @@ public abstract class EntityArrow extends Entity implements IProjectile {
     protected int timeInGround;
     public PickupStatus pickupStatus = PickupStatus.DISALLOWED;
     public int arrowShake;
+    /** Phantom: who shot it ({@link #mcc$get$shootingEntity}; of a view of a modern arrow, that arrow's owner). */
+    @Deprecated
     public Entity shootingEntity;
+    private Entity mcc$shooter;
     private int ticksInGround;
     private int ticksInAir;
     private double damage = 2.0D;
@@ -52,9 +55,29 @@ public abstract class EntityArrow extends Entity implements IProjectile {
 
     public EntityArrow(World world, EntityLivingBase shooter) {
         this(world, shooter.mcc$x(), shooter.mcc$y() + shooter.getEyeHeight() - 0.10000000149011612D, shooter.mcc$z());
-        this.shootingEntity = shooter;
+        mcc$shooter = shooter;
         if (shooter instanceof EntityPlayer) pickupStatus = PickupStatus.ALLOWED;
         if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.AbstractArrow a && shooter.mcc$entity != null) a.setOwner(shooter.mcc$entity);
+    }
+
+    /** 1.8: made and shot along the shooter's look, {@code velocity} as the bow gives it (at most 2). */
+    public EntityArrow(World world, EntityLivingBase shooter, float velocity) {
+        this(world, shooter);
+        float yaw = mcc$get$rotationYaw(shooter) * 0.017453292F, pitch = mcc$get$rotationPitch(shooter) * 0.017453292F;
+        setPosition(mcc$x() - MathHelper.cos(yaw) * 0.16F, mcc$y(), mcc$z() - MathHelper.sin(yaw) * 0.16F);
+        shoot(-MathHelper.sin(yaw) * MathHelper.cos(pitch), -MathHelper.sin(pitch), MathHelper.cos(yaw) * MathHelper.cos(pitch), velocity * 1.5F, 1.0F);
+    }
+
+    /** 1.8: a mob's shot at a target, aimed above it by a fifth of the distance. */
+    public EntityArrow(World world, EntityLivingBase shooter, EntityLivingBase target, float velocity, float inaccuracy) {
+        this(world, shooter);
+        double dx = target.mcc$x() - shooter.mcc$x();
+        double dy = target.getEntityBoundingBox().minY + mcc$get$height(target) / 3.0F - mcc$y();
+        double dz = target.mcc$z() - shooter.mcc$z();
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        if (flat < 1.0E-7D) return;
+        setPosition(shooter.mcc$x() + dx / flat, mcc$y(), shooter.mcc$z() + dz / flat);
+        shoot(dx, dy + flat * 0.20000000298023224D, dz, velocity, inaccuracy);
     }
 
     protected EntityArrow(net.minecraft.world.entity.Entity modern) {
@@ -63,6 +86,20 @@ public abstract class EntityArrow extends Entity implements IProjectile {
 
     private net.minecraft.world.entity.projectile.AbstractArrow mcc$arrow() {
         return !mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.AbstractArrow a ? a : null;
+    }
+
+    public static Entity mcc$get$shootingEntity(EntityArrow e) {
+        var a = e.mcc$arrow();
+        return a != null ? dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(a.getOwner()) : e.mcc$shooter;
+    }
+
+    public static void mcc$set$shootingEntity(EntityArrow e, Entity v) {
+        e.mcc$shooter = v;
+        var a = e.mcc$arrow();
+        if (a == null) return;
+        var pickup = a.pickup; // a modern arrow given a player as its owner becomes one players can pick up; writing 1.12's field changed nothing else
+        dev.modding.legacyconnector.core.entity.ProjectileOwner.set(a, v == null ? null : v.mcc$entity);
+        a.pickup = pickup;
     }
 
     @Override
@@ -181,7 +218,7 @@ public abstract class EntityArrow extends Entity implements IProjectile {
         if (hit != null) to = hit.getLocation();
         Entity entity = findEntityOnPath(legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(from), legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(to));
         RayTraceResult result = entity != null ? new RayTraceResult(entity) : hit == null ? null : RayTraceResult.mcc$of(hit);
-        if (result != null && result.entityHit instanceof EntityPlayer target && shootingEntity instanceof EntityPlayer shooter && !shooter.canAttackPlayer(target)) {
+        if (result != null && result.entityHit instanceof EntityPlayer target && mcc$get$shootingEntity(this) instanceof EntityPlayer shooter && !shooter.canAttackPlayer(target)) {
             result = null;
         }
         if (result != null && !dev.modding.legacyconnector.v1_12_2.entity.ProjectileEvents1122.impact(this, result)) onHit(result);
@@ -245,8 +282,8 @@ public abstract class EntityArrow extends Entity implements IProjectile {
             int dmg = (int) Math.ceil(speed * damage);
             if (getIsCritical()) dmg += rand.nextInt(dmg / 2 + 2);
             legacyconnector.v1_12_2.net.minecraft.util.DamageSource source = legacyconnector.v1_12_2.net.minecraft.util.DamageSource.causeIndirectDamage(this,
-                    shootingEntity instanceof EntityLivingBase l ? l : null);
-            if (shootingEntity == null) source = legacyconnector.v1_12_2.net.minecraft.util.DamageSource.causeThrownDamage(this, this);
+                    mcc$get$shootingEntity(this) instanceof EntityLivingBase l ? l : null);
+            if (mcc$get$shootingEntity(this) == null) source = legacyconnector.v1_12_2.net.minecraft.util.DamageSource.causeThrownDamage(this, this);
             source.setProjectile();
             if (isBurning() && !(entity.mcc$entity instanceof net.minecraft.world.entity.monster.EnderMan)) entity.setFire(5);
             if (entity.attackEntityFrom(source, dmg)) {
@@ -315,7 +352,7 @@ public abstract class EntityArrow extends Entity implements IProjectile {
         var to = end.mcc$modern();
         for (var candidate : self.level().getEntities(self, self.getBoundingBox().expandTowards(self.getDeltaMovement()).inflate(1.0D))) {
             var view = dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(candidate);
-            if (view == null || !view.canBeCollidedWith() || view == shootingEntity && ticksInAir < 5) continue;
+            if (view == null || !view.canBeCollidedWith() || view == mcc$get$shootingEntity(this) && ticksInAir < 5) continue;
             var intercept = candidate.getBoundingBox().inflate(0.30000001192092896D).clip(from, to);
             if (intercept.isPresent()) {
                 double d = from.distanceToSqr(intercept.get());
@@ -339,7 +376,10 @@ public abstract class EntityArrow extends Entity implements IProjectile {
         }
     }
 
-    protected abstract ItemStack getArrowStack();
+    /** The item a player picks up: an arrow, unless the arrow's class says otherwise (abstract in 1.9 to 1.12; 1.8's arrow was a plain class). */
+    protected ItemStack getArrowStack() {
+        return new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.ARROW);
+    }
 
     @Override
     protected boolean canTriggerWalking() {
@@ -357,8 +397,11 @@ public abstract class EntityArrow extends Entity implements IProjectile {
         return a != null ? a.getBaseDamage() : damage;
     }
 
+    /** Modern arrows take knockback only from the weapon's enchantments: a view keeps it on the arrow (applied by {@code LegacyArrowKnockback}). */
     public void setKnockbackStrength(int strength) {
         this.knockbackStrength = strength;
+        var a = mcc$arrow();
+        if (a != null) dev.modding.legacyconnector.core.LegacyArrowKnockback.set(a, strength);
     }
 
     @Override

@@ -244,21 +244,12 @@ public final class LegacyAccess {
             }
             Class<?> boxed = p.isPrimitive() ? box(p) : p;
             if (!boxed.isInstance(a)) {
-                if (!(p.isPrimitive() && widens(boxed, a))) return -1;
+                if (!(p.isPrimitive() && dev.modding.legacyconnector.core.ReflectiveArguments.widening(a.getClass(), p) > 0)) return -1;
             } else if (boxed == a.getClass()) {
                 exact++;
             }
         }
         return exact;
-    }
-
-    /** Integer arguments for long/float/double parameters and the like. */
-    private static boolean widens(Class<?> target, Object a) {
-        if (!(a instanceof Number) && !(a instanceof Character)) return false;
-        List<Class<?>> order = List.of(Byte.class, Short.class, Integer.class, Long.class, Float.class, Double.class);
-        int from = order.indexOf(a.getClass());
-        int to = order.indexOf(target);
-        return from >= 0 && to > from;
     }
 
     private static Class<?> box(Class<?> p) {

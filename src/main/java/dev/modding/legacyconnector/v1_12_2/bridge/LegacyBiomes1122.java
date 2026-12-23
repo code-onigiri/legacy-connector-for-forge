@@ -205,7 +205,8 @@ public final class LegacyBiomes1122 {
 
     private static int safeInt(IntSupplier s, int fallback) {
         try {
-            return s.getAsInt();
+            // without the BiomeEvent listeners, which are asked as the colour is drawn (BiomeColors1122)
+            return dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.probe(s::getAsInt).value();
         } catch (RuntimeException | LinkageError e) {
             return fallback;
         }
@@ -236,16 +237,26 @@ public final class LegacyBiomes1122 {
         return m.get(id);
     }
 
+    /** The mod biome a chunk is decorated as (the one at its centre), or null. */
+    private static Biome chunkBiome(net.minecraft.world.level.WorldGenLevel level, int chunkX, int chunkZ) {
+        int cx = (chunkX << 4) + 8;
+        int cz = (chunkZ << 4) + 8;
+        var center = new net.minecraft.core.BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, cx, cz), cz);
+        return level.getBiome(center).unwrapKey().map(k -> byModernId(k.location())).orElse(null);
+    }
+
+    /** Whether the chunk is decorated as a mod biome: its decorator posts the decoration events then. */
+    static boolean isLegacyChunk(net.minecraft.world.level.WorldGenLevel level, int chunkX, int chunkZ) {
+        return chunkBiome(level, chunkX, chunkZ) != null;
+    }
+
     /** What GenLayer-placed mod biomes got in 1.12: the surface blocks of genTerrainBlocks, then the biome's decorator for the chunk. */
     private static boolean decorate(net.minecraft.world.level.levelgen.feature.FeaturePlaceContext<net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration> ctx) {
         net.minecraft.world.level.WorldGenLevel level = ctx.level();
         net.minecraft.core.BlockPos origin = ctx.origin();
         int chunkX = origin.getX() >> 4;
         int chunkZ = origin.getZ() >> 4;
-        int cx = (chunkX << 4) + 8;
-        int cz = (chunkZ << 4) + 8;
-        var center = new net.minecraft.core.BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, cx, cz), cz);
-        Biome legacy = level.getBiome(center).unwrapKey().map(k -> byModernId(k.location())).orElse(null);
+        Biome legacy = chunkBiome(level, chunkX, chunkZ);
         if (legacy == null) return false;
         if (DECORATED.incrementAndGet() <= 5) LOG.info("1.12.2 overworld decoration of chunk {} {} in {}", chunkX, chunkZ, BiomeBridge1122.modernId(legacy));
         applySurface(level, chunkX, chunkZ, legacy);

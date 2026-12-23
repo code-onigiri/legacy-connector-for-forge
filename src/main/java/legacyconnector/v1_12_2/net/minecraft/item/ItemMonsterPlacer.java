@@ -51,6 +51,21 @@ public class ItemMonsterPlacer extends Item {
     }
 
     /** Names the entity the egg spawns. */
+    /** Names the entity the egg spawns by its registered name. */
+    public static void applyEntityIdToItemStack(ItemStack stack, String entityName) {
+        var type = entityName == null ? null : legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getClassFromName(entityName);
+        var id = type == null ? null : legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getKey(type);
+        if (id != null) applyEntityIdToItemStack(stack, id);
+    }
+
+    /** The registered name of the entity the egg spawns, or null. */
+    public static String getEntityIdFromItem(ItemStack stack) {
+        ResourceLocation id = getNamedIdFrom(stack);
+        if (id == null) return null;
+        var type = legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getClassFromName(id.toString());
+        return type == null ? id.getPath() : type.getSimpleName().replaceFirst("^Entity", "");
+    }
+
     public static void applyEntityIdToItemStack(ItemStack stack, ResourceLocation entityId) {
         NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound() : new NBTTagCompound();
         NBTTagCompound entityTag = tag.hasKey("EntityTag", 10) ? tag.getCompoundTag("EntityTag") : new NBTTagCompound();
@@ -76,5 +91,11 @@ public class ItemMonsterPlacer extends Item {
     /** The entity a modern vanilla egg item names (one item per entity); null for eggs that carry it in their stack. */
     public net.minecraft.resources.ResourceLocation mcc$namedEntity() {
         return null;
+    }
+
+    /** 1.8 Forge: the name of the entity the egg spawns. */
+    public static String getEntityName(ItemStack stack) {
+        ResourceLocation id = getNamedIdFrom(stack);
+        return id == null ? null : legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getTranslationName(id);
     }
 }

@@ -105,6 +105,12 @@ public final class LegacyEntitySpawns {
         return VANILLA.containsKey(id);
     }
 
+    /** The legacy biome the modern one is (not merely reads as: a meadow reads as plains, a mod's modern forest as some forest), or null. */
+    static BiomeGenBase ownLegacyBiome(ResourceLocation modern) {
+        BiomeGenBase legacy = legacyBiome(modern);
+        return legacy != null && modern.equals(modernBiome(legacy)) ? legacy : null;
+    }
+
     public static ResourceLocation modernBiome(BiomeGenBase biome) {
         if (biome == null) return null;
         if (biome.mcc$isModBiome()) return biome.mcc$modernId();

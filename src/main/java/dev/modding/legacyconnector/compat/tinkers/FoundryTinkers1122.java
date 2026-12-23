@@ -424,7 +424,8 @@ public final class FoundryTinkers1122 {
                 }
                 JsonObject cast = null;
                 Object match = field(recipe, "cast");
-                if (match != null) {
+                String shape = match == null ? null : castShape(match);
+                if (match != null && shape == null) {
                     cast = ingredient(match, ores);
                     if (cast == null) {
                         w.skipped(kind + (toolPart(result) ? " (tool part: the native part casting makes it from material_fluid)"
@@ -438,11 +439,24 @@ public final class FoundryTinkers1122 {
                 }
                 boolean consumes = (boolean) recipe.getClass().getMethod("consumesCast").invoke(recipe);
                 int time = (int) recipe.getClass().getMethod("getTime").invoke(recipe);
+                if (shape != null) { // the original's ingot, nugget or gem cast: the native casts of the shape
+                    for (String use : new String[] {"multi_use", "single_use"}) {
+                        w.recipe(kind, FoundryData1122.casting(w.recipeId(kind), basin, FoundryData1122.tag(FoundryData1710.NS + ":casts/" + use + "/" + shape),
+                                use.equals("single_use"), fluidId, fluid.amount, FoundryData1122.item(outputId), time));
+                    }
+                    continue;
+                }
                 w.recipe(kind, FoundryData1122.casting(w.recipeId(kind), basin, cast, consumes, fluidId, fluid.amount, FoundryData1122.item(outputId), time));
             } catch (NoSuchMethodException e) {
                 w.skipped(kind + " (not a plain casting recipe)");
             }
         }
+    }
+
+    /** The shape of a casting recipe's cast when it is one of the original's ({@code TinkerSmeltery.castIngot}...), or null. */
+    private static String castShape(Object match) throws ReflectiveOperationException {
+        List<?> inputs = (List<?>) match.getClass().getMethod("getInputs").invoke(match);
+        return inputs == null || inputs.isEmpty() ? null : Tinkers1122On1710.castShape(inputs.get(0));
     }
 
     private static void alloys(FoundryOut w, Class<?> registry, Set<String> nativeAlloys) throws ReflectiveOperationException {
@@ -514,6 +528,7 @@ public final class FoundryTinkers1122 {
         for (var e : declaredMap(registry, "modifiers").entrySet()) {
             Object modifier = e.getValue();
             if (!(e.getKey() instanceof String identifier) || modifier == null) continue;
+            if (ToolStandIns1122.OWN_MODIFIERS.contains(identifier)) continue; // the original's own: the native mod has its versions
             Object items = field(modifier, "items");
             if (!(items instanceof Collection<?> matches) || matches.isEmpty()) continue;
             FoundryData1122.Trait t = trait(modifier);
@@ -546,7 +561,12 @@ public final class FoundryTinkers1122 {
     private static void report(FoundryOut w, Class<?> registry, String standIn) throws ReflectiveOperationException {
         Collection<?> toolTypes = declaredCollection(registry, "tools");
         Set<String> toolNames = new java.util.TreeSet<>();
-        for (Object tool : toolTypes) if (tool != null) toolNames.add(tool.getClass().getSimpleName());
+        for (Object tool : toolTypes) {
+            if (tool == null) continue;
+            toolNames.add(tool.getClass().getSimpleName());
+            // no tool station here builds it: not offered in a creative tab (or JEI, which lists the tabs)
+            if (tool instanceof legacyconnector.v1_12_2.net.minecraft.item.Item item) item.setCreativeTab(null);
+        }
         int drying = declaredCollection(registry, "dryingRegistry").size();
         // a native tool is a different item with its own definition: an add-on's ToolCore tools stay 1.12.2 items without a tool station recipe
         LOG.info("Tinkers' Construct 1.12.2 add-on registrations exported to {}:{}\n  not mapped (no equivalent there, kept in the API library): "

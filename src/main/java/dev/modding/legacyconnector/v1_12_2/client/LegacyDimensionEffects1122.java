@@ -79,6 +79,19 @@ public final class LegacyDimensionEffects1122 extends DimensionSpecialEffects {
         }
     }
 
+    /** After the game's own sky: the plane below the horizon in the sky's colour, for a provider whose {@code isSkyColored} is false ({@code LowerSky}). */
+    public static void lowerSky(net.minecraftforge.client.event.RenderLevelStageEvent e) {
+        WorldProvider p = provider();
+        if (p == null || FAILED.contains(p.getClass().getName() + ":isSkyColored") || !overrides(p, "isSkyColored")) return;
+        try {
+            if (p.isSkyColored() || !p.isSurfaceWorld() || p.getSkyRenderer() != null) return;
+        } catch (RuntimeException | LinkageError failure) {
+            fail(p, "isSkyColored", failure);
+            return;
+        }
+        dev.modding.legacyconnector.client.LowerSky.draw(e);
+    }
+
     /** The star brightness a provider overrides (from the mixin). */
     public static float starBrightness(ClientLevel level, float current, float partialTick) {
         if (IN_HOOK.get() || level != Minecraft.getInstance().level) return current;
@@ -130,6 +143,20 @@ public final class LegacyDimensionEffects1122 extends DimensionSpecialEffects {
             fail(p, "getFogColor", e);
         }
         return vanilla;
+    }
+
+    /** The sunrise and sunset glow of a provider that overrides {@code calcSunriseSunsetColors} (null: a world without one). */
+    @Override
+    public float[] getSunriseColor(float timeOfDay, float partialTick) {
+        WorldProvider p = provider();
+        if (p == null || FAILED.contains(p.getClass().getName() + ":calcSunriseSunsetColors")
+                || !overrides(p, "calcSunriseSunsetColors", float.class, float.class)) return super.getSunriseColor(timeOfDay, partialTick);
+        try {
+            return p.calcSunriseSunsetColors(timeOfDay, partialTick);
+        } catch (RuntimeException | LinkageError e) {
+            fail(p, "calcSunriseSunsetColors", e);
+            return super.getSunriseColor(timeOfDay, partialTick);
+        }
     }
 
     @Override

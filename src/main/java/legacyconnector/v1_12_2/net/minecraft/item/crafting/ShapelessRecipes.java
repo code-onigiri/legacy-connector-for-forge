@@ -18,6 +18,16 @@ public class ShapelessRecipes extends IForgeRegistryEntry.Impl<IRecipe> implemen
         this("", output, mcc$ingredients(ingredients));
     }
 
+    /** 1.11.2 and older {@code recipeItems} ({@code List<ItemStack>}; a legacy mod's read of the field is rewritten to this): each slot's first stack, EMPTY for none. */
+    public java.util.List<ItemStack> mcc$recipeItems1112() {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>();
+        for (Ingredient ing : recipeItems) {
+            ItemStack[] stacks = ing == null ? new ItemStack[0] : ing.getMatchingStacks();
+            out.add(stacks.length == 0 ? ItemStack.EMPTY : stacks[0]);
+        }
+        return out;
+    }
+
     private static NonNullList<Ingredient> mcc$ingredients(java.util.List<ItemStack> stacks) {
         NonNullList<Ingredient> out = NonNullList.create();
         if (stacks != null) for (ItemStack s : stacks) out.add(Ingredient.fromStacks(s));

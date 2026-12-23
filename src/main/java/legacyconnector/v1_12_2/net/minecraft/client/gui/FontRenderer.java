@@ -93,8 +93,23 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         return net.minecraft.network.chat.Style.EMPTY.withFont(net.minecraft.client.Minecraft.UNIFORM_FONT);
     }
 
+    /**
+     * 1.12 read the sheet's glyph widths and the unicode glyph sizes again here. Drawing with the game font does not use them, but mods
+     * read both arrays by reflection to lay out text with renderers of their own (some keep references to them
+     * and would draw every glyph 0 wide while they are empty), so they are filled in place.
+     */
     @Override
     public void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager manager) {
+        if (!legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().getSide().isClient()) return;
+        mcc$sheetRead = false;
+        mcc$readSheet();
+        try (var in = net.minecraft.client.Minecraft.getInstance().getResourceManager()
+                .open(net.minecraft.resources.ResourceLocation.withDefaultNamespace("font/glyph_sizes.bin"))) {
+            in.readNBytes(glyphWidth, 0, glyphWidth.length);
+        } catch (java.io.IOException | RuntimeException e) {
+            byte[] sizes = dev.modding.legacyconnector.v1_7_10.client.LegacyFontPages.glyphSizes();
+            if (sizes != null) System.arraycopy(sizes, 0, glyphWidth, 0, Math.min(sizes.length, glyphWidth.length));
+        }
     }
 
     public int drawStringWithShadow(String text, float x, float y, int color) {
@@ -265,21 +280,12 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
             var res = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResourceOrThrow(r.locationFontTexture.mcc$modern());
             try (var in = res.open(); var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
                 int w = image.getWidth(), h = image.getHeight();
-                int rowH = h / 16, cell = w / 16;
-                float scale = 8.0F / cell;
-                for (int c = 0; c < 256; c++) {
-                    int col = c % 16, row = c / 16;
-                    int x;
-                    for (x = cell - 1; x >= 0; x--) {
-                        boolean clear = true;
-                        for (int y = 0; y < rowH && clear; y++) {
-                            int px = col * cell + x, py = row * cell + y;
-                            if (px < w && py < h && (image.getPixelRGBA(px, py) >>> 24) != 0) clear = false;
-                        }
-                        if (!clear) break;
-                    }
-                    charWidth[c] = c == 32 ? 4 : (int) (0.5D + (x + 1) * scale) + 1;
+                int[] pixels = new int[w * h];
+                // NativeImage is ABGR: alpha is the top byte, which is all the measurement looks at
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) pixels[x + y * w] = image.getPixelRGBA(x, y);
                 }
+                dev.modding.legacyconnector.core.client.LegacyFontWidths.measure(pixels, w, h, charWidth);
             }
         }
 
@@ -395,6 +401,24 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         RenderContext.bindTexture(location.mcc$modern());
     }
 
+    private static boolean mcc$isPrivateUseColor(char c) {
+        return c >= '\uE000' && c <= '\uE0FF';
+    }
+
+    private static boolean mcc$hasPrivateUseColors(String text) {
+        for (int i = 0; i < text.length(); i++) if (mcc$isPrivateUseColor(text.charAt(i))) return true;
+        return false;
+    }
+
+    private static String mcc$stripPrivateUseColors(String text) {
+        int first = -1;
+        for (int i = 0; i < text.length(); i++) if (mcc$isPrivateUseColor(text.charAt(i))) { first = i; break; }
+        if (first < 0) return text;
+        StringBuilder out = new StringBuilder(text.length() - 1).append(text, 0, first);
+        for (int i = first + 1; i < text.length(); i++) if (!mcc$isPrivateUseColor(text.charAt(i))) out.append(text.charAt(i));
+        return out.toString();
+    }
+
     private String bidiReorder(String text) {
         try {
             java.text.Bidi bidi = new java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT);
@@ -412,6 +436,8 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public int getStringWidth(String text) {
         if (text == null) return 0;
+        // colours a mod's own renderer decodes take no room, also when the mod measures their characters one by one to wrap a line
+        text = dev.modding.legacyconnector.core.PrivateUseColors.strip(text);
         if (font() == null) {
             int width = 0;
             for (int i = 0; i < text.length(); i++) {
@@ -447,6 +473,7 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
     public int getCharWidth(char character) {
         if (character == 167) return -1;
         if (character == ' ') return 4;
+        if (dev.modding.legacyconnector.core.PrivateUseColors.channel(character)) return 0;
         int sheetIndex = mcc$ownSheet() && !unicodeFlag ? ASCII.indexOf(character) : -1;
         if (sheetIndex >= 0) {
             mcc$readSheet();
@@ -478,11 +505,37 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public String trimStringToWidth(String text, int width, boolean reverse) {
         if (text == null) return "";
+        if (dev.modding.legacyconnector.core.PrivateUseColors.any(text)) return mcc$trimByCharacter(text, width, reverse);
         if (unicodeFlag) {
             var splitter = font().getSplitter();
             return reverse ? splitter.plainTailByWidth(text, width, mcc$uniformStyle()) : splitter.plainHeadByWidth(text, width, mcc$uniformStyle());
         }
         return reverse ? font().plainSubstrByWidth(text, width, true) : font().plainSubstrByWidth(text, width);
+    }
+
+    /** 1.12's own loop over {@link #getCharWidth}, for text with characters the modern font would give a width. */
+    private String mcc$trimByCharacter(String text, int width, boolean reverse) {
+        StringBuilder out = new StringBuilder();
+        int used = 0;
+        boolean code = false, bold = false;
+        for (int i = reverse ? text.length() - 1 : 0; i >= 0 && i < text.length() && used < width; i += reverse ? -1 : 1) {
+            char c = text.charAt(i);
+            int w = getCharWidth(c);
+            if (code) {
+                code = false;
+                if (c == 'l' || c == 'L') bold = true;
+                else if (c == 'r' || c == 'R') bold = false;
+            } else if (w < 0) {
+                code = true;
+            } else {
+                used += w;
+                if (bold) used++;
+            }
+            if (used > width) break;
+            if (reverse) out.insert(0, c);
+            else out.append(c);
+        }
+        return out.toString();
     }
 
     public void drawSplitString(String str, int x, int y, int wrapWidth, int textColor) {

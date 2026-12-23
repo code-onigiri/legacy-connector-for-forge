@@ -288,4 +288,9 @@ public class WalkNodeProcessor extends NodeProcessor {
         if (material == Material.LAVA) return PathNodeType.LAVA;
         return block.isPassable(access, pos) ? PathNodeType.OPEN : PathNodeType.BLOCKED;
     }
+
+    /** 1.9 and 1.10: {@code getPathNodeType(access, x, y, z)} was static ({@code forward/1.9-1.10}, {@code forward/1.10.2}); it needs no mob. */
+    public static PathNodeType mcc$nodeType(IBlockAccess access, int x, int y, int z) {
+        return new WalkNodeProcessor().getPathNodeType(access, x, y, z);
+    }
 }

@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs;
+import legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.CraftingManager;
@@ -59,6 +60,22 @@ public final class Redirects1112 {
         return register(entry);
     }
 
+    /** {@code IMCMessage.getFunctionValue}: the mod's descriptor has Guava's {@code Optional} and {@code Function}, the shim's has the JDK's. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static com.google.common.base.Optional imcFunction(Object receiver,
+            Class inType, Class outType) {
+        java.util.Optional<java.util.function.Function> found = (java.util.Optional) ((legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms.IMCMessage) receiver).getFunctionValue(inType, outType);
+        if (found.isEmpty()) return com.google.common.base.Optional.absent();
+        java.util.function.Function f = found.get();
+        class Wrapper implements com.google.common.base.Function, java.util.function.Function {
+            @Override
+            public Object apply(Object in) {
+                return f.apply(in);
+            }
+        }
+        return com.google.common.base.Optional.of(new Wrapper());
+    }
+
     // ------------------------------------------------------------------ recipes in code
 
     private static ResourceLocation nameFor(ItemStack output) {
@@ -108,7 +125,71 @@ public final class Redirects1112 {
     public static List<IRecipe> getRecipeList(Object manager) {
         List<IRecipe> out = new ArrayList<>();
         for (IRecipe r : CraftingManager.REGISTRY) out.add(r);
-        return out;
+        return new WriteThroughRecipes(out);
+    }
+
+    /**
+     * What {@code getRecipeList()} returns: a snapshot that writes through. Mods add to it ({@code getRecipeList().add(recipe)}, Botania's recipe helpers
+     * read the new recipe back with {@code get(size - 1)}) or remove from it, and the registry follows.
+     */
+    private static final class WriteThroughRecipes extends java.util.AbstractList<IRecipe> {
+        private final List<IRecipe> data;
+
+        WriteThroughRecipes(List<IRecipe> data) {
+            this.data = data;
+        }
+
+        @Override
+        public IRecipe get(int index) {
+            return data.get(index);
+        }
+
+        @Override
+        public int size() {
+            return data.size();
+        }
+
+        @Override
+        public boolean add(IRecipe recipe) {
+            addRecipe(recipe);
+            return data.add(recipe);
+        }
+
+        @Override
+        public void add(int index, IRecipe recipe) {
+            addRecipe(recipe);
+            data.add(Math.min(index, data.size()), recipe);
+            modCount++;
+        }
+
+        /** {@code set(i, recipe)}: the new recipe replaces the old one under its registry name. */
+        @Override
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public IRecipe set(int index, IRecipe recipe) {
+            IRecipe old = data.get(index);
+            if (recipe != null && old != null && old.getRegistryName() != null) {
+                IForgeRegistry registry = GameRegistry.findRegistry((Class) IRecipe.class);
+                ResourceLocation name = old.getRegistryName();
+                // the registry keeps the first of two registrations under one name: free the name first
+                if (recipe != old && registry instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<?> m) m.remove(name);
+                recipe.setRegistryName(name);
+                registry.register(recipe);
+            } else if (recipe != null) {
+                addRecipe(recipe);
+            }
+            return data.set(index, recipe);
+        }
+
+        @Override
+        public IRecipe remove(int index) {
+            IRecipe r = data.remove(index);
+            modCount++;
+            if (r != null && r.getRegistryName() != null
+                    && GameRegistry.findRegistry(IRecipe.class) instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<?> m) {
+                m.remove(r.getRegistryName());
+            }
+            return r;
+        }
     }
 
     /** {@code CraftingManager.getInstance().addRecipe(ItemStack, Object...)}; the return value (ShapedRecipes in 1.11) is not available, null. */
@@ -152,6 +233,26 @@ public final class Redirects1112 {
     /** 1.11's {@code CreativeTabs.getTabIconItem()} answered an Item; 1.12 asks for the stack. */
     public static Object stackOf(Object item) {
         return item instanceof Item i ? new ItemStack(i) : ItemStack.EMPTY;
+    }
+
+    // ------------------------------------------------------------------ Guava's functional types in Forge's model API (java.util since 1.12)
+
+    /** The java.util form of a Guava optional (the model API of 1.12). */
+    public static Object javaOptional(Object guava) {
+        return guava instanceof com.google.common.base.Optional<?> o ? java.util.Optional.ofNullable(o.orNull()) : java.util.Optional.empty();
+    }
+
+    /** The Guava form of a java.util optional (the model API up to 1.11). */
+    public static Object guavaOptional(Object java) {
+        return java instanceof java.util.Optional<?> o ? com.google.common.base.Optional.fromNullable(o.orElse(null)) : com.google.common.base.Optional.absent();
+    }
+
+    /** A java.util function as a Guava one (the other way needs nothing: Guava's extends java.util's). */
+    @SuppressWarnings("unchecked")
+    public static Object guavaFunction(Object java) {
+        if (java == null || java instanceof com.google.common.base.Function) return java;
+        var function = (java.util.function.Function<Object, Object>) java;
+        return (com.google.common.base.Function<Object, Object>) function::apply;
     }
 
     // ------------------------------------------------------------------ super calls of overridden 1.11 hooks
@@ -205,5 +306,15 @@ public final class Redirects1112 {
     public static List<ItemStack> superDrops(Object block, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, IBlockState state, int fortune) {
         return ((Block) block).mcc$defaultDrops(state, fortune);
+    }
+
+    /** {@code EnchantmentHelper.getLuckOfSeaModifier(angler)}: 1.12 asks the rod ({@code getFishingLuckBonus}); the better of the two hands, as 1.9 to 1.11.2 did. */
+    public static int getLuckOfSeaModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase angler) {
+        return Math.max(EnchantmentHelper.getFishingLuckBonus(angler.getHeldItemMainhand()), EnchantmentHelper.getFishingLuckBonus(angler.getHeldItemOffhand()));
+    }
+
+    /** {@code EnchantmentHelper.getLureModifier(angler)}: 1.12's {@code getFishingSpeedBonus} of the rod. */
+    public static int getLureModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase angler) {
+        return Math.max(EnchantmentHelper.getFishingSpeedBonus(angler.getHeldItemMainhand()), EnchantmentHelper.getFishingSpeedBonus(angler.getHeldItemOffhand()));
     }
 }

@@ -40,7 +40,65 @@ public abstract class Render {
     public void doRenderShadowAndFire(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
     }
 
+    private static Entity mcc$drawn;
+    private static boolean mcc$ownTag;
+
+    static void mcc$ownTag(Entity entity) {
+        if (entity == mcc$drawn) mcc$ownTag = true;
+    }
+
+    public static boolean mcc$drawsOwnTag(Entity entity, Runnable draw) {
+        Entity outer = mcc$drawn;
+        boolean outerTag = mcc$ownTag;
+        mcc$drawn = entity;
+        mcc$ownTag = false;
+        try {
+            draw.run();
+            return mcc$ownTag;
+        } finally {
+            mcc$drawn = outer;
+            mcc$ownTag = outerTag;
+        }
+    }
+
     protected void renderLivingLabel(Entity entity, String label, double x, double y, double z, int maxDistance) {
+        RenderManager manager = renderManager != null ? renderManager : RenderManager.instance;
+        if (label == null || entity == null) return;
+        mcc$ownTag(entity);
+        if (manager.livingPlayer != null && entity.getDistanceSqToEntity(manager.livingPlayer) > (double) maxDistance * maxDistance) return;
+        FontRenderer font = getFontRendererFromRenderManager();
+        int half = font.getStringWidth(label) / 2;
+        int shift = "deadmau5".equals(label) ? -10 : 0;
+        float scale = 0.016666668F * 1.6F;
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) x, (float) y + Entity.mcc$get$height(entity) + 0.5F, (float) z);
+        GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(-manager.playerViewY, 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(manager.playerViewX, 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(-scale, -scale, scale);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDepthMask(false);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Tessellator t = Tessellator.mcc$get$instance();
+        t.startDrawingQuads();
+        t.setColorRGBA_F(0.0F, 0.0F, 0.0F, 0.25F);
+        t.addVertex(-half - 1, -1 + shift, 0.0D);
+        t.addVertex(-half - 1, 8 + shift, 0.0D);
+        t.addVertex(half + 1, 8 + shift, 0.0D);
+        t.addVertex(half + 1, -1 + shift, 0.0D);
+        t.draw();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        font.drawString(label, -half, shift, 0x20FFFFFF);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        font.drawString(label, -half, shift, -1);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glPopMatrix();
     }
 
     public boolean isStaticEntity() {

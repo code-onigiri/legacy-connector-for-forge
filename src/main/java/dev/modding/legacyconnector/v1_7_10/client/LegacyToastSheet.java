@@ -27,7 +27,7 @@ public final class LegacyToastSheet {
         done = true;
     }
 
-    private static void put(NativeImage sheet, String sprite, int x, int y) {
+    static void put(NativeImage sheet, String sprite, int x, int y) {
         ResourceLocation file = new ResourceLocation("minecraft", "textures/gui/sprites/" + sprite + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;

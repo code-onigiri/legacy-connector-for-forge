@@ -14,6 +14,45 @@ public class GuiNewChat extends Gui {
     }
 
     /**
+     * Phantom: 1.7.10's {@code chatLines}, read by reflection (Smart Moving takes its server's control messages out of the chat): a live view of
+     * the modern chat's messages, newest first; removing a line removes the message from the modern chat.
+     */
+    @Deprecated
+    public java.util.List<ChatLine> chatLines;
+
+    public static java.util.List<ChatLine> mcc$get$chatLines(GuiNewChat chat) {
+        return new java.util.AbstractList<>() {
+            private java.util.List<net.minecraft.client.GuiMessage> messages() {
+                var gui = net.minecraft.client.Minecraft.getInstance().gui;
+                return gui == null ? java.util.List.of() : gui.getChat().allMessages;
+            }
+
+            @Override
+            public ChatLine get(int i) {
+                var message = messages().get(i);
+                return new ChatLine(message.addedTime(), IChatComponent.mcc$fromModern(message.content()), 0);
+            }
+
+            @Override
+            public int size() {
+                return messages().size();
+            }
+
+            @Override
+            public ChatLine remove(int i) {
+                ChatLine line = get(i);
+                messages().remove(i);
+                net.minecraft.client.Minecraft.getInstance().gui.getChat().rescaleChat();
+                return line;
+            }
+        };
+    }
+
+    public static void mcc$set$chatLines(GuiNewChat chat, java.util.List<ChatLine> lines) {
+        // the modern chat keeps its own list
+    }
+
+    /**
      * The lines of the chat window, newest first as in 1.7.10's {@code chatLines}: a snapshot of the modern chat's messages (the tick they
      * were added, the text, no id).
      */
@@ -39,6 +78,10 @@ public class GuiNewChat extends Gui {
     }
 
     public void printChatMessage(IChatComponent message) {
+        mcc$print(message, 0);
+    }
+
+    private static void mcc$print(IChatComponent message, int id) {
         if (message == null) return;
         var gui = net.minecraft.client.Minecraft.getInstance().gui;
         if (gui == null) {
@@ -86,6 +129,7 @@ public class GuiNewChat extends Gui {
         if (gui != null) gui.getChat().addRecentChat(message);
     }
 
+    /** Takes the line printed with that id out of the chat. */
     public void deleteChatLine(int id) {
         var gui = net.minecraft.client.Minecraft.getInstance().gui;
         if (gui == null || id == 0) return;

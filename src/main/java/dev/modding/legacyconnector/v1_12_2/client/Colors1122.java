@@ -174,6 +174,18 @@ public final class Colors1122 {
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("posting ColorHandlerEvent.Block", e);
         }
+        // 1.8 blocks tint their faces themselves (colorMultiplier(world, pos, renderPass), the model's tint index is the pass): the
+        // handler 1.9 introduced for it, for each block that overrides the method and has none
+        try {
+            for (Block b : Block.REGISTRY) {
+                if (b != null && BLOCKS.mcc$handler(b) == null && Block.MCC_COLOR18.get(b.getClass())) {
+                    BLOCKS.registerBlockColorHandler((state, access, pos, tint) -> access == null || pos == null ? 0xFFFFFF
+                            : b.colorMultiplier(access, pos, tint) & 0xFFFFFF, b);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("registering 1.8 block colours", e);
+        }
         for (var e : BLOCKS.mcc$handlers().entrySet()) {
             if (e.getKey().mcc$modern instanceof net.minecraft.world.level.block.Block modern) {
                 original(modern);
@@ -196,6 +208,7 @@ public final class Colors1122 {
         }
         itemsOpen = true;
     }
+
 
     /** The game's colour of a state with no legacy handler (vanilla grass, leaves, water). */
     public static int modernBlockColor(IBlockState state, BlockPos pos, int tint) {

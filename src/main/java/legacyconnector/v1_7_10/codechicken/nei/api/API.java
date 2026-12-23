@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import dev.modding.legacyconnector.compat.nei.NeiBridge;
 
-/** NEI's public registration API, recorded for the JEI bridge. GUI-overlay registrations are accepted and ignored. */
+/** NEI's public registration API, recorded for the JEI bridge. GUI overlay handlers become JEI recipe transfers. */
 public class API {
     /** An entry of NEI's options screen (none here): accepted and kept nowhere. */
     public static void addOption(legacyconnector.v1_7_10.codechicken.nei.config.Option option) {}
@@ -32,37 +32,48 @@ public class API {
     public static void addSetRange(String name, legacyconnector.v1_7_10.codechicken.nei.MultiItemRange range) {
     }
 
-    /** Adds a stack with NBT to NEI's item list; JEI lists the stack's item itself, so the entry is accepted and ignored. */
+    /** Adds a stack with NBT to the item list. */
     public static void addNBTItem(ItemStack stack) {
+        addItemListEntry(stack);
     }
 
     /** Adds a range to a named NEI subset (accepted and ignored: JEI has no subsets). */
     public static void addToRange(String name, legacyconnector.v1_7_10.codechicken.nei.MultiItemRange range) {
     }
 
-    /** NEI 1.6: the damage variants of an item by legacy id (JEI lists the subtypes itself). */
+    /** NEI 1.6: lists exactly these stacks of the item with this legacy id. */
     public static void setItemDamageVariants(int id, java.util.Collection<ItemStack> variants) {
+        NeiBridge.setListed(Item.getItemById(id), variants);
     }
 
+    /** Adds a stack to the item list. */
     public static void addItemListEntry(ItemStack stack) {
+        NeiBridge.list(stack);
     }
 
+    /** Lists exactly these stacks of the item (none: the item is not listed); null lists its own subtypes again. */
     public static void setItemListEntries(Item item, Iterable<ItemStack> entries) {
+        NeiBridge.setListed(item, entries);
     }
 
+    /** The name shown for the stack (damage 32767: for every damage of the item). */
     public static void setOverrideName(ItemStack stack, String name) {
+        NeiBridge.setName(stack, name);
     }
 
     public static void setMaxDamageException(int id, int maxDamage) {
     }
 
     public static void registerGuiOverlay(Class<? extends GuiContainer> gui, String identifier) {
+        registerGuiOverlay(gui, identifier, 5, 11);
     }
 
     public static void registerGuiOverlay(Class<? extends GuiContainer> gui, String identifier, int x, int y) {
+        registerGuiOverlay(gui, identifier, new legacyconnector.v1_7_10.codechicken.nei.OffsetPositioner(x, y));
     }
 
     public static void registerGuiOverlay(Class<? extends GuiContainer> gui, String identifier, IStackPositioner positioner) {
+        legacyconnector.v1_7_10.codechicken.nei.recipe.RecipeInfo.registerGuiOverlay(gui, identifier, positioner);
     }
 
     /** Names the block under the cursor in NEI's highlight tooltip (recorded for {@link ItemInfo#getIdentifierItems}). */
@@ -104,6 +115,7 @@ public class API {
     }
 
     public static void registerGuiOverlayHandler(Class<? extends GuiContainer> gui, IOverlayHandler handler, String identifier) {
+        legacyconnector.v1_7_10.codechicken.nei.recipe.RecipeInfo.registerOverlayHandler(gui, handler, identifier);
     }
 
     public static void registerNEIGuiHandler(INEIGuiHandler handler) {

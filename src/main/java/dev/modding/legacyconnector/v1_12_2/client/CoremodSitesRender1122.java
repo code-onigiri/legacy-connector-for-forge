@@ -196,7 +196,7 @@ public final class CoremodSitesRender1122 {
             ITEM_ENTITY_RENDER + "#const:0.09375").returns(float.class);
     /** RenderEntityItem.getModelCount, the stack size it counts: the hook answers it. Values: stack. */
     public static final Site ITEM_ENTITY_COUNT = CoremodSites.site("item entity copy count (1.12.2)", new Class<?>[] {ITEM_STACK},
-            REI + "func_177078_a(Lnet/minecraft/item/ItemStack;)I#replace:func_190916_E()I").returns(int.class);
+            CoremodSites.withSwapped(REI + "func_177078_a(Lnet/minecraft/item/ItemStack;)I#replace:func_190916_E()I")).returns(int.class);
 
     // ------------------------------------------------------------------ living renderer
 

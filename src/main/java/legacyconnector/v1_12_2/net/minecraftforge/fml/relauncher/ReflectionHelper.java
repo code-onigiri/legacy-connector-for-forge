@@ -112,13 +112,18 @@ public class ReflectionHelper {
     }
 
     private static final String SHIM = "legacyconnector.v1_12_2.";
-    private static volatile java.util.Map<String, String[]> vanillaOrder;
 
     /**
-     * Field number {@code index} of a class as vanilla 1.12.2 declared it (SecurityCraft sets Block field #18, the material): the shim
-     * declares its fields in another order, so vanilla classes go through the table from {@code tools/gen_field_order.py}.
+     * Field number {@code index} of a class as Forge 1.12.2 declared it (SecurityCraft sets Block field #18, the material): the shim
+     * declares its fields in another order, so game classes go through the table from {@code tools/gen_field_order.py}
+     * ({@code LegacyFieldOrder}: a field the shim lacks keeps its slot as a stand-in).
      */
     private static Field indexed(Class<?> cls, int index) {
+        if (cls.getName().startsWith(SHIM + "net.minecraft.") && dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.12.2")) {
+            Field f = dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
+            if (!dev.modding.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
+            return f;
+        }
         if (cls.getName().startsWith(SHIM + "net.minecraft.")) {
             String[] order = vanillaOrder().get(cls.getName().substring(SHIM.length()).replace('.', '/'));
             if (order != null && index >= 0 && index < order.length) return findField(cls, order[index]);
@@ -128,21 +133,12 @@ public class ReflectionHelper {
         return f;
     }
 
+    /** Kept for the shim member snapshot; the table lives in {@code LegacyFieldOrder}. */
+    @SuppressWarnings("unused")
+    private static volatile java.util.Map<String, String[]> vanillaOrder;
+
     private static java.util.Map<String, String[]> vanillaOrder() {
-        var order = vanillaOrder;
-        if (order != null) return order;
-        order = new java.util.HashMap<>();
-        try (var in = ReflectionHelper.class.getResourceAsStream("/legacyconnector/v1_12_2/field-order.txt")) {
-            if (in != null) {
-                for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
-                    String[] p = line.trim().split(" ");
-                    if (p.length > 1) order.put(p[0], java.util.Arrays.copyOfRange(p, 1, p.length));
-                }
-            }
-        } catch (java.io.IOException ignored) {
-            // no table: indices follow the shim's declaration order
-        }
-        return vanillaOrder = order;
+        return dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.12.2");
     }
 
     /** The 1.12.2 form: deobfuscated and SRG name. */

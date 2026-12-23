@@ -57,4 +57,9 @@ public class SPacketChat implements Packet<INetHandlerPlayClient> {
                 chatComponent == null ? net.minecraft.network.chat.Component.empty() : chatComponent.mcc$modern(),
                 type == legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.GAME_INFO);
     }
+
+    /** 1.8: 0 chat, 1 system, 2 above the hotbar. */
+    public SPacketChat(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent message, byte type) {
+        this(message, legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.byId(type));
+    }
 }

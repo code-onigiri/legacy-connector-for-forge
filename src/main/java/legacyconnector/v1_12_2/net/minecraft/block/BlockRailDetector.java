@@ -82,6 +82,14 @@ public class BlockRailDetector extends BlockRailBase {
 
     @Override
     public int getComparatorInputOverride(IBlockState blockState, World worldIn, BlockPos pos) {
+        if (!blockState.getValue(POWERED)) return 0;
+        List<EntityMinecart> carts = findMinecarts(worldIn, pos, EntityMinecart.class);
+        if (!carts.isEmpty() && carts.get(0).getComparatorLevel() > -1) return carts.get(0).getComparatorLevel();
+        for (EntityMinecart cart : carts) {
+            if (cart instanceof legacyconnector.v1_12_2.net.minecraft.inventory.IInventory inventory) {
+                return legacyconnector.v1_12_2.net.minecraft.inventory.Container.calcRedstoneFromInventory(inventory);
+            }
+        }
         return 0;
     }
 

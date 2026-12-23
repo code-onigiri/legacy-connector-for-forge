@@ -230,4 +230,29 @@ public class Display {
     public static String getVersion() {
         return "1.21.1";
     }
+
+    /** The window's context. It belongs to the game's render thread for good: a mod can ask for it, but not move it to another thread. */
+    private static final Drawable WINDOW = new Drawable() {
+        @Override
+        public boolean isCurrent() {
+            return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+        }
+
+        @Override
+        public void makeCurrent() throws legacyconnector.v1_7_10.org.lwjgl.LWJGLException {
+            if (!isCurrent()) throw new legacyconnector.v1_7_10.org.lwjgl.LWJGLException("The game's render thread holds the OpenGL context");
+        }
+
+        @Override
+        public void releaseContext() {
+        }
+
+        @Override
+        public void destroy() {
+        }
+    };
+
+    public static Drawable getDrawable() {
+        return WINDOW;
+    }
 }

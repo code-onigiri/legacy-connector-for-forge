@@ -38,4 +38,9 @@ public class EntitySnowball extends EntityThrowable {
             setDead();
         }
     }
+
+    /** 1.8: made and thrown at once. */
+    public EntitySnowball(World world, EntityLivingBase thrower, Void thrown) {
+        super(world, thrower, thrown);
+    }
 }

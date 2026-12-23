@@ -49,7 +49,6 @@ public class ReflectionHelper {
     }
 
     private static final String SHIM = "legacyconnector.v1_7_10.";
-    private static volatile java.util.Map<String, String[]> vanillaOrder;
 
     /**
      * Field number {@code index} of {@code cls}: for shim classes of vanilla ones the field vanilla 1.7.10 declared at that
@@ -57,14 +56,17 @@ public class ReflectionHelper {
      * and hit locationLightMap), else the class's own declaration order.
      */
     private static Field indexed(Class<?> cls, int index) {
+        if (cls.getName().startsWith(SHIM + "net.minecraft.") && dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.7.10")) {
+            // Forge's order; a field the shim lacks is a stand-in in its slot, and 1.6.4 and older mods get it without the fields 1.7 added
+            Field f = dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
+            if (!dev.modding.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
+            return f;
+        }
         if (cls.getName().startsWith(SHIM + "net.minecraft.")) {
             String[] order = vanillaOrder().get(cls.getName().substring(SHIM.length()).replace('.', '/'));
-            // the table is 1.7.10's: 1.7 added a static `logger` first in many classes, which 1.6.4 and older mods' indices do not count
-            if (order != null && order.length > 1 && order[0].equals("logger")) {
-                String v = legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack();
-                if (v != null && !v.startsWith("1.7")) {
-                    order = java.util.Arrays.copyOfRange(order, 1, order.length);
-                }
+            // 1.7 added `logger`, `__OBFID`... to many classes, which 1.6.4 and older mods' indices do not count
+            if (order != null && legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack() != null) {
+                order = dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.withoutAddedIn17(order);
             }
             if (order != null && index >= 0 && index < order.length) {
                 try {
@@ -79,21 +81,12 @@ public class ReflectionHelper {
         return f;
     }
 
+    /** Kept for the shim member snapshot; the table lives in {@code LegacyFieldOrder}. */
+    @SuppressWarnings("unused")
+    private static volatile java.util.Map<String, String[]> vanillaOrder;
+
     private static java.util.Map<String, String[]> vanillaOrder() {
-        var order = vanillaOrder;
-        if (order != null) return order;
-        order = new java.util.HashMap<>();
-        try (var in = ReflectionHelper.class.getResourceAsStream("/legacyconnector/v1_7_10/field-order.txt")) {
-            if (in != null) {
-                for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
-                    String[] p = line.trim().split(" ");
-                    if (p.length > 1) order.put(p[0], java.util.Arrays.copyOfRange(p, 1, p.length));
-                }
-            }
-        } catch (java.io.IOException ignored) {
-            // no table: indices follow the shim's declaration order
-        }
-        return vanillaOrder = order;
+        return dev.modding.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.7.10");
     }
 
     @SuppressWarnings("unchecked")

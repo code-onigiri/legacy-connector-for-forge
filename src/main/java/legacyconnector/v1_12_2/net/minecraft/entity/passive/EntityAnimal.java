@@ -165,6 +165,11 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
         if (mcc$entity != null) mcc$entity.level().broadcastEntityEvent(mcc$entity, (byte) 18);
     }
 
+    /** 1.11.2's name of {@link #getLoveCause} (typed EntityPlayer then); 1.11.2 jars call it on their own animals too. */
+    public legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer getPlayerInLove() {
+        return getLoveCause();
+    }
+
     public EntityPlayerMP getLoveCause() {
         Animal a = mcc$animal();
         if (a != null) {

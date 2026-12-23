@@ -7,6 +7,8 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 import legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk;
 import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
+import legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.InitMapGenEvent;
+import legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen;
 
 /**
  * Vanilla's overworld terrain generator: the 5x33x5 density noise interpolated to 4x8x4 cells, the biome blend, the
@@ -14,10 +16,10 @@ import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
  */
 public class ChunkProviderGenerate implements IChunkProvider {
     private final Random rand;
-    private final NoiseGeneratorOctaves noiseGen1;
-    private final NoiseGeneratorOctaves noiseGen2;
-    private final NoiseGeneratorOctaves noiseGen3;
-    private final NoiseGeneratorPerlin surfaceNoise;
+    private NoiseGeneratorOctaves noiseGen1;
+    private NoiseGeneratorOctaves noiseGen2;
+    private NoiseGeneratorOctaves noiseGen3;
+    private NoiseGeneratorPerlin surfaceNoise;
     public NoiseGeneratorOctaves noiseGen5;
     public NoiseGeneratorOctaves noiseGen6;
     public NoiseGeneratorOctaves mobSpawnerNoise;
@@ -31,7 +33,7 @@ public class ChunkProviderGenerate implements IChunkProvider {
     private double[] noise2;
     private double[] noise6;
     private BiomeGenBase[] biomesForGeneration;
-    private final MapGenBase caveGenerator = new MapGenCaves();
+    private MapGenBase caveGenerator = new MapGenCaves();
     /**
      * The overworld's structure generators (mods read them, ChromatiCraft's structure map reads the strongholds). The modern game places
      * the structures; the stronghold generator answers with the modern stronghold positions.
@@ -45,6 +47,16 @@ public class ChunkProviderGenerate implements IChunkProvider {
     public legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenScatteredFeature scatteredFeatureGenerator =
             new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenScatteredFeature();
     public MapGenBase ravineGenerator = new MapGenRavine();
+
+    {
+        // Forge asks the terrain event bus for each carver and structure generator before the constructor body runs
+        caveGenerator = TerrainGen.getModdedMapGen(caveGenerator, InitMapGenEvent.EventType.CAVE);
+        strongholdGenerator = TerrainGen.getModdedMapGen(strongholdGenerator, InitMapGenEvent.EventType.STRONGHOLD);
+        villageGenerator = TerrainGen.getModdedMapGen(villageGenerator, InitMapGenEvent.EventType.VILLAGE);
+        mineshaftGenerator = TerrainGen.getModdedMapGen(mineshaftGenerator, InitMapGenEvent.EventType.MINESHAFT);
+        scatteredFeatureGenerator = TerrainGen.getModdedMapGen(scatteredFeatureGenerator, InitMapGenEvent.EventType.SCATTERED_FEATURE);
+        ravineGenerator = TerrainGen.getModdedMapGen(ravineGenerator, InitMapGenEvent.EventType.RAVINE);
+    }
 
     public ChunkProviderGenerate(World world, long seed, boolean mapFeaturesEnabled) {
         this.worldObj = world;
@@ -60,6 +72,15 @@ public class ChunkProviderGenerate implements IChunkProvider {
         for (int j = -2; j <= 2; j++) {
             for (int k = -2; k <= 2; k++) parabolicField[j + 2 + (k + 2) * 5] = 10.0F / (float) Math.sqrt(j * j + k * k + 0.2F);
         }
+        NoiseGenerator[] gens = {noiseGen1, noiseGen2, noiseGen3, surfaceNoise, noiseGen5, noiseGen6, mobSpawnerNoise};
+        gens = TerrainGen.getModdedNoiseGenerators(world, rand, gens);
+        this.noiseGen1 = (NoiseGeneratorOctaves) gens[0];
+        this.noiseGen2 = (NoiseGeneratorOctaves) gens[1];
+        this.noiseGen3 = (NoiseGeneratorOctaves) gens[2];
+        this.surfaceNoise = (NoiseGeneratorPerlin) gens[3];
+        this.noiseGen5 = (NoiseGeneratorOctaves) gens[4];
+        this.noiseGen6 = (NoiseGeneratorOctaves) gens[5];
+        this.mobSpawnerNoise = (NoiseGeneratorOctaves) gens[6];
     }
 
     @Override

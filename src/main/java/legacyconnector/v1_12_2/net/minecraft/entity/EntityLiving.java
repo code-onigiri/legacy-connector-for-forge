@@ -275,7 +275,14 @@ public abstract class EntityLiving extends EntityLivingBase {
 
     protected void despawnEntity() {
         Mob m = mcc$mob();
-        if (m != null && !m.level().isClientSide()) m.checkDespawn();
+        if (m == null || m.level().isClientSide()) return;
+        if (m instanceof dev.modding.legacyconnector.v1_12_2.entity.MobHost1122 host) host.mcc$vanillaDespawn();
+        else m.checkDespawn();
+    }
+
+    /** The host's despawn check of every tick: a mod's own {@code despawnEntity} decides. */
+    public final void mcc$despawnEntity() {
+        despawnEntity();
     }
 
     /** The AI step: the legacy target tasks and tasks, then updateAITasks (the host's server AI step). */
@@ -407,6 +414,10 @@ public abstract class EntityLiving extends EntityLivingBase {
 
 
     public static EntityEquipmentSlot getSlotForItemStack(ItemStack stack) {
+        if (stack == null) return EntityEquipmentSlot.MAINHAND;
+        EntityEquipmentSlot own = stack.getItem() == null ? null : stack.getItem().getEquipmentSlot(stack);
+        if (own != null) return own;
+        if (stack.getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemArmor armor) return armor.armorType;
         var modern = dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         if (modern.isEmpty()) return EntityEquipmentSlot.MAINHAND;
         if (modern.getItem() instanceof net.minecraft.world.item.ShieldItem) return EntityEquipmentSlot.OFFHAND;
@@ -665,5 +676,10 @@ public abstract class EntityLiving extends EntityLivingBase {
     protected void doWaterSplashEffect() {
         var m = mcc$entity;
         if (m != null) m.playSound(net.minecraft.sounds.SoundEvents.GENERIC_SPLASH, 0.2F, 1.0F + (rand.nextFloat() - rand.nextFloat()) * 0.4F);
+    }
+
+    /** The equipment slot number an item belongs in (0 held, 1 feet to 4 head). */
+    public static int getArmorPosition(ItemStack stack) {
+        return stack == null ? 0 : getSlotForItemStack(stack).getSlotIndex();
     }
 }

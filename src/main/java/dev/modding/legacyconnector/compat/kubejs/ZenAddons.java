@@ -46,13 +46,13 @@ public final class ZenAddons {
         if (expansion != null) registerExpansion(version, expansion, type);
     }
 
-    /** A {@code @ZenClass} found in an annotation table: loaded when a script first uses it. */
-    public static void registerName(String version, String zenName, String className) {
+    /** A {@code @ZenClass} found in an annotation table: loaded when a script first uses it. Not public: a script must not name classes here. */
+    static void registerName(String version, String zenName, String className) {
         if (zenName == null || zenName.isBlank() || className == null) return;
         CLASSES.computeIfAbsent(version, k -> new ConcurrentHashMap<>()).putIfAbsent(zenName, className);
     }
 
-    public static void registerExpansion(String version, String expandedType, Object typeOrName) {
+    static void registerExpansion(String version, String expandedType, Object typeOrName) {
         if (expandedType == null || typeOrName == null) return;
         String simple = expandedType.substring(expandedType.lastIndexOf('.') + 1);
         EXPANSIONS.computeIfAbsent(version, k -> new ConcurrentHashMap<>()).computeIfAbsent(simple, k -> ConcurrentHashMap.newKeySet())

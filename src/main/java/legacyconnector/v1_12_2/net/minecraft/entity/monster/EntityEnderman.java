@@ -91,7 +91,12 @@ public class EntityEnderman extends EntityMob {
         double x = mcc$x() + (rand.nextDouble() - 0.5D) * 64.0D;
         double y = mcc$y() + (rand.nextInt(64) - 32);
         double z = mcc$z() + (rand.nextDouble() - 0.5D) * 64.0D;
-        return attemptTeleport(x, y, z);
+        return teleportTo(x, y, z);
+    }
+
+    /** Teleports to the spot (or the ground below it) unless an ender teleport event is cancelled or the place is blocked; with the enderman's sound. */
+    protected boolean teleportTo(double x, double y, double z) {
+        return dev.modding.legacyconnector.core.EnderTeleports.teleport(mcc$living(), x, y, z);
     }
 
     /** Teleports to a spot about sixteen blocks from where it stands, on the side away from the entity (1.12: how an enderman dodges a thrown thing). */
@@ -108,7 +113,7 @@ public class EntityEnderman extends EntityMob {
         double x = mcc$x() + (rand.nextDouble() - 0.5D) * 8.0D - dx * 16.0D;
         double y = mcc$y() + (rand.nextInt(16) - 8) - dy * 16.0D;
         double z = mcc$z() + (rand.nextDouble() - 0.5D) * 8.0D - dz * 16.0D;
-        return attemptTeleport(x, y, z);
+        return teleportTo(x, y, z);
     }
 
     /** The blocks an enderman picks up, live: reads and writes go to the registry {@link #setCarriable} fills. */

@@ -1,0 +1,244 @@
+package dev.modding.legacyconnector.compat.jdk;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The order a legacy game class declared its fields in, from {@code legacyconnector/v<version>/field-order.txt}
+ * ({@code tools/gen_field_order.py}). The shim declares its fields in another order, so mods that address a field by its position see the
+ * wrong one: FML's index-based {@code ReflectionHelper} calls, and plain {@code getDeclaredFields()[n]} (SpeedsterHeroes reads
+ * {@code EntityLivingBase} field 49, {@code isJumping}, to keep a running speedster on the ground).
+ *
+ * <p>A table whose first line is {@code # forge-order} holds the order of Forge's patched classes, the classes the mods ran on; only those
+ * reorder {@link #declaredFields} (a vanilla-order table would move Forge's own fields). Each entry is {@code name:K}, K the first letter of
+ * the field's descriptor and {@code s} after it for a static field. A field of the table the shim does not declare keeps its slot as a
+ * stand-in of its kind that holds its value per object ({@code CoremodFields.standIn}, as fields legacy coremods added), so every later
+ * index still names the right field; fields the shim declares on top (its bookkeeping) come last, in their own order.</p>
+ *
+ * <p>1.6.4 and older mods run on the 1.7.10 shim and count the fields of their own version: they get Forge 1.6.4's order (its own table,
+ * keyed by the 1.7.10 class names; a 1.6.4 field 1.7.10 dropped is a stand-in), and for a class that table lacks the 1.7.10 order without
+ * the fields 1.7 added to nearly every class ({@link #ADDED_IN_1_7}: log4j's {@code logger}, MCP's {@code __OBFID}). 1.5.2 and 1.4.7 mods
+ * get Forge 1.5.2's and 1.4.7's own tables: 1.6 rewrote classes such as {@code StringTranslate}, whose field 1 was the {@code
+ * translateTable} RedPower's {@code Config} reads; a class their table lacks answers as it does for a 1.6.4 mod. 1.2.5 mods (hosted as
+ * 1.4.7 ones after their rename) get Forge 1.2.5's table: 1.3 to 1.4.7 rewrote {@code InventoryPlayer}, {@code RenderEngine}, {@code
+ * RenderGlobal}, {@code EntityLiving} and {@code Minecraft}, whose field 1 was the static instance GuiAPI and AudioMod read.</p>
+ */
+public final class LegacyFieldOrder {
+    private static final String[][] SHIMS = {
+            {"legacyconnector.v1_12_2.", "1.12.2"}, {"legacyconnector_synth.v1_12_2.", "1.12.2"},
+            {"legacyconnector.v1_7_10.", "1.7.10"}, {"legacyconnector_synth.v1_7_10.", "1.7.10"}};
+
+    /** One class's fields: names, and per field its descriptor kind and whether it is static. */
+    record Entry(String[] names, char[] kinds, boolean[] statics) {
+    }
+
+    private record Table(Map<String, Entry> entries, Map<String, String[]> names, boolean forge) {
+    }
+
+    private static final Map<String, Table> TABLES = new HashMap<>();
+
+    private static final Field[] AS_DECLARED = new Field[0];
+
+    private static final ClassValue<Field[]> ORDERED = new ClassValue<>() {
+        @Override
+        protected Field[] computeValue(Class<?> type) {
+            Entry entry = forgeOrder(type);
+            return entry == null ? AS_DECLARED : reorder(type, type.getDeclaredFields(), entry);
+        }
+    };
+
+    /** Fields 1.7 added to the game classes that 1.6.4 and older did not have: their mods' indices do not count them. */
+    static final java.util.Set<String> ADDED_IN_1_7 = java.util.Set.of("logger", "__OBFID");
+
+    /** {@link #ORDERED} as a 1.6.4 and older mod counts it (the same array when nothing differs). */
+    private static final ClassValue<Field[]> ORDERED_PRE_1_7 = new ClassValue<>() {
+        @Override
+        protected Field[] computeValue(Class<?> type) {
+            Field[] all = ORDERED.get(type);
+            if (all == AS_DECLARED) return AS_DECLARED;
+            String[] legacy = legacyName(type);
+            Entry old = legacy != null && legacy[0].equals("1.7.10") ? load("1.6.4").entries().get(legacy[1]) : null;
+            if (old != null) {
+                Field[] fields = reorder(type, type.getDeclaredFields(), old);
+                return java.util.Arrays.equals(fields, all) ? all : fields;
+            }
+            Field[] kept = java.util.Arrays.stream(all).filter(f -> !ADDED_IN_1_7.contains(f.getName())).toArray(Field[]::new);
+            return kept.length == all.length ? all : kept;
+        }
+    };
+
+    /** The fields as a 1.5.2 mod counts them: Forge 1.5.2's order where its table has the class, else as for a 1.6.4 mod. */
+    private static final ClassValue<Field[]> ORDERED_1_5_2 = ownVersion("1.5.2");
+
+    /** The same for 1.4.7 mods, with Forge 1.4.7's table. */
+    private static final ClassValue<Field[]> ORDERED_1_4_7 = ownVersion("1.4.7");
+
+    /** The same for 1.2.5 mods, with Forge 1.2.5's table. */
+    private static final ClassValue<Field[]> ORDERED_1_2_5 = ownVersion("1.2.5");
+
+    private static ClassValue<Field[]> ownVersion(String version) {
+        return new ClassValue<>() {
+            @Override
+            protected Field[] computeValue(Class<?> type) {
+                Field[] pre17 = ORDERED_PRE_1_7.get(type);
+                if (pre17 == AS_DECLARED) return AS_DECLARED;
+                String[] legacy = legacyName(type);
+                Entry own = legacy != null && legacy[0].equals("1.7.10") ? load(version).entries().get(legacy[1]) : null;
+                // not in this version's table: the class did not exist in it (or declared no fields), so a mod of that version never
+                // counted its fields; the 1.6.4 view is as good as any. A class that existed and changed is in the table.
+                if (own == null) return pre17;
+                Field[] fields = reorder(type, type.getDeclaredFields(), own);
+                return java.util.Arrays.equals(fields, pre17) ? pre17 : fields;
+            }
+        };
+    }
+
+    /** Whether a 1.6.4 and older mod may see the class's fields in another order than a 1.7.10 mod: only then is the stack walked. */
+    private static final ClassValue<Boolean> OLD_VIEW_DIFFERS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            Field[] ordered = ORDERED.get(type);
+            return ORDERED_PRE_1_7.get(type) != ordered || ORDERED_1_5_2.get(type) != ordered || ORDERED_1_4_7.get(type) != ordered
+                    || ORDERED_1_2_5.get(type) != ordered;
+        }
+    };
+
+    private LegacyFieldOrder() {
+    }
+
+    /** The table of a legacy version ({@code 1.12.2}, {@code 1.7.10}): internal class name to field names; empty without one. */
+    public static Map<String, String[]> table(String version) {
+        return load(version).names();
+    }
+
+    /** Whether the version's table is in the order of Forge's patched classes. */
+    public static boolean isForgeOrder(String version) {
+        return load(version).forge();
+    }
+
+    /**
+     * {@code type.getDeclaredFields()}, for a shim class of a game class whose version has a Forge-order table in the order Forge's class
+     * declared them; any other class as the JVM answers.
+     */
+    public static Field[] declaredFields(Class<?> type) {
+        Field[] ordered = ORDERED.get(type);
+        if (ordered == AS_DECLARED) return type.getDeclaredFields();
+        // asked only for a class an older version declared otherwise, and walks the stack: a 1.6.4 and older mod's call
+        if (OLD_VIEW_DIFFERS.get(type)) {
+            String version = legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack();
+            if (version != null) ordered = view(type, version);
+        }
+        return ordered.clone();
+    }
+
+    /** {@link #declaredFields} as a 1.6.4 and older mod sees it. */
+    static Field[] declaredFieldsPre17(Class<?> type) {
+        return declaredFieldsAs(type, "1.6.4");
+    }
+
+    /** {@link #declaredFields} as a mod of {@code version} (1.6.4, 1.5.2, 1.4.7 or 1.2.5) sees it. */
+    static Field[] declaredFieldsAs(Class<?> type, String version) {
+        Field[] ordered = view(type, version);
+        return ordered == AS_DECLARED ? type.getDeclaredFields() : ordered.clone();
+    }
+
+    private static Field[] view(Class<?> type, String version) {
+        return switch (version) {
+            case "1.5.2" -> ORDERED_1_5_2.get(type);
+            case "1.4.7" -> ORDERED_1_4_7.get(type);
+            case "1.2.5" -> ORDERED_1_2_5.get(type);
+            default -> ORDERED_PRE_1_7.get(type);
+        };
+    }
+
+    /** The names of a table entry as a 1.6.4 and older mod counts them: without {@link #ADDED_IN_1_7}. */
+    public static String[] withoutAddedIn17(String[] order) {
+        return java.util.Arrays.stream(order).filter(n -> !ADDED_IN_1_7.contains(n)).toArray(String[]::new);
+    }
+
+    /** The legacy version and internal game class name of a shim class, or null for any other class. */
+    static String[] legacyName(Class<?> type) {
+        String name = type.getName();
+        for (String[] shim : SHIMS) {
+            if (name.startsWith(shim[0]) && name.startsWith("net.minecraft.", shim[0].length())) {
+                return new String[] {shim[1], name.substring(shim[0].length()).replace('.', '/')};
+            }
+        }
+        return null;
+    }
+
+    private static Entry forgeOrder(Class<?> type) {
+        String[] legacy = legacyName(type);
+        if (legacy == null) return null;
+        Table table = load(legacy[0]);
+        return table.forge() ? table.entries().get(legacy[1]) : null;
+    }
+
+    static Field[] reorder(Class<?> owner, Field[] raw, Entry entry) {
+        Map<String, Field> byName = new LinkedHashMap<>();
+        for (Field f : raw) byName.putIfAbsent(f.getName(), f);
+        List<Field> out = new ArrayList<>(raw.length);
+        for (int i = 0; i < entry.names().length; i++) {
+            String name = entry.names()[i];
+            Field f = byName.remove(name);
+            if (f == null) {
+                String desc = entry.kinds()[i] == 'L' ? "Ljava/lang/Object;" : String.valueOf(entry.kinds()[i]);
+                f = dev.modding.legacyconnector.v1_7_10.bridge.CoremodFields.standIn(owner, name, desc, entry.statics()[i]);
+            }
+            out.add(f);
+        }
+        out.addAll(byName.values());
+        return out.toArray(new Field[0]);
+    }
+
+    static Entry parse(String[] tokens, int from) {
+        int n = tokens.length - from;
+        String[] names = new String[n];
+        char[] kinds = new char[n];
+        boolean[] statics = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            String t = tokens[from + i];
+            int colon = t.indexOf(':');
+            names[i] = colon < 0 ? t : t.substring(0, colon);
+            kinds[i] = colon < 0 || colon + 1 >= t.length() ? 'L' : t.charAt(colon + 1);
+            statics[i] = colon >= 0 && t.endsWith("s") && t.length() > colon + 2;
+        }
+        return new Entry(names, kinds, statics);
+    }
+
+    private static synchronized Table load(String version) {
+        Table table = TABLES.get(version);
+        if (table != null) return table;
+        Map<String, Entry> entries = new HashMap<>();
+        Map<String, String[]> names = new HashMap<>();
+        boolean forge = false;
+        String path = "/legacyconnector/v" + version.replace('.', '_') + "/field-order.txt";
+        try (InputStream in = LegacyFieldOrder.class.getResourceAsStream(path)) {
+            if (in != null) {
+                for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                    if (line.startsWith("#")) {
+                        forge |= line.startsWith("# forge-order");
+                        continue;
+                    }
+                    String[] p = line.trim().split(" ");
+                    if (p.length < 2) continue;
+                    Entry entry = parse(p, 1);
+                    entries.put(p[0], entry);
+                    names.put(p[0], entry.names());
+                }
+            }
+        } catch (IOException ignored) {
+            // no table: the shim's declaration order
+        }
+        table = new Table(entries, names, forge);
+        TABLES.put(version, table);
+        return table;
+    }
+}

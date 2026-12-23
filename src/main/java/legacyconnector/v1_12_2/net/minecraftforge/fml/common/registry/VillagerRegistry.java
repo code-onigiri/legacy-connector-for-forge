@@ -66,6 +66,29 @@ public class VillagerRegistry {
         if (entity != null && !all.isEmpty()) entity.setForgeProfession(all.get(rand.nextInt(all.size())));
     }
 
+    /** 1.9 and 1.10: a zombie becomes the zombie of a random villager. */
+    public static void setRandomProfession(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityZombie entity, Random rand) {
+        if (entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityZombieVillager villager) {
+            setRandomProfession(villager, rand);
+            return;
+        }
+        List<VillagerProfession> all = mcc$professions();
+        if (entity != null && !all.isEmpty()) entity.setVillagerType(all.get(rand.nextInt(all.size())));
+    }
+
+    /** {@code VillagerRegistry.instance().register(profession)} (1.9 to 1.11): adds a profession to the registry. */
+    @SuppressWarnings("unchecked")
+    public void register(VillagerProfession profession) {
+        if (profession != null) ForgeRegistries.VILLAGER_PROFESSIONS.register(profession);
+    }
+
+    /** {@code VillagerRegistry.instance().getRegistry()} (1.9 to 1.11): the profession registry. */
+    @SuppressWarnings("unchecked")
+    public legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry<VillagerProfession> getRegistry() {
+        mcc$registerVanilla();
+        return (legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry<VillagerProfession>) ForgeRegistries.VILLAGER_PROFESSIONS;
+    }
+
     public static VillagerRegistry instance() {
         return INSTANCE;
     }
@@ -78,6 +101,46 @@ public class VillagerRegistry {
 
     public synchronized List<IVillageCreationHandler> mcc$villageCreationHandlers() {
         return new ArrayList<>(villageCreationHandlers);
+    }
+
+    // ------------------------------------------------------------------ 1.8: professions by number
+
+    /** The professions 1.8 mods registered by number, beside the registry entries (whose ids are the registry's). */
+    private static final java.util.Map<Integer, VillagerProfession> NUMBERED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 1.8: a profession that is only a number (its skin comes with {@link #registerVillagerSkin}). */
+    public void registerVillagerId(int id) {
+        if (id >= 0 && id < 6 || NUMBERED.containsKey(id)) return;
+        String mod = legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId();
+        var profession = new VillagerProfession(mod + ":villager_" + id, "minecraft:textures/entity/villager/villager.png",
+                "minecraft:textures/entity/zombie_villager/zombie_villager.png");
+        ResourceLocation early = SKINS.remove(id);
+        if (early != null) profession.mcc$setSkin(early);
+        NUMBERED.put(id, profession);
+        register(profession);
+    }
+
+    /** 1.8, client: the skin of a numbered profession. */
+    public void registerVillagerSkin(int villagerId, ResourceLocation villagerSkin) {
+        VillagerProfession profession = NUMBERED.get(villagerId);
+        if (profession != null && villagerSkin != null) profession.mcc$setSkin(villagerSkin);
+        else if (villagerSkin != null) SKINS.put(villagerId, villagerSkin);
+    }
+
+    /** Skins given for ids no mod registered (vanilla's, or before the id). */
+    private static final java.util.Map<Integer, ResourceLocation> SKINS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 1.8, client: the skin of a profession, or the default one. */
+    public static ResourceLocation getVillagerSkin(int villagerType, ResourceLocation defaultSkin) {
+        VillagerProfession profession = NUMBERED.get(villagerType);
+        if (profession != null) return profession.getSkin();
+        ResourceLocation skin = SKINS.get(villagerType);
+        return skin != null ? skin : defaultSkin;
+    }
+
+    /** 1.8: the numbers mods registered. */
+    public static java.util.Collection<Integer> getRegisteredVillagers() {
+        return java.util.Collections.unmodifiableCollection(new java.util.TreeSet<>(NUMBERED.keySet()));
     }
 
     // ------------------------------------------------------------------ professions and careers
@@ -252,6 +315,8 @@ public class VillagerRegistry {
 
     public static VillagerProfession getById(int id) {
         mcc$registerVanilla();
+        VillagerProfession numbered = NUMBERED.get(id);
+        if (numbered != null) return numbered;
         Object p = Registries1122.VILLAGER_PROFESSIONS.getValue(id);
         if (p instanceof VillagerProfession v) return v;
         // 1.12's vanilla ids 0-5
@@ -264,6 +329,7 @@ public class VillagerRegistry {
         mcc$registerVanilla();
         int vanilla = mcc$professions().indexOf(profession);
         if (vanilla >= 0 && vanilla < 6) return vanilla;
+        for (var e : NUMBERED.entrySet()) if (e.getValue() == profession) return e.getKey();
         return profession == null ? -1 : Registries1122.VILLAGER_PROFESSIONS.getID(profession);
     }
 
@@ -276,7 +342,7 @@ public class VillagerRegistry {
     /** A villager profession: skins and careers. */
     public static class VillagerProfession extends legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl<VillagerProfession> {
         private final ResourceLocation name;
-        private final ResourceLocation texture;
+        private ResourceLocation texture;
         private final ResourceLocation zombie;
         private final List<VillagerCareer> careers = new ArrayList<>();
 
@@ -296,6 +362,10 @@ public class VillagerRegistry {
             return texture;
         }
 
+        void mcc$setSkin(ResourceLocation skin) {
+            texture = skin;
+        }
+
         public ResourceLocation getZombieSkin() {
             return zombie;
         }
@@ -313,10 +383,10 @@ public class VillagerRegistry {
             return careers;
         }
 
-        /** The modern profession of a vanilla one (1.12 id order), or null for a mod's. */
+        /** The modern profession: the matching vanilla one (1.12 id order) or the one registered for a mod's; null when that failed. */
         public net.minecraft.world.entity.npc.VillagerProfession mcc$modern() {
             int id = mcc$professions().indexOf(this);
-            return id >= 0 && id < 6 ? EntityVillager.mcc$modernProfession(id) : null;
+            return id >= 0 && id < 6 ? EntityVillager.mcc$modernProfession(id) : dev.modding.legacyconnector.v1_12_2.entity.Professions1122.modern(this);
         }
     }
 

@@ -39,6 +39,34 @@ public final class ClientEvents1710 {
     }
 
     public static void register(IEventBus bus) {
+        dev.modding.legacyconnector.core.client.BossStatusBar.register(bus, new dev.modding.legacyconnector.core.client.BossStatusBar.Fields() {
+            @Override
+            public String name() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.bossName;
+            }
+
+            @Override
+            public float health() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.healthScale;
+            }
+
+            @Override
+            public int time() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.statusBarTime;
+            }
+
+            @Override
+            public boolean darkens() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.hasColorModifier;
+            }
+
+            @Override
+            public void set(String name, float health, int time) {
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.bossName = name;
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.healthScale = health;
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.statusBarTime = time;
+            }
+        });
         bus.addListener(ClientEvents1710::onFog);
         bus.addListener((net.minecraftforge.event.entity.player.ItemTooltipEvent e) -> dev.modding.legacyconnector.v1_7_10.bridge.ItemBridge.hideNoCooldownLine(e));
         bus.addListener(ClientEvents1710::onFov);
@@ -289,6 +317,23 @@ public final class ClientEvents1710 {
         } catch (RuntimeException | LinkageError ex) {
             failed("armor model", ex);
             return true;
+        }
+    }
+
+    /**
+     * SetArmorModel for an armour pass of the legacy player renderer ({@code slot}: 3 helmet .. 0 boots): the handler's answer is the result of the pass,
+     * -1 when nobody answered.
+     */
+    public static int armorPass(EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer renderer, int slot, float partial,
+            legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        if (!wants(RenderPlayerEvent.SetArmorModel.class)) return -1;
+        try {
+            var event = new RenderPlayerEvent.SetArmorModel(player, renderer, slot, partial, stack);
+            MinecraftForge.EVENT_BUS.post(event);
+            return event.result;
+        } catch (RuntimeException | LinkageError ex) {
+            failed("armor model", ex);
+            return -1;
         }
     }
 }

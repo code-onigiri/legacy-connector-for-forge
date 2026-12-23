@@ -62,8 +62,9 @@ public class BlockEnchantmentTable extends BlockContainer {
         var level = worldIn.mcc$level();
         if (player == null || level == null) return true;
         var mp = dev.modding.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
-        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory,
-                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mp)), net.minecraft.network.chat.Component.translatable("container.enchant")));
+        var modern = new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory,
+                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mp)), net.minecraft.network.chat.Component.translatable("container.enchant"));
+        player.openMenu(dev.modding.legacyconnector.v1_12_2.gui.EnchantingTable1122.provider(modern, level, mp));
         return true;
     }
 

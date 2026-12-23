@@ -95,7 +95,6 @@ public final class GuiBridge {
             return;
         }
         if (!(player.mcc$entity instanceof ServerPlayer sp)) return;
-        flushVehiclePassengers(sp);
         Object element = handler.getServerGuiElement(id, player, world, x, y, z);
         // Forge 3.x (Minecraft 1.2.5) had one getGuiElement for both sides and RedPower 2's answers the GuiContainer (its container inside) on the server as well: the
         // container is the server's, hosted by the menu, or the client's screen would run on a menu the server does not know (every slot click lost)
@@ -110,6 +109,7 @@ public final class GuiBridge {
                         buf.writeInt(z);
                     });
         } else {
+            flushVehiclePassengers(sp);
             ByteBuf buf = dev.modding.legacyconnector.core.network.LegacyBuffers.buffer();
             byte[] modId = record.legacyId.getBytes(StandardCharsets.UTF_8);
             buf.writeInt(modId.length).writeBytes(modId).writeInt(x).writeInt(y).writeInt(z);
@@ -117,6 +117,20 @@ public final class GuiBridge {
             buf.readBytes(data);
             dev.modding.legacyconnector.core.network.LegacyNetwork.sendToPlayer(sp, new LegacyPayload(FAMILY, "open", id, data));
         }
+    }
+
+    /** Opens a legacy container for the player; the client builds its half from the mod id, GUI id and position ({@link #clientMenu}). */
+    public static void openContainer(ServerPlayer sp, Container container, String modId, int id, int x, int y, int z) {
+        flushVehiclePassengers(sp);
+        net.minecraftforge.network.NetworkHooks.openScreen(sp,
+                new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu(menuType, windowId, inv, container, null), Component.empty()),
+                buf -> {
+                    buf.writeUtf(modId);
+                    buf.writeVarInt(id);
+                    buf.writeInt(x);
+                    buf.writeInt(y);
+                    buf.writeInt(z);
+                });
     }
 
     /** Syncs the player's current vehicle before sending an open-screen packet, since 1.21.1 batches passenger updates until tick end. */
@@ -164,20 +178,34 @@ public final class GuiBridge {
     }
 
     private static void receive(LegacyPayload payload, LegacyNetwork.PayloadContext context) {
-        if (!FMLEnvironment.dist.isClient()) return;
+        if (!FMLEnvironment.dist.isClient() || !context.isClientSide()) return;
         ByteBuf buf = dev.modding.legacyconnector.core.network.LegacyBuffers.wrap(payload.data());
         context.enqueueWork(() -> {
             switch (payload.channel()) {
-                case "bar" -> Client.progressBar(buf.readInt(), buf.readInt(), buf.readInt());
-                case "manual" -> Client.manualOpen(buf.readInt());
+                case "bar" -> {
+                    if (buf.readableBytes() >= 12) Client.progressBar(buf.readInt(), buf.readInt(), buf.readInt());
+                }
+                case "manual" -> {
+                    if (buf.readableBytes() >= 4) Client.manualOpen(buf.readInt());
+                }
                 case "open" -> {
-                    byte[] modId = new byte[buf.readInt()];
-                    buf.readBytes(modId);
-                    Client.openFromServer(new String(modId, StandardCharsets.UTF_8), payload.discriminator(), buf.readInt(), buf.readInt(), buf.readInt());
+                    String modId = readModId(buf);
+                    if (modId == null || buf.readableBytes() < 12) return;
+                    Client.openFromServer(modId, payload.discriminator(), buf.readInt(), buf.readInt(), buf.readInt());
                 }
                 default -> { }
             }
         });
+    }
+
+    /** The mod id of an open packet: bounded UTF-8 bytes, or null when malformed. */
+    private static String readModId(ByteBuf buf) {
+        if (buf.readableBytes() < 4) return null;
+        int length = buf.readInt();
+        if (length < 0 || length > 1024 || length > buf.readableBytes()) return null;
+        byte[] id = new byte[length];
+        buf.readBytes(id);
+        return new String(id, StandardCharsets.UTF_8);
     }
 
     static IGuiHandler handlerFor(String legacyId) {

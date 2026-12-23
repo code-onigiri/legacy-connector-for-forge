@@ -49,18 +49,18 @@ public class BlockChest extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
         if (north != this && south != this) {
             if (west != this && east != this) {
                 facing = 3;
-                if (north.isOpaqueCube() && !south.isOpaqueCube()) facing = 3;
-                if (south.isOpaqueCube() && !north.isOpaqueCube()) facing = 2;
-                if (west.isOpaqueCube() && !east.isOpaqueCube()) facing = 5;
-                if (east.isOpaqueCube() && !west.isOpaqueCube()) facing = 4;
+                if (north.mcc$turnsFronts() && !south.mcc$turnsFronts()) facing = 3;
+                if (south.mcc$turnsFronts() && !north.mcc$turnsFronts()) facing = 2;
+                if (west.mcc$turnsFronts() && !east.mcc$turnsFronts()) facing = 5;
+                if (east.mcc$turnsFronts() && !west.mcc$turnsFronts()) facing = 4;
             } else {
                 int dx = west == this ? -1 : 1;
                 var northBeside = world.getBlock(x + dx, y, z - 1);
                 var southBeside = world.getBlock(x + dx, y, z + 1);
                 facing = 3;
                 if (world.getBlockMetadata(x + dx, y, z) == 2) facing = 2;
-                if ((north.isOpaqueCube() || northBeside.isOpaqueCube()) && !south.isOpaqueCube() && !southBeside.isOpaqueCube()) facing = 3;
-                if ((south.isOpaqueCube() || southBeside.isOpaqueCube()) && !north.isOpaqueCube() && !northBeside.isOpaqueCube()) facing = 2;
+                if ((north.mcc$turnsFronts() || northBeside.mcc$turnsFronts()) && !south.mcc$turnsFronts() && !southBeside.mcc$turnsFronts()) facing = 3;
+                if ((south.mcc$turnsFronts() || southBeside.mcc$turnsFronts()) && !north.mcc$turnsFronts() && !northBeside.mcc$turnsFronts()) facing = 2;
             }
         } else {
             int dz = north == this ? -1 : 1;
@@ -68,8 +68,8 @@ public class BlockChest extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
             var eastBeside = world.getBlock(x + 1, y, z + dz);
             facing = 5;
             if (world.getBlockMetadata(x, y, z + dz) == 4) facing = 4;
-            if ((west.isOpaqueCube() || westBeside.isOpaqueCube()) && !east.isOpaqueCube() && !eastBeside.isOpaqueCube()) facing = 5;
-            if ((east.isOpaqueCube() || eastBeside.isOpaqueCube()) && !west.isOpaqueCube() && !westBeside.isOpaqueCube()) facing = 4;
+            if ((west.mcc$turnsFronts() || westBeside.mcc$turnsFronts()) && !east.mcc$turnsFronts() && !eastBeside.mcc$turnsFronts()) facing = 5;
+            if ((east.mcc$turnsFronts() || eastBeside.mcc$turnsFronts()) && !west.mcc$turnsFronts() && !westBeside.mcc$turnsFronts()) facing = 4;
         }
         world.setBlockMetadataWithNotify(x, y, z, facing, 3);
     }
@@ -112,5 +112,39 @@ public class BlockChest extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
                     : new legacyconnector.v1_7_10.net.minecraft.inventory.InventoryLargeChest("container.chestDouble", inventory, other);
         }
         return inventory;
+    }
+
+    /** Orients the new chest and the chests of this block beside it. */
+    @Override
+    public void onBlockAdded(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
+        super.onBlockAdded(world, x, y, z);
+        if (world.isRemote || mcc$vanilla != null) return;
+        initMetadata(world, x, y, z);
+        if (world.getBlock(x, y, z - 1) == this) initMetadata(world, x, y, z - 1);
+        if (world.getBlock(x, y, z + 1) == this) initMetadata(world, x, y, z + 1);
+        if (world.getBlock(x - 1, y, z) == this) initMetadata(world, x - 1, y, z);
+        if (world.getBlock(x + 1, y, z) == this) initMetadata(world, x + 1, y, z);
+    }
+
+    /** Turns the front to the placer; beside another chest of this block both turn, and only when the pair can face that way. */
+    @Override
+    public void onBlockPlacedBy(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase placer, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        int facing = new int[] {2, 5, 3, 4}[(int) Math.floor(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$rotationYaw(placer) * 4.0F / 360.0F + 0.5D) & 3];
+        boolean north = world.getBlock(x, y, z - 1) == this, south = world.getBlock(x, y, z + 1) == this;
+        boolean west = world.getBlock(x - 1, y, z) == this, east = world.getBlock(x + 1, y, z) == this;
+        if (!north && !south && !west && !east) {
+            world.setBlockMetadataWithNotify(x, y, z, facing, 3);
+        } else {
+            if ((north || south) && facing >= 4) {
+                world.setBlockMetadataWithNotify(x, y, z + (north ? -1 : 1), facing, 3);
+                world.setBlockMetadataWithNotify(x, y, z, facing, 3);
+            }
+            if ((west || east) && facing <= 3) {
+                world.setBlockMetadataWithNotify(x + (west ? -1 : 1), y, z, facing, 3);
+                world.setBlockMetadataWithNotify(x, y, z, facing, 3);
+            }
+        }
+        if (stack != null && stack.hasDisplayName()
+                && world.getTileEntity(x, y, z) instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest tile) tile.func_145976_a(stack.getDisplayName());
     }
 }

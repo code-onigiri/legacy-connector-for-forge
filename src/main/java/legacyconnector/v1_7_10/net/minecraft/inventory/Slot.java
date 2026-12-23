@@ -11,7 +11,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
  */
 public class Slot {
     private final int slotIndex;
-    public final IInventory inventory;
+    /** Not final here: a container a 1.2.5 mod built on the client is moved to the server's inventories (SingleWorldGuis). */
+    public IInventory inventory;
     public int slotNumber;
     public int xDisplayPosition;
     public int yDisplayPosition;

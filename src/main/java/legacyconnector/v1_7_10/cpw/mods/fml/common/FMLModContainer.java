@@ -20,6 +20,8 @@ public class FMLModContainer implements ModContainer {
     private ModMetadata modMetadata;
     protected Object mcc$modInstance;
     private boolean enabled = true;
+    /** The mod's lifecycle bus. Mods fetch it by reflection and register listeners on it (Guava's {@code @Subscribe}, e.g. for load complete). */
+    private com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
 
     public FMLModContainer(String className, ModCandidate container, Map<String, Object> modDescriptor) {
         this.className = className;
@@ -68,6 +70,11 @@ public class FMLModContainer implements ModContainer {
         if (mc == null) return;
         ModMetadata md = mc.getMetadataForId(getModId(), descriptor);
         if (md != null) modMetadata = md;
+    }
+
+    /** The bus the mod's lifecycle events are posted to: the same one as its channel in the load controller. */
+    protected void mcc$useBus(com.google.common.eventbus.EventBus bus) {
+        eventBus = bus;
     }
 
     public void setEnabledState(boolean enabled) {
