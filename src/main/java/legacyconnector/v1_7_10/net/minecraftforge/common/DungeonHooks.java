@@ -41,6 +41,24 @@ public class DungeonHooks {
                 new legacyconnector.v1_7_10.net.minecraft.util.WeightedRandomChestContent(stack, stack.mcc$count(), stack.mcc$count(), rarity));
     }
 
+    /** 1.4.7: the same with a range of stack sizes; answers the weight. */
+    public static float addDungeonLoot(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int rarity, int min, int max) {
+        if (stack == null) return 0;
+        ChestGenHooks.addItem(ChestGenHooks.DUNGEON_CHEST,
+                new legacyconnector.v1_7_10.net.minecraft.util.WeightedRandomChestContent(stack, min, max, rarity));
+        return rarity;
+    }
+
+    /** 1.4.7: how many stacks a dungeon chest is filled with (mods' own generators fill their chests in this loop). */
+    public static int getDungeonLootTries() {
+        return ChestGenHooks.getInfo(ChestGenHooks.DUNGEON_CHEST).getMax();
+    }
+
+    /** 1.4.7: one random stack of the dungeon loot, or null. */
+    public static legacyconnector.v1_7_10.net.minecraft.item.ItemStack getRandomDungeonLoot(Random rand) {
+        return ChestGenHooks.getOneItem(ChestGenHooks.DUNGEON_CHEST, rand);
+    }
+
     public static synchronized float addDungeonMob(String name, int rarity) {
         if (rarity <= 0) throw new IllegalArgumentException("Rarity must be greater then zero");
         for (DungeonMob mob : DUNGEON_MOBS) {

@@ -68,7 +68,10 @@ public abstract class EntityLiving extends EntityLivingBase {
         this.tasks = new EntityAITasks();
         this.targetTasks = new EntityAITasks();
         // tasks mods add to a modern mob (vanilla's, or another mod's) run as its goals
-        if (modern instanceof dev.modding.legacyconnector.mixin.MobGoalsAccess goals) {
+        // a vanilla mob on 1.7.10's old AI (zombie pigmen, spiders, endermen...: isAIEnabled false) never ran the task lists, so tasks a mod adds to it are no-ops there
+        // (Witchery adds a "target Elle" goal to every EntityZombie, which includes the pigman, and 1.7.10 pigmen ignored it); only vanilla types are skipped, other mods' mobs keep their goals
+        boolean oldAi = !isAIEnabled() && "minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(modern.getType()).getNamespace());
+        if (!oldAi && modern instanceof dev.modding.legacyconnector.mixin.MobGoalsAccess goals) {
             this.tasks.mcc$host(goals.legacyconnector$goals(), false);
             this.targetTasks.mcc$host(goals.legacyconnector$targets(), true);
         }
@@ -280,6 +283,11 @@ public abstract class EntityLiving extends EntityLivingBase {
         if ((isInWater() || handleLavaMovement()) && getRNG().nextFloat() < 0.8F) mcc$pulseJump();
     }
 
+    /** Who the entity is looking at while idle ({@code currentTarget}), or null. */
+    public Entity mcc$lookTarget() {
+        return mcc$lookTarget;
+    }
+
     public int getVerticalFaceSpeed() {
         return 40;
     }
@@ -342,10 +350,39 @@ public abstract class EntityLiving extends EntityLivingBase {
         return getAttackTarget() == null ? 3 : 3 + (int) (getHealth() - 1.0F);
     }
 
+    /** 1.7.10's spawn armour: by the local difficulty a set of one tier, from the boots up, stopping at random. Mobs call it from {@code onSpawnWithEgg}. */
     protected void addRandomArmor() {
+        float difficulty = mcc$localDifficulty();
+        if (rand.nextFloat() >= 0.15F * difficulty) return;
+        int tier = rand.nextInt(2);
+        float stop = mcc$entity.level().getDifficulty() == net.minecraft.world.Difficulty.HARD ? 0.1F : 0.25F;
+        for (int i = 0; i < 3; ++i) if (rand.nextFloat() < 0.095F) ++tier;
+        for (int armor = 3; armor >= 0; --armor) {
+            var worn = func_130225_q(armor);
+            if (armor < 3 && rand.nextFloat() < stop) break;
+            if (worn != null) continue;
+            Item item = getArmorItemForSlot(armor + 1, tier);
+            if (item != null) setCurrentItemOrArmor(armor + 1, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item));
+        }
     }
 
+    /** 1.7.10's enchantments on what a mob spawns with, by the local difficulty. */
     protected void enchantEquipment() {
+        float difficulty = mcc$localDifficulty();
+        if (difficulty <= 0.0F) return;
+        for (int slot = 0; slot <= 4; ++slot) {
+            var stack = getEquipmentInSlot(slot);
+            if (stack == null || rand.nextFloat() >= (slot == 0 ? 0.25F : 0.5F) * difficulty) continue;
+            legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.addRandomEnchantment(rand, stack, (int) (5.0F + difficulty * rand.nextInt(18)));
+            setCurrentItemOrArmor(slot, stack);
+        }
+    }
+
+    /** The local difficulty where a mod's own mob stands, 0 without a world; a view of a vanilla mob was equipped by the modern game. */
+    protected final float mcc$localDifficulty() {
+        var world = mcc$get$worldObj(this);
+        if (!mcc$hosted() || world == null || world.isRemote) return 0.0F;
+        return world.getTensionFactorForBlock(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this));
     }
 
     public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {

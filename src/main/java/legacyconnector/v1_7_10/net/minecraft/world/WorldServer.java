@@ -198,6 +198,11 @@ public class WorldServer extends World {
         return legacyconnector.v1_7_10.net.minecraft.entity.EntityList.stringToClassMapping.get(name);
     }
 
+    /** Sends particles to the players near: {@code count} of them spread by the offsets, or with count 0 one that flies along the offsets. */
     public void func_147487_a(String particle, double x, double y, double z, int count, double offsetX, double offsetY, double offsetZ, double speed) {
+        if (!(mcc$liveLevel() instanceof ServerLevel s)) return;
+        var options = dev.modding.legacyconnector.v1_7_10.bridge.SoundBridge.particle(particle, count == 0 ? offsetX * speed : 0.0D, count == 0 ? offsetY * speed : 0.0D,
+                count == 0 ? offsetZ * speed : 0.0D);
+        if (options != null) s.sendParticles(options, x, y, z, count, offsetX, offsetY, offsetZ, speed);
     }
 }

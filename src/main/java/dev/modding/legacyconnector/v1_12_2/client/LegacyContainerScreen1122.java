@@ -53,19 +53,40 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
             imageHeight = legacy.mcc$ySize();
         }
         super.init();
-        if (legacy != null) {
+        if (legacy != null && !initGuard.running()) {
             failed = false;
-            guard(() -> {
-                legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
+            initGuard.run(() -> guard(() -> {
+                if (resizing) legacy.onResize(Minecraft.getMinecraft(), width, height);
+                else legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
                 // a mod's initGui may change the size: follow it
                 imageWidth = legacy.mcc$xSize();
                 imageHeight = legacy.mcc$ySize();
-                leftPos = (width - imageWidth) / 2;
-                topPos = (height - imageHeight) / 2;
-                legacy.mcc$setOrigin(leftPos, topPos);
-            });
+                // and where it put the container: initGui sets guiLeft/guiTop (centred by default; a screen with side panels shifts the main part,
+                // Tinkers' tool tables), the slots and the background are laid out from them
+                leftPos = legacy.getGuiLeft();
+                topPos = legacy.getGuiTop();
+            }));
         }
     }
+
+    /** The window changed its size: 1.12 called {@code onResize} then, whose base sets the screen up again. */
+    private boolean resizing;
+
+    @Override
+    public void resize(net.minecraft.client.Minecraft minecraft, int width, int height) {
+        resizing = true;
+        try {
+            super.resize(minecraft, width, height);
+        } finally {
+            resizing = false;
+        }
+    }
+
+    /** initGui is not entered again from inside itself (a resize the init caused rebuilds the screen, #470). */
+    private final ReentryGuard initGuard = new ReentryGuard();
+
+    /** The kind of drag split a held button starts: 0 even shares, 1 one each, 2 full stacks (creative). */
+    private int dragKind;
 
     private void syncSlots() {
         for (var slot : menu.slots) if (slot instanceof LegacySlot1122 ls) ls.syncPosition();
@@ -80,7 +101,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         }
         java.util.List<legacyconnector.v1_12_2.net.minecraft.inventory.Slot> dragged = new java.util.ArrayList<>();
         for (var slot : quickCraftSlots) if (slot instanceof LegacySlot1122 ls) dragged.add(ls.legacy());
-        legacy.mcc$setDragSplitting(isQuickCrafting, dragged);
+        legacy.mcc$setDragSplitting(isQuickCrafting, dragged, dragKind);
         this.graphics = graphics;
         RenderContext.beginGui(graphics);
         try {
@@ -183,6 +204,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (!isQuickCrafting) dragKind = button == 0 ? 0 : button == 1 ? 1 : 2;
         syncSlots();
         if (legacy != null && !failed) {
             keys.flush(legacy);
@@ -256,7 +278,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         super.containerTick();
         if (legacy != null) guard(() -> {
             keys.flush(legacy);
-            legacy.updateScreen();
+            legacy.mcc$tick(() -> net.minecraft.client.Minecraft.getInstance().screen);
         });
     }
 

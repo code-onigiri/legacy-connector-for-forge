@@ -97,7 +97,7 @@ public class Keyboard {
     public static void destroy() {
     }
 
-    /** LWJGL 2's names of the keys that have no printable character (GLFW only names printable ones). */
+    /** LWJGL 2 uses fixed key names, not the active desktop keyboard layout. */
     private static final java.util.Map<Integer, String> KEY_NAMES = new java.util.HashMap<>();
 
     static {
@@ -109,7 +109,8 @@ public class Keyboard {
                 199, "HOME", 200, "UP", 201, "PRIOR", 203, "LEFT", 205, "RIGHT", 207, "END", 208, "DOWN", 209, "NEXT", 210, "INSERT",
                 211, "DELETE", 219, "LMETA", 220, "RMETA", 100, "F13", 101, "F14", 102, "F15", 103, "F16", 104, "F17", 105, "F18",
                 113, "F19", 114, "F20", 115, "F21", 116, "F22", 117, "F23", 118, "F24", 119, "F25", 141, "NUMPADEQUALS", 221, "APPS",
-                86, "WORLD1", 240, "WORLD2"};
+                86, "WORLD1", 240, "WORLD2", 12, "MINUS", 13, "EQUALS", 26, "LBRACKET", 27, "RBRACKET",
+                39, "SEMICOLON", 40, "APOSTROPHE", 41, "GRAVE", 43, "BACKSLASH", 51, "COMMA", 52, "PERIOD", 53, "SLASH", 55, "MULTIPLY"};
         for (int i = 0; i < names.length; i += 2) KEY_NAMES.put((Integer) names[i], (String) names[i + 1]);
     }
 
@@ -118,11 +119,11 @@ public class Keyboard {
         if (fixed != null) return fixed;
         int glfw = KeyCodes.toGlfw(key);
         if (glfw <= 0) return "NONE";
-        String n = org.lwjgl.glfw.GLFW.glfwGetKeyName(glfw, 0);
-        return n != null ? n.toUpperCase(java.util.Locale.ROOT) : "KEY" + key;
+        return glfw >= '0' && glfw <= '9' || glfw >= 'A' && glfw <= 'Z' ? String.valueOf((char) glfw) : "KEY" + key;
     }
 
     public static int getKeyIndex(String name) {
+        if ("NONE".equalsIgnoreCase(name)) return KEY_NONE;
         for (int i = 1; i < 256; i++) if (getKeyName(i).equalsIgnoreCase(name)) return i;
         return 0;
     }

@@ -15,4 +15,9 @@ public abstract class MovingSound extends PositionedSound implements ITickableSo
     public boolean isDonePlaying() {
         return donePlaying;
     }
+
+    /** 1.8: a sound by the event name. */
+    protected MovingSound(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation sound) {
+        super(sound);
+    }
 }

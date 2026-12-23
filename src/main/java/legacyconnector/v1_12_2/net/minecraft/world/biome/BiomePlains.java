@@ -8,6 +8,12 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 public class BiomePlains extends Biome {
     protected boolean sunflowers;
 
+    /** 1.8's {@code BiomeGenPlains(int id)}. */
+    public BiomePlains(int id) {
+        this(false, new BiomeProperties("Unnamed"));
+        mcc$claim(id);
+    }
+
     public BiomePlains(boolean sunflowersIn, BiomeProperties properties) {
         super(properties);
         this.sunflowers = sunflowersIn;

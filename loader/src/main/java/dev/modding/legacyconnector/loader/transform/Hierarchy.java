@@ -195,7 +195,13 @@ public final class Hierarchy {
     private static boolean isRuntimeLibrary(String internalName) {
         return internalName.startsWith("org/apache/") || internalName.startsWith("com/google/") || internalName.startsWith("org/objectweb/asm/")
                 || internalName.startsWith("io/netty/") || internalName.startsWith("org/slf4j/") || internalName.startsWith("it/unimi/")
-                || internalName.startsWith("com/mojang/");
+                || internalName.startsWith("com/mojang/")
+                // Mixin and MixinExtras (every mixin loader jar bundles a copy), and the host's other libraries: a jar with an old copy in the set hid
+                // the members of the host's version from every other jar's link check, although the module layer never loads that copy
+                || internalName.startsWith("org/spongepowered/asm/") || internalName.startsWith("com/llamalad7/mixinextras/")
+                || internalName.startsWith("org/openjdk/nashorn/") || internalName.startsWith("org/joml/") || internalName.startsWith("com/sun/jna/")
+                || internalName.startsWith("org/lwjgl/") || internalName.startsWith("joptsimple/") || internalName.startsWith("oshi/")
+                || internalName.startsWith("com/ibm/icu/");
     }
 
     private Optional<ClassInfo> loadLibrary(String name) {
@@ -217,7 +223,7 @@ public final class Hierarchy {
     public Lookup resolveMethod(String owner, String name, String desc) {
         ClassInfo start = find(owner);
         if (start == null) return Lookup.MISSING_CLASS;
-        if (name.equals("<init>")) return start.hasMethod(name, desc) ? Lookup.FOUND : Lookup.MISSING_MEMBER;
+        if (name.equals("<init>")) return start.hasMethod(name, desc) || mixinMethods.getOrDefault(owner, java.util.Set.of()).contains(name + desc) ? Lookup.FOUND : Lookup.MISSING_MEMBER;
         return searchMethod(start, name, desc, new java.util.HashSet<>());
     }
 
@@ -246,6 +252,7 @@ public final class Hierarchy {
     /**
      * Records that a mixin generated into the jar being linked adds this public instance method to {@code owner} (a coremod's added method on a shim
      * class: {@code CoremodAdditionMixins}). Calls of it then resolve, and reach the method the mixin adds instead of a stub of a missing member.
+     * Also a constructor another jar's translation adds to its own class ({@code ForgeEventConstructors}).
      */
     public void addMixinMethod(String owner, String nameAndDesc) {
         mixinMethods.computeIfAbsent(owner, k -> new java.util.HashSet<>()).add(nameAndDesc);
@@ -253,7 +260,8 @@ public final class Hierarchy {
 
     private boolean mixinAdds(String owner, String nameAndDesc) {
         var added = mixinMethods.get(owner);
-        return added != null && added.contains(nameAndDesc);
+        // another jar's coremod mixin: a method a coremod added beside an interface its jar owns (CoremodAdditionMixins.addedThroughInterface)
+        return added != null && added.contains(nameAndDesc) || CoremodAdditionMixins.addedThroughInterface(owner, nameAndDesc);
     }
 
     private Lookup searchMethod(ClassInfo c, String name, String desc, java.util.Set<String> seen) {

@@ -566,6 +566,23 @@ public final class LegacyHosts {
                 && !host.level().isClientSide() && overrides(legacy.getClass(), "setDead");
     }
 
+    /** The mod answers the middle click: its own Forge getPickedResult, or (Forge's minecarts pick their cart item) its own getCartItem. */
+    static boolean customPick(legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy) {
+        return legacy != null && (overrides(legacy.getClass(), "getPickedResult", legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition.class)
+                || legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart && overrides(legacy.getClass(), "getCartItem"));
+    }
+
+    /** The stack a middle click on the mod's entity gives (asked only when {@link #customPick}), or null for none. */
+    static net.minecraft.world.item.ItemStack pick(legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy) {
+        try {
+            var stack = legacy.getPickedResult(new legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition(legacy));
+            return stack == null ? null : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(stack);
+        } catch (RuntimeException | LinkageError t) {
+            LOG.warn("getPickedResult of legacy entity {} failed: {}", legacy.getClass().getName(), t.toString());
+            return null;
+        }
+    }
+
     /** Runs the mod's setDead() override of a killed host; a failure is logged once per class and the removal goes on. */
     static void killedSetDead(legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy) {
         try {

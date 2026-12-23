@@ -74,10 +74,16 @@ public enum TextFormatting {
         return text == null ? null : text.replaceAll("(?i)§[0-9A-FK-OR]", "");
     }
 
+    /** Only the letters count, as in 1.12: "dark red", "darkRed" and "dark_red" are the same. */
     public static TextFormatting getValueByName(String friendlyName) {
         if (friendlyName == null) return null;
-        for (TextFormatting f : values()) if (f.friendlyName.equalsIgnoreCase(friendlyName)) return f;
+        String letters = letters(friendlyName);
+        for (TextFormatting f : values()) if (letters(f.friendlyName).equals(letters)) return f;
         return null;
+    }
+
+    private static String letters(String name) {
+        return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
     }
 
     public static TextFormatting fromColorIndex(int index) {

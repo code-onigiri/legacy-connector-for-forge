@@ -677,7 +677,10 @@ public class Chunk {
 
     /** The height rain and snow fall to in the column (local coordinates). */
     public int getPrecipitationHeight(int x, int z) {
-        if (mcc$blocks != null || worldObj == null) return getHeightValue(x, z);
+        if (mcc$blocks != null || worldObj == null) {
+            int top = getHeightValue(x, z);
+            return top == 0 ? dev.modding.legacyconnector.core.worldgen.WorldFloor.NO_BLOCK : top;
+        }
         return worldObj.getPrecipitationHeight(wx(x), wz(z));
     }
 
@@ -816,7 +819,7 @@ public class Chunk {
         hasEntities = true;
         int section = (int) Math.floor(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$posY(entity) / 16.0D);
         entityLists[Math.max(0, Math.min(entityLists.length - 1, section))].add(entity);
-        if (mcc$blocks == null && modern != null && worldObj != null) worldObj.spawnEntityInWorld(entity);
+        if (mcc$blocks == null && modern != null && worldObj != null) worldObj.mcc$addWithoutEvent(entity);
     }
 
     public int getSavedLightValue(legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock type, int x, int y, int z) {

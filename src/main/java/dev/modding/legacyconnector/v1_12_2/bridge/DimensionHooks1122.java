@@ -16,6 +16,7 @@ public final class DimensionHooks1122 {
 
     public static void register(IEventBus bus) {
         dev.modding.legacyconnector.v1_12_2.compat.StructureMarkers1122.register(bus);
+        bus.addListener(LegacySpawn1122::onCreateSpawn);
         bus.addListener((TickEvent.LevelTickEvent e) -> {
             if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level) || (level.getGameTime() % 20L) != 0L) return;
             try {

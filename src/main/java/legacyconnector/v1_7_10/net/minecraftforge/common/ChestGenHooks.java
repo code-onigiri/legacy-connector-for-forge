@@ -93,6 +93,7 @@ public class ChestGenHooks {
             if (n != null) rolled.add(n);
         }
         WeightedRandomChestContent[] out = rolled.toArray(new WeightedRandomChestContent[0]);
+        MCC$CATEGORIES.put(out, category);
         return out;
     }
 

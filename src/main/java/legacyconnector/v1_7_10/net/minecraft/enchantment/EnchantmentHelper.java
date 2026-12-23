@@ -33,7 +33,9 @@ public class EnchantmentHelper {
 
     public static Map getEnchantments(ItemStack stack) {
         Map<Integer, Integer> out = new LinkedHashMap<>();
-        NBTTagList list = stack == null ? null : stack.getEnchantmentTagList();
+        // as 1.7.10: a book's are the ones stored in it
+        NBTTagList list = stack == null ? null : stack.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemEnchantedBook book
+                ? book.func_92110_g(stack) : stack.getEnchantmentTagList();
         if (list == null) return out;
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
@@ -44,16 +46,20 @@ public class EnchantmentHelper {
 
     public static void setEnchantments(Map enchantments, ItemStack stack) {
         NBTTagList list = new NBTTagList();
+        var book = stack.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemEnchantedBook b ? b : null;
         for (Object o : enchantments.entrySet()) {
             Map.Entry<?, ?> entry = (Map.Entry<?, ?>) o;
             NBTTagCompound e = new NBTTagCompound();
             e.setShort("id", (short) ((Number) entry.getKey()).intValue());
             e.setShort("lvl", (short) ((Number) entry.getValue()).intValue());
             list.appendTag(e);
+            int id = ((Number) entry.getKey()).intValue();
+            if (book != null && id >= 0 && id < Enchantment.enchantmentsList.length && Enchantment.enchantmentsList[id] != null) {
+                book.addEnchantment(stack, new EnchantmentData(id, ((Number) entry.getValue()).intValue()));
+            }
         }
         if (list.tagCount() > 0) {
-            stack.setTagInfo("ench", list);
-            dev.modding.legacyconnector.v1_7_10.bridge.ItemBridge.syncEnchantments(stack, false);
+            if (book == null) stack.setTagInfo("ench", list);
         } else if (stack.hasTagCompound()) {
             stack.getTagCompound().removeTag("ench");
         }
@@ -86,44 +92,50 @@ public class EnchantmentHelper {
         return func_152377_a(attacker == null ? null : attacker.getHeldItem(), target == null ? legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute.UNDEFINED : target.getCreatureAttribute());
     }
 
-    /** Hit effects of the attacker's held enchantments (func_151384_a). */
-    public static void func_151384_a(EntityLivingBase user, legacyconnector.v1_7_10.net.minecraft.entity.Entity attacker) {
-        for (ItemStack s : new ItemStack[] {user == null ? null : user.getHeldItem()}) {
-            for (Object o : getEnchantments(s).entrySet()) {
-                Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
-                int id = ((Number) e.getKey()).intValue();
-                if (id >= 0 && id < Enchantment.enchantmentsList.length && Enchantment.enchantmentsList[id] != null) {
-                    Enchantment.enchantmentsList[id].func_151367_b(user, attacker, ((Number) e.getValue()).intValue());
-                }
-            }
-        }
-    }
-
-    public static void func_151385_b(EntityLivingBase user, legacyconnector.v1_7_10.net.minecraft.entity.Entity target) {
-        ItemStack held = user == null ? null : user.getHeldItem();
-        for (Object o : getEnchantments(held).entrySet()) {
+    /** The stack's enchantments for a hook; in the engine's own call ({@code EnchantmentCalls}) without vanilla's, whose data effects 1.21.1 runs. */
+    private static void mcc$each(ItemStack stack, java.util.function.ObjIntConsumer<Enchantment> hook) {
+        for (Object o : getEnchantments(stack).entrySet()) {
             Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
-            int id = ((Number) e.getKey()).intValue();
-            if (id >= 0 && id < Enchantment.enchantmentsList.length && Enchantment.enchantmentsList[id] != null) {
-                Enchantment.enchantmentsList[id].func_151368_a(user, target, ((Number) e.getValue()).intValue());
-            }
+            int id = ((Number) e.getKey()).intValue(), level = ((Number) e.getValue()).intValue();
+            if (id < 0 || id >= Enchantment.enchantmentsList.length || Enchantment.enchantmentsList[id] == null) continue;
+            Enchantment enchantment = Enchantment.enchantmentsList[id];
+            hook.accept(enchantment, level);
         }
     }
 
-    public static int getEnchantmentModifierDamage(ItemStack[] armor, legacyconnector.v1_7_10.net.minecraft.util.DamageSource source) {
-        int total = 0;
-        if (armor != null) {
-            for (ItemStack s : armor) {
-                for (Object o : getEnchantments(s).entrySet()) {
-                    Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
-                    int id = ((Number) e.getKey()).intValue();
-                    if (id >= 0 && id < Enchantment.enchantmentsList.length && Enchantment.enchantmentsList[id] != null) {
-                        total += Enchantment.enchantmentsList[id].calcModifierDamage(((Number) e.getValue()).intValue(), source);
-                    }
-                }
-            }
+    /**
+     * The entity's last active items and, for a player (whose active items are the armour only), the held one when {@code held}. Each piece once: 1.7.10
+     * asked a mob's held item a second time.
+     */
+    private static java.util.List<ItemStack> mcc$reacting(EntityLivingBase user, boolean held) {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>();
+        ItemStack[] active = user.getLastActiveItems();
+        if (active != null) for (ItemStack s : active) if (s != null) out.add(s);
+        if (held && user instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer && user.getHeldItem() != null) out.add(user.getHeldItem());
+        return out;
+    }
+
+    /** The hurt entity's enchantments answer the attacker ({@code Enchantment.func_151367_b}). */
+    public static void func_151384_a(EntityLivingBase user, legacyconnector.v1_7_10.net.minecraft.entity.Entity attacker) {
+        if (user == null) return;
+        for (ItemStack s : mcc$reacting(user, attacker instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer)) {
+            mcc$each(s, (e, level) -> e.func_151367_b(user, attacker, level));
         }
-        return total;
+    }
+
+    /** The attacker's enchantments act on the target ({@code Enchantment.func_151368_a}). */
+    public static void func_151385_b(EntityLivingBase user, legacyconnector.v1_7_10.net.minecraft.entity.Entity target) {
+        if (user == null) return;
+        for (ItemStack s : mcc$reacting(user, true)) mcc$each(s, (e, level) -> e.func_151368_a(user, target, level));
+    }
+
+    /** The protection points of the stacks against a source, capped at 25 and rolled as 1.7.10 did. */
+    public static int getEnchantmentModifierDamage(ItemStack[] armor, legacyconnector.v1_7_10.net.minecraft.util.DamageSource source) {
+        if (armor == null) return 0;
+
+        int[] total = new int[1];
+        for (ItemStack s : armor) mcc$each(s, (e, level) -> total[0] += e.calcModifierDamage(level, source));
+        return total[0] <= 0 ? 0 : dev.modding.legacyconnector.core.EnchantmentCalls.roll(total[0], java.util.concurrent.ThreadLocalRandom.current()::nextInt);
     }
 
     /** Respiration level of the entity's worn and held items (longer breath under water, clearer fog). */
@@ -159,7 +171,7 @@ public class EnchantmentHelper {
 
     /** The level offered in one of the enchanting table's three slots, from the bookshelf power around it (capped at 15). */
     public static int calcItemStackEnchantability(java.util.Random random, int slot, int power, ItemStack stack) {
-        if (stack == null || stack.getItem() == null || stack.getItem().getItemEnchantability() <= 0) return 0;
+        if (stack == null || stack.getItem() == null || stack.getItem().getItemEnchantability(stack) <= 0) return 0;
         if (power > 15) power = 15;
         int base = random.nextInt(8) + 1 + (power >> 1) + random.nextInt(power + 1);
         return slot == 0 ? Math.max(base / 3, 1) : slot == 1 ? base * 2 / 3 + 1 : Math.max(base, power * 2);
@@ -168,7 +180,7 @@ public class EnchantmentHelper {
     /** 1.7.10's enchanting-table roll: a random list of compatible {@link EnchantmentData} for the stack, or null. */
     public static java.util.List buildEnchantmentList(java.util.Random random, ItemStack stack, int level) {
         if (stack == null || stack.getItem() == null) return null;
-        int enchantability = stack.getItem().getItemEnchantability();
+        int enchantability = stack.getItem().getItemEnchantability(stack);
         if (enchantability <= 0) return null;
         enchantability /= 2;
         enchantability = 1 + random.nextInt((enchantability >> 1) + 1) + random.nextInt((enchantability >> 1) + 1);

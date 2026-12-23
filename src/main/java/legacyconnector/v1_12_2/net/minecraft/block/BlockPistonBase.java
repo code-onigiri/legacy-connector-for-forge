@@ -26,6 +26,11 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * pulls one back.
  */
 public class BlockPistonBase extends BlockDirectional {
+    /** Minecraft 1.9 to 1.10: the way a piston placed by {@code entity} at {@code pos} faces. */
+    public static EnumFacing getFacingFromEntity(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+        return EnumFacing.getDirectionFromEntityLiving(pos, entity);
+    }
+
     public static final PropertyBool EXTENDED = PropertyBool.create("extended");
     protected static final AxisAlignedBB PISTON_BASE_EAST_AABB = new AxisAlignedBB(0.0D, 0.0D, 0.0D, 0.75D, 1.0D, 1.0D);
     protected static final AxisAlignedBB PISTON_BASE_WEST_AABB = new AxisAlignedBB(0.25D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
@@ -218,5 +223,11 @@ public class BlockPistonBase extends BlockDirectional {
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         state = getActualState(state, worldIn, pos);
         return state.getValue(FACING) != face.getOpposite() && state.getValue(EXTENDED) ? BlockFaceShape.UNDEFINED : BlockFaceShape.SOLID;
+    }
+
+    /** 1.8: with the world (unused). */
+    public static EnumFacing getFacingFromEntity(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+            legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+        return EnumFacing.getDirectionFromEntityLiving(pos, entity);
     }
 }

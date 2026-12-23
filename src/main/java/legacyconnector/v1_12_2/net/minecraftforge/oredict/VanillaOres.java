@@ -48,7 +48,6 @@ final class VanillaOres {
         i("gemLapis", Items.DYE, 4);
         i("dustRedstone", Items.REDSTONE, 0);
         i("dustGlowstone", Items.GLOWSTONE_DUST, 0);
-        i("glowstone", Items.GLOWSTONE_DUST, 0);
         b("glowstone", Blocks.GLOWSTONE, 0);
         b("blockGold", Blocks.GOLD_BLOCK, 0);
         b("blockIron", Blocks.IRON_BLOCK, 0);
@@ -56,7 +55,7 @@ final class VanillaOres {
         b("blockDiamond", Blocks.DIAMOND_BLOCK, 0);
         b("blockRedstone", Blocks.REDSTONE_BLOCK, 0);
         b("blockEmerald", Blocks.EMERALD_BLOCK, 0);
-        b("blockQuartz", Blocks.QUARTZ_BLOCK, ANY);
+        b("blockQuartz", Blocks.QUARTZ_BLOCK, 0);
         b("blockCoal", Blocks.COAL_BLOCK, 0);
         i("cropWheat", Items.WHEAT, 0);
         i("cropPotato", Items.POTATO, 0);
@@ -79,16 +78,14 @@ final class VanillaOres {
         b("gravel", Blocks.GRAVEL, ANY);
         b("sand", V.block("SAND"), ANY);
         b("sandstone", Blocks.SANDSTONE, ANY);
+        b("sandstone", Blocks.RED_SANDSTONE, ANY);
         b("netherrack", Blocks.NETHERRACK, 0);
         b("obsidian", Blocks.OBSIDIAN, 0);
-        b("glass", Blocks.GLASS, ANY);
         b("paneGlass", Blocks.GLASS_PANE, ANY);
         b("blockGlass", Blocks.GLASS, ANY);
         b("blockGlassColorless", Blocks.GLASS, ANY);
         b("blockGlass", V.block("STAINED_GLASS"), ANY);
         b("paneGlass", V.block("STAINED_GLASS_PANE"), ANY);
-        b("clay", Blocks.CLAY, 0);
-        i("clay", Items.CLAY_BALL, 0);
         b("blockSlime", Blocks.SLIME_BLOCK, 0);
         i("ingotIron", Items.IRON_INGOT, 0);
         i("ingotGold", Items.GOLD_INGOT, 0);
@@ -102,6 +99,8 @@ final class VanillaOres {
         b("blockPrismarineBrick", Blocks.PRISMARINE, 1);
         b("blockPrismarineDark", Blocks.PRISMARINE, 2);
         b("chest", V.block("CHEST"), ANY);
+        b("chest", Blocks.ENDER_CHEST, ANY);
+        b("chest", Blocks.TRAPPED_CHEST, ANY);
         b("chestWood", V.block("CHEST"), ANY);
         b("chestTrapped", Blocks.TRAPPED_CHEST, ANY);
         b("chestEnder", Blocks.ENDER_CHEST, ANY);
@@ -109,7 +108,6 @@ final class VanillaOres {
         b("dirt", Blocks.DIRT, ANY);
         b("grass", V.block("GRASS"), ANY);
         b("endstone", Blocks.END_STONE, 0);
-        b("bookshelf", Blocks.BOOKSHELF, 0);
         // every wood of the kind, as Forge 1.12 listed them
         b("fenceWood", Blocks.OAK_FENCE, 0);
         b("fenceWood", Blocks.SPRUCE_FENCE, 0);
@@ -153,6 +151,7 @@ final class VanillaOres {
         String[] dyes = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow", "LightBlue", "Magenta", "Orange", "White"};
         for (int meta = 0; meta < dyes.length; meta++) {
             i("dye" + dyes[meta], Items.DYE, meta);
+            b("wool" + dyes[meta], Blocks.WOOL, 15 - meta);
             b("blockGlass" + dyes[meta], V.block("STAINED_GLASS"), 15 - meta);
             b("paneGlass" + dyes[meta], V.block("STAINED_GLASS_PANE"), 15 - meta);
         }

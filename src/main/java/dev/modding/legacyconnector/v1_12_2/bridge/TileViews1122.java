@@ -103,7 +103,10 @@ public final class TileViews1122 {
         return null;
     }
 
-    /** Views of blocks the game keeps no block entity for (a note block, a flower pot), per level and position. */
+    /**
+     * Views of blocks the game keeps no block entity for (a note block, a flower pot), per level and position. Held weakly: a view holds its world, and
+     * reads the block again each time it is handed out, so it is kept only while legacy code has it.
+     */
     private static final Map<net.minecraft.world.level.LevelAccessor, Map<Long, TileEntity>> BLOCK_VIEWS = new WeakHashMap<>();
     /** Per modern block: the 1.12.2 tile entity class its vanilla block had (from the vanilla table), or null. */
     private static final Map<net.minecraft.world.level.block.Block, java.util.Optional<Class<? extends TileEntity>>> BLOCK_TILES =
@@ -121,7 +124,7 @@ public final class TileViews1122 {
         if (type.isEmpty()) return null;
         TileEntity view;
         synchronized (BLOCK_VIEWS) {
-            var at = BLOCK_VIEWS.computeIfAbsent(level, k -> new java.util.HashMap<>());
+            var at = BLOCK_VIEWS.computeIfAbsent(level, k -> new com.google.common.collect.MapMaker().weakValues().makeMap());
             view = at.get(p.asLong());
             if (view == null || view.getClass() != type.get()) {
                 try {

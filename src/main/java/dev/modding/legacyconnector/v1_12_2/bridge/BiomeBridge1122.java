@@ -17,8 +17,12 @@ public final class BiomeBridge1122 {
     private static final Map<String, String> VANILLA = new HashMap<>();
     private static final Map<ResourceLocation, Biome> CACHE = new ConcurrentHashMap<>();
 
+    /** 1.12 Biomes field -> the one modern biome that is it (the others are later biomes that only read as it). */
+    private static final Map<String, String> MAIN = new HashMap<>();
+
     private static void map(String legacyField, String... modern) {
         for (String m : modern) VANILLA.put(m, legacyField);
+        MAIN.putIfAbsent(legacyField, modern[0]);
     }
 
     static {
@@ -120,8 +124,8 @@ public final class BiomeBridge1122 {
         java.util.List<ResourceLocation> out = new java.util.ArrayList<>();
         var name = biome == null ? null : biome.getRegistryName();
         if (name == null || !"minecraft".equals(name.getNamespace())) return out;
-        String field = name.getPath().toUpperCase(java.util.Locale.ROOT);
-        for (String candidate : new String[] {field, field.replace("_HILLS", "").replace("_EDGE", ""), field.replace("MUTATED_", ""),
+        String field = VanillaBiomeNames1122.constant(name.getPath());
+        for (String candidate : new String[] {field, field.replace("_EDGE", ""), field.replace("_HILLS", "").replace("_EDGE", ""), field.replace("MUTATED_", ""),
                 field.replace("MUTATED_", "").replace("_HILLS", "").replace("_EDGE", "").replace("_ROCK", "")}) {
             for (var e : VANILLA.entrySet()) {
                 if (e.getValue().equals(candidate)) out.add(new ResourceLocation("minecraft", e.getKey()));
@@ -131,6 +135,19 @@ public final class BiomeBridge1122 {
         // cave biomes map to plains for lookups; they are not plains for spawning
         out.removeIf(id -> id.getPath().equals("dripstone_caves") || id.getPath().equals("lush_caves") || id.getPath().equals("deep_dark"));
         return out;
+    }
+
+    /**
+     * The climates mods wrote into the game's own biomes, as biome modifiers on the modern biomes (config {@code legacy.biomeClimate}). Only the main
+     * modern biome of a 1.12 one: a hills variant without a modern biome of its own, or a modern biome 1.12 did not have, is left alone.
+     */
+    public static void contributeClimates(Map<String, java.util.function.Supplier<byte[]>> out) {
+        if (!dev.modding.legacyconnector.core.LegacyConfig.biomeClimate()) return;
+        for (Biome b : Registries1122.BIOMES.getValuesCollection()) {
+            var change = b == null || b.getRegistryName() == null ? null : b.mcc$climateChange();
+            String modern = change == null ? null : MAIN.get(VanillaBiomeNames1122.constant(b.getRegistryName().getPath()));
+            if (modern != null) dev.modding.legacyconnector.core.worldgen.LegacyClimateModifier.contribute(out, "1122", ResourceLocation.withDefaultNamespace(modern), change);
+        }
     }
 
     /** Whether the biome is a mod's: it has a registry name outside {@code minecraft}. */
@@ -157,6 +174,15 @@ public final class BiomeBridge1122 {
             if (!modern.isEmpty()) return modern.get(0);
         }
         return new ResourceLocation("minecraft", "plains");
+    }
+
+    /** The 1.12 biome the modern one is (not merely reads as: a meadow reads as plains), or null. */
+    static Biome ownLegacy(ResourceLocation modern) {
+        Biome legacy = legacy(modern);
+        if (legacy == null || legacy.getRegistryName() == null) return null;
+        if (isModBiome(legacy)) return modern.equals(modernId(legacy)) ? legacy : null;
+        String main = MAIN.get(VanillaBiomeNames1122.constant(legacy.getRegistryName().getPath()));
+        return main != null && modern.equals(ResourceLocation.withDefaultNamespace(main)) ? legacy : null;
     }
 
     /** The paths of the modern vanilla biomes that have a 1.12 counterpart. */

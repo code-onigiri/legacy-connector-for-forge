@@ -146,10 +146,12 @@ public final class PlayerGuis1122 {
         // (ContainerLevelAccess.NULL never runs them: results never showed and the grid's items were lost on close). Their own validity check
         // wants the vanilla block at the position, so a mod's table (its own block, legacy ContainerWorkbench subclass) is checked as 1.12 did:
         // by the legacy container's canInteractWith.
+        var at = interactionPos(object, sp);
+        legacyconnector.v1_12_2.net.minecraft.inventory.Container[] own = {null};
         net.minecraft.world.inventory.MenuConstructor menu = switch (id) {
             case "minecraft:crafting_table", "minecraft:anvil", "minecraft:enchanting_table" -> {
-                var access = ContainerLevelAccess.create(sp.level(), interactionPos(object, sp));
-                var validity = legacyContainer(object, player);
+                var access = ContainerLevelAccess.create(sp.level(), at);
+                var validity = own[0] = legacyContainer(object, player);
                 EntityPlayer legacyPlayer = player;
                 yield switch (id) {
                     case "minecraft:crafting_table" -> (w, inv, p) -> new net.minecraft.world.inventory.CraftingMenu(w, inv, access) {
@@ -175,7 +177,12 @@ public final class PlayerGuis1122 {
             default -> null;
         };
         if (menu != null) {
-            sp.openMenu(new SimpleMenuProvider(menu, title));
+            net.minecraft.world.MenuProvider provider = new SimpleMenuProvider(menu, title);
+            // a mod's own slots in 1.12.2's enchanting container are there for a portable table as for the placed one (#717)
+            if (id.equals("minecraft:enchanting_table")) {
+                provider = dev.modding.legacyconnector.v1_12_2.gui.EnchantingTable1122.provider(provider, sp.level(), at, own[0]);
+            }
+            sp.openMenu(provider);
             return;
         }
         if (object instanceof IInventory inventory) {

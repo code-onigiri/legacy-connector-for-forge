@@ -17,8 +17,10 @@ import org.spongepowered.asm.mixin.injection.At;
  * spreading, swimming, drowning, fog, the water a broken block leaves) sees them. A changed block drops or ticks its fluid. Feature mixin of the
  * held-fluid bridge (not a coremod site): free while nothing is held ({@code HeldFluids1122.any()} false, or a null map in this chunk); no
  * callback object is made on these hot paths.
+ * <p>Priority 1100: Lithium overwrites {@code getFluidState(III)} (priority 1000), and Mixin refuses an injector of the same priority into a method another
+ * mixin merged, whatever its {@code require}; the whole mixin then fails to apply.
  */
-@Mixin(LevelChunk.class)
+@Mixin(value = LevelChunk.class, priority = 1100)
 public abstract class LevelChunkHeldFluidHook1122r9DMixin implements HeldFluids1122.Holder {
     /** Position to held source fluid, replaced (never changed) once published; null when the chunk holds none. */
     @Unique

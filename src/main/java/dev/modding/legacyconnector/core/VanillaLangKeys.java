@@ -39,6 +39,16 @@ public final class VanillaLangKeys {
         return text(key, lang::has, k -> lang.getOrDefault(k, k));
     }
 
+    /** The old vanilla language file ({@code key=text} lines, sorted) in the words of {@code lang}: for mods that read {@code /lang/en_US.lang} themselves. */
+    public static String file(Predicate<String> has, UnaryOperator<String> get) {
+        StringBuilder out = new StringBuilder();
+        for (String key : new java.util.TreeSet<>(KEYS.keySet())) {
+            String text = text(key, has, get);
+            if (text != null) out.append(key).append('=').append(text.replace("\n", "\\n")).append('\n');
+        }
+        return out.toString();
+    }
+
     static int size() {
         return KEYS.size();
     }

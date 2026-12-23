@@ -30,6 +30,9 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
     private static final ModelProperty<List<BakedQuad>> QUADS = new ModelProperty<>();
     private static final ModelProperty<List<BakedQuad>> TRANSLUCENT_QUADS = new ModelProperty<>();
     private static final java.util.Set<String> FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Block classes whose handler threw: given up only after many failures in a row, a passing one leaves the next mesh to the handler. */
+    private static final dev.modding.legacyconnector.core.client.ConsecutiveFailures<String> BROKEN =
+            new dev.modding.legacyconnector.core.client.ConsecutiveFailures<>(32);
 
     private final Block block;
     private final int renderId;
@@ -43,6 +46,8 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
      */
     private final boolean opaqueCube;
     private final ChunkRenderTypeSet renderTypes;
+    private static final ChunkRenderTypeSet BOTH = ChunkRenderTypeSet.of(net.minecraft.client.renderer.RenderType.cutout(),
+            net.minecraft.client.renderer.RenderType.translucent());
 
     public IsbrhBlockModel(BakedModel original, Block block, int renderId) {
         this(original, block, renderId, null);
@@ -84,7 +89,7 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
 
     private ModelData capturedData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData base) {
         ISimpleBlockRenderingHandler handler = currentHandler();
-        if (handler == null || FAILED.contains(block.getClass().getName())) return base;
+        if (handler == null || BROKEN.givenUp(block.getClass().getName())) return base;
         List<BakedQuad> solid = pass0 ? capture(handler, level, pos, 0) : List.of();
         if (solid == null) return base;
         List<BakedQuad> translucent = pass1 ? capture(handler, level, pos, 1) : List.of();
@@ -126,6 +131,13 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
                     solid.size(), translucent.size(), block.getClass().getSimpleName(), IsbrhQuads.describeLast());
         }
         if (fallback) return base;
+        List<BakedQuad> underlays = IsbrhQuads.underlays(translucent, dev.modding.legacyconnector.core.client.AtlasSprites::opaque);
+        if (!underlays.isEmpty()) {
+            solid = new java.util.ArrayList<>(solid);
+            solid.addAll(underlays);
+            translucent = new java.util.ArrayList<>(translucent);
+            translucent.removeAll(underlays);
+        }
         return base.derive().with(QUADS, solid).with(TRANSLUCENT_QUADS, translucent).build();
     }
 
@@ -286,7 +298,6 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
             BlockAccessView shifted = ox != 0 || oz != 0 ? BlockAccessView.shifted(level, ox, oz) : null;
             if (shifted != null) access = shifted;
             else ox = oz = 0;
-            if (builtIn == null) RenderContext.setDefaultSheet(ownSheet147(block));
             RenderBlocks renderBlocks = new RenderBlocks(access);
             // 1.7.10's renderBlockByRenderType, before it handed a block to its handler: the block's bounds for this position, then
             // the render bounds from them. A handler drawing renderStandardBlock without setting bounds drew the block's own box (a
@@ -298,9 +309,10 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
             }
             renderBlocks.setRenderBoundsFromBlock(block);
             handler.renderWorldBlock(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz, block, currentRenderId(), renderBlocks);
+            BROKEN.succeeded(block.getClass().getName());
         } catch (RuntimeException | LinkageError e) {
-            if (FAILED.add(block.getClass().getName())) {
-                LOG.error("Legacy block renderer for {} failed; the block keeps its generated model (render id {}, tile entity at {}: {})", block.getClass().getName(),
+            if (BROKEN.failed(block.getClass().getName())) {
+                LOG.error("Legacy block renderer for {} failed; this block keeps its generated model until it is drawn again (render id {}, tile entity at {}: {})", block.getClass().getName(),
                         renderId, pos, describeTile(level, pos), e);
             }
             return null;
@@ -314,18 +326,6 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
             }
         }
         return IsbrhQuads.bake(capture, pos.getX() - ox, pos.getY(), pos.getZ() - oz, getParticleIcon(ModelData.EMPTY));
-    }
-
-    /** The 1.4.7 sprite sheet a block names ({@code getTextureFile}) when the pack cut it into tiles, else null (every later version). */
-    private static String ownSheet147(Block block) {
-        try {
-            String own = block.getTextureFile();
-            // a block that never named a sheet reads the default /terrain.png: 1.7.10 blocks have no sheet, their quads carry atlas UVs
-            if (!block.mcc$hasTextureFile() && "/terrain.png".equals(own)) return null;
-            return own != null && dev.modding.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own) ? own : null;
-        } catch (RuntimeException | LinkageError e) {
-            return null;
-        }
     }
 
     /**

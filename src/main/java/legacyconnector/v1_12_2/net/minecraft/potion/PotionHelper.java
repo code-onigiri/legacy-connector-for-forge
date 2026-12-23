@@ -92,6 +92,14 @@ public class PotionHelper {
         POTION_TYPE_CONVERSIONS.add(new MixPredicate<>(input, reagent, output));
     }
 
+    /** Whether the stack turns one potion item into another (gunpowder: splash, dragon's breath: lingering, and mods' item mixes). */
+    public static boolean isTypeConversionReagent(ItemStack stack) {
+        synchronized (PotionHelper.class) {
+            for (MixPredicate<Item> mix : POTION_ITEM_CONVERSIONS) if (mix.reagent.apply(stack)) return true;
+        }
+        return false;
+    }
+
     public static boolean isReagent(ItemStack stack) {
         synchronized (PotionHelper.class) {
             for (MixPredicate<PotionType> mix : POTION_TYPE_CONVERSIONS) if (mix.reagent.apply(stack)) return true;

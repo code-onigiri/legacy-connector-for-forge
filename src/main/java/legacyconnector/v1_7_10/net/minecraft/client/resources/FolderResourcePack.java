@@ -16,12 +16,14 @@ public class FolderResourcePack extends AbstractResourcePack {
 
     @Override
     protected InputStream getInputStreamByName(String name) throws IOException {
+        if (!hasResourceName(name)) throw new java.io.FileNotFoundException(name);
         return new BufferedInputStream(new FileInputStream(new File(resourcePackFile, name)));
     }
 
     @Override
     protected boolean hasResourceName(String name) {
-        return new File(resourcePackFile, name).isFile();
+        File file = dev.modding.legacyconnector.core.SafePaths.inside(resourcePackFile, name);
+        return file != null && file.isFile();
     }
 
     public Set getResourceDomains() {

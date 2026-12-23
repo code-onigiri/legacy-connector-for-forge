@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
@@ -19,7 +18,6 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyGeneratorDeepFeature extends Feature<LegacyGeneratorDeepFeature.Config> {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/WorldGen");
-    private static final AtomicInteger FAILURES = new AtomicInteger();
     private static final Set<ResourceLocation> UNKNOWN = ConcurrentHashMap.newKeySet();
 
     /** The id of the legacy generator ({@code <modid>:legacy_worldgen/<name>}) whose shifted pass this is. */
@@ -55,11 +53,8 @@ public class LegacyGeneratorDeepFeature extends Feature<LegacyGeneratorDeepFeatu
                 }
                 return true;
             } catch (RuntimeException | LinkageError e) {
-                dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("legacy world generator " + id + " (shifted pass)", g.generator(), e);
-                int n = FAILURES.incrementAndGet();
-                if (n <= 3 || n % 200 == 0) {
-                    dev.modding.legacyconnector.core.SafeLog.error(LOG, "Legacy world generator {} ({}) failed in its shifted pass ({} failures so far)", id, g.generator().getClass().getName(), n, e);
-                }
+                GenerationFailures.report(LOG, "world generator " + id + " (shifted pass)", g.generator(),
+                        "chunk " + (ctx.origin().getX() >> 4) + "," + (ctx.origin().getZ() >> 4), e);
                 return false;
             }
         } finally {

@@ -30,7 +30,7 @@ public class TickTrigger implements ICriterionTrigger<TickTrigger.Instance> {
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance();
+        return (Instance) new Instance().mcc$with(json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player) {

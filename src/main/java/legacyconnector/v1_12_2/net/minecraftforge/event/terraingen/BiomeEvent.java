@@ -10,7 +10,8 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.
 
 /** Forge 1.12.2 biome events (decorator creation, colours, village blocks), posted on the terrain bus. */
 public class BiomeEvent extends Event {
-    private final legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome;
+    // the fields of this class and of BiomeColor were public in Forge 1.8.9, before the getters
+    public final legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome;
 
     public BiomeEvent(legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome) {
         this.biome = biome;
@@ -44,8 +45,8 @@ public class BiomeEvent extends Event {
     }
 
     public static class BiomeColor extends BiomeEvent {
-        private final int originalColor;
-        private int newColor;
+        public final int originalColor;
+        public int newColor;
 
         public BiomeColor(legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome, int original) {
             super(biome);

@@ -87,4 +87,9 @@ public class BlockFalling extends Block {
     public int getDustColor(IBlockState state) {
         return -16777216;
     }
+
+    /** 1.8 looked the block up itself. */
+    public static boolean canFallInto(World world, BlockPos pos) {
+        return canFallThrough(world.getBlockState(pos));
+    }
 }

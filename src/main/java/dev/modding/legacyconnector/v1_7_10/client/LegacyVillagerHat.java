@@ -22,6 +22,6 @@ public final class LegacyVillagerHat {
         if (!(e.getEntity() instanceof Villager villager) || !(e.getRenderer().getModel() instanceof VillagerModel<?> model)) return;
         if (!model.getHead().hasChild("hat")) return;
         // vanilla draws the base pass with the hat shown (the profession layer of the villager drawn before left it so)
-        model.getHead().getChild("hat").visible = !VillagerBridge.wearsLegacySkin(villager.getVillagerData().getProfession());
+        model.getHead().getChild("hat").visible = VillagerBridge.skin(VillagerBridge.idOf(villager.getVillagerData().getProfession())) == null;
     }
 }

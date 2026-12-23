@@ -45,6 +45,14 @@ public class ForgeHooksClient {
         return event.getFOV();
     }
 
+    /** A block's model with every face showing the crack texture, for drawing the block being broken. */
+    public static IBakedModel getDamageModel(IBakedModel model, legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite cracks,
+            legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        var extended = state.getBlock().getExtendedState(state, world, pos);
+        return new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.SimpleBakedModel.Builder(extended, model, cracks, pos).makeBakedModel();
+    }
+
     public static void setRenderLayer(BlockRenderLayer layer) {
         if (layer == null) MinecraftForgeClient.RENDER_LAYER.remove();
         else MinecraftForgeClient.RENDER_LAYER.set(layer);
@@ -227,6 +235,34 @@ public class ForgeHooksClient {
         } catch (ReflectiveOperationException | RuntimeException e) {
             return _default;
         }
+    }
+
+    /** 1.8's form: the equipment number (1 feet to 4 head) in place of the slot. */
+    public static legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped getArmorModel(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entityLiving,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack itemStack, int slot, legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped _default) {
+        return getArmorModel(entityLiving, itemStack, mcc$slot(slot), _default);
+    }
+
+    /** 1.8's form: the equipment number (1 feet to 4 head) in place of the slot. */
+    public static String getArmorTexture(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, legacyconnector.v1_12_2.net.minecraft.item.ItemStack armor,
+            String _default, int slot, String type) {
+        return getArmorTexture(entity, armor, _default, mcc$slot(slot), type);
+    }
+
+    private static legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot mcc$slot(int slot) {
+        return switch (slot) {
+            case 0 -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.MAINHAND;
+            case 1 -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.FEET;
+            case 2 -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.LEGS;
+            case 3 -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.CHEST;
+            case 4 -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD;
+            default -> throw new IllegalArgumentException("Invalid equipment slot: " + slot);
+        };
+    }
+
+    /** 1.8 to 1.10's form, without the off hand's mirroring. */
+    public static IBakedModel handleCameraTransforms(IBakedModel model, ItemCameraTransforms.TransformType cameraTransformType) {
+        return handleCameraTransforms(model, cameraTransformType, false);
     }
 
     /** The item's armour texture ({@code Item.getArmorTexture}), or the default. */

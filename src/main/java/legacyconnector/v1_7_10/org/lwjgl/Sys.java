@@ -16,6 +16,11 @@ public final class Sys {
         return "2.9.1";
     }
 
+    /** Mods size native pointers by it. */
+    public static boolean is64Bit() {
+        return System.getProperty("os.arch", "").contains("64");
+    }
+
     public static void alert(String title, String message) {
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Sys").warn("{}: {}", title, message);
     }

@@ -13,6 +13,7 @@ public final class SynthCaches {
         LegacyHierarchyData.releaseCaches();
         LegacyMethods.releaseCaches();
         LegacyFields.releaseCaches();
+        ForgeFields.releaseCaches();
         StaticArrays.releaseCaches();
         InstanceArrays.releaseCaches();
     }

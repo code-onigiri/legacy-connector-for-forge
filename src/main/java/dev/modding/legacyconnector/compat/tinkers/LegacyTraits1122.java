@@ -176,11 +176,16 @@ public final class LegacyTraits1122 {
     }
 
     private static boolean hasMethod(Object o, String name) {
-        for (Method m : o.getClass().getMethods()) if (m.getName().equals(name)) return true;
+        try {
+            for (Method m : o.getClass().getMethods()) if (m.getName().equals(name)) return true;
+        } catch (LinkageError e) { // see find
+            for (Class<?> c : interfaces(o.getClass(), new java.util.LinkedHashSet<>()))
+                for (Method m : c.getMethods()) if (m.getName().equals(name)) return true;
+        }
         return false;
     }
 
-    private static Object call(Object trait, String name, String method, int arity, Object... args) {
+    static Object call(Object trait, String name, String method, int arity, Object... args) {
         Method m = METHODS.computeIfAbsent(trait.getClass().getName() + "#" + method, k -> find(trait.getClass(), method, arity));
         if (m == null) return null;
         try {
@@ -199,9 +204,29 @@ public final class LegacyTraits1122 {
         }
     }
 
-    private static Method find(Class<?> type, String name, int arity) {
-        for (Method m : type.getMethods()) {
-            if (m.getName().equals(name) && m.getParameterCount() == arity && !m.isBridge()) {
+    /**
+     * The hook as its interface declares it, which is how Tinkers' Construct calls it. The trait's own class is asked last: its methods cannot be listed
+     * when one of them names a class of a mod that is not installed (armour hooks of an optional add-on), and the hooks still have to run.
+     */
+    static Method find(Class<?> type, String name, int arity) {
+        for (Class<?> c : interfaces(type, new java.util.LinkedHashSet<>())) {
+            if (c.getSimpleName().equals("IProjectileTrait")) continue; // its afterHit has as many parameters as a tool trait's
+            Method m = in(c, name, arity);
+            if (m != null) return m;
+        }
+        return in(type, name, arity);
+    }
+
+    private static Set<Class<?>> interfaces(Class<?> type, Set<Class<?>> out) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass())
+            for (Class<?> i : c.getInterfaces()) if (out.add(i)) interfaces(i, out);
+        return out;
+    }
+
+    private static Method in(Class<?> type, String name, int arity) {
+        try {
+            for (Method m : type.getMethods()) {
+                if (!m.getName().equals(name) || m.getParameterCount() != arity || m.isBridge()) continue;
                 try {
                     m.setAccessible(true);
                 } catch (RuntimeException ignored) {
@@ -209,6 +234,8 @@ public final class LegacyTraits1122 {
                 }
                 return m;
             }
+        } catch (LinkageError e) {
+            if (FAILED.add(type.getName())) LOG.warn("Legacy Connector: the hooks of the 1.12.2 trait class {} cannot be listed: {}", type.getName(), e.toString());
         }
         return null;
     }

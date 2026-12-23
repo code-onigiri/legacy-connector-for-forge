@@ -17,4 +17,12 @@ public final class ClientNetwork1710 {
         var listener = net.minecraft.client.Minecraft.getInstance().getConnection();
         if (listener != null) listener.send(packet);
     }
+
+    /** What the player typed in the chat: a command or a (signed) chat line. */
+    public static void chat(String message) {
+        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+        if (connection == null || message == null) return;
+        if (message.startsWith("/")) connection.sendCommand(message.substring(1));
+        else connection.sendChat(message);
+    }
 }

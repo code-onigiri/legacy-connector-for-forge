@@ -70,7 +70,7 @@ public class EntityLlamaSpit extends legacyconnector.v1_12_2.net.minecraft.entit
 
     public static void mcc$set$owner(EntityLlamaSpit e, legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama v) {
         var m = e.mcc$self();
-        if (m != null) m.setOwner(v == null ? null : v.mcc$entity);
+        if (m != null) dev.modding.legacyconnector.core.entity.ProjectileOwner.set(m, v == null ? null : v.mcc$entity);
         e.mcc$owner = v;
     }
 

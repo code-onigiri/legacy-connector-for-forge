@@ -74,6 +74,12 @@ public enum LegacyVersion {
      */
     V1_7_2("1.7.2", "legacyconnector/v1_7_10/", "legacyconnector_synth/v1_7_10/"),
     /**
+     * Minecraft 1.9.4 (Forge 12.17.x; also 1.9 and 1.9.2 jars), a SOURCE version only: translated as {@link #V1_12_2} like {@link #V1_11_2} ({@link LegacyJar#sourceVersion}
+     * records it), with the tables of {@code forward/1.9.4/} (1.9.4 to 1.10.2) in front of those of 1.10.2 and 1.11.2 ({@link #forwardTableIds()}) and the 1.9.4 MCP names
+     * ({@link Mc194Jars}). No shim of its own. Last of the enum, so the other versions keep their ordinals.
+     */
+    V1_9_4("1.9.4", "legacyconnector/v1_12_2/", "legacyconnector_synth/v1_12_2/"),
+    /**
      * Minecraft 1.19.2 (Forge 43.x), a SOURCE version only: such a jar has the class model of 1.20.1 (Mojang class names, SRG member ids) and is translated
      * in place like a {@link #V1_20_1} jar ({@link LegacyJar#version} is 1.20.1, {@link LegacyJar#sourceVersion} is this), with forward stage C
      * ({@code legacyconnector/forward/1.19.2/}: 1.19.2 to 1.20.1) in front of stage D and the 1.19.2 SRG names under the 1.20.1 ones ({@link Mc1192Jars}).
@@ -118,6 +124,7 @@ public enum LegacyVersion {
             "org/lwjgl/util/",
             "org/lwjgl/opengl/Display",
             "org/lwjgl/opengl/DisplayMode",
+            "org/lwjgl/opengl/Drawable",
             "org/lwjgl/opengl/GL11",
             "org/lwjgl/opengl/GL15",
             "org/lwjgl/opengl/PixelFormat",
@@ -162,12 +169,20 @@ public enum LegacyVersion {
 
     /** True for the versions with numeric block and item ids (1.4.7, 1.5.2 and 1.6.4): they share the id facade and the notch-name handling. */
     public boolean numericIds() {
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || isNotchSource();
     }
 
     /** True when the version names Minecraft classes {@code net.minecraft.src.<Name>} (1.4.7 and earlier) and needs the {@code flat-names.tsv} relocation. */
     public boolean flatNames() {
-        return this == V1_4_7 || this == V1_2_5;
+        return this == V1_4_7 || isNotchSource();
+    }
+
+    public boolean isNotchSource() {
+        return this == V1_2_5;
+    }
+
+    public boolean isSourceOn1122() {
+        return this == V1_11_2 || this == V1_12_2;
     }
 
     /**

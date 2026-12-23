@@ -9,7 +9,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * of that 1.12 name contains the position, checked through the game's structures).
  */
 public class LocationPredicate {
-    public static final LocationPredicate ANY = new LocationPredicate(MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED, null, null, null);
+    public static final LocationPredicate ANY = new LocationPredicate(MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED, (ResourceLocation) null, null,
+            (String) null);
     private final MinMaxBounds x;
     private final MinMaxBounds y;
     private final MinMaxBounds z;
@@ -24,6 +25,21 @@ public class LocationPredicate {
         this.biome = biome;
         this.feature = feature;
         this.dimension = dimension;
+    }
+
+    /** 1.12's constructor: position ranges, biome, structure name and dimension (each null for any). */
+    public LocationPredicate(MinMaxBounds x, MinMaxBounds y, MinMaxBounds z, legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome, String feature,
+            legacyconnector.v1_12_2.net.minecraft.world.DimensionType dimension) {
+        this(x, y, z, biome == null ? null : legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.REGISTRY.getNameForObject(biome), feature,
+                dimension == null ? null : dimension.getName());
+    }
+
+    /** 1.12's JSON of this condition, JSON null for any location. */
+    public JsonElement mcc$json() {
+        if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
+        JsonObject position = dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("x", x, "y", y, "z", z);
+        return dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("position", position.size() == 0 ? null : position,
+                "biome", biome, "feature", feature, "dimension", dimension);
     }
 
     public boolean test(legacyconnector.v1_12_2.net.minecraft.world.WorldServer world, double px, double py, double pz) {

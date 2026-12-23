@@ -138,7 +138,7 @@ public abstract class GuiScrollingList {
     private static boolean leftButtonDown() {
         try {
             long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
-            return org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, 0) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            return dev.modding.legacyconnector.core.input.MouseButtons.down(window, 0);
         } catch (RuntimeException e) {
             return false;
         }

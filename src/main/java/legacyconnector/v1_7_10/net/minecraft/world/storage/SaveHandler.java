@@ -35,7 +35,7 @@ public class SaveHandler implements ISaveHandler, IPlayerFileData {
     public File getMapFileFromName(String mapName) {
         File data = new File(worldDirectory, "data");
         data.mkdirs();
-        return new File(data, mapName + ".dat");
+        return dev.modding.legacyconnector.core.SafePaths.insideOrFlat(data, mapName + ".dat");
     }
 
     @Override

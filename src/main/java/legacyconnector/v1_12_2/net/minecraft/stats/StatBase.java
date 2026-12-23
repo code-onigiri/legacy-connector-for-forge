@@ -104,7 +104,15 @@ public class StatBase {
         return "Stat{id=" + statId + ", nameId=" + statName + ", awardLocallyOnly=" + isIndependent + ", formatter=" + formatter + "}";
     }
 
+    /** 1.11.2: the class of the progress value this statistic keeps (an exploration achievement's set of biomes). */
+    private Class<?> serializableClazz;
+
     public Class<?> getSerializableClazz() {
-        return null;
+        return serializableClazz;
+    }
+
+    public StatBase setSerializableClazz(Class<?> clazz) {
+        this.serializableClazz = clazz;
+        return this;
     }
 }

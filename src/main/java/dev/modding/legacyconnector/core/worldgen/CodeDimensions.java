@@ -44,6 +44,17 @@ public final class CodeDimensions {
         void collect(MappedRegistry<DimensionType> types, MappedRegistry<LevelStem> stems, RegistryAccess registries, long seed);
     }
 
+    /** A source whose generators are made from the level itself (1.15's {@code Dimension}); its stems only name the dimensions and their types. */
+    public interface LevelSource extends Source {
+        ChunkGenerator generator(ResourceLocation id, net.minecraft.server.level.ServerLevel level);
+    }
+
+    /** Whether {@code label}'s generator of {@code id} cannot be made yet: it needs its level, which does not exist. */
+    static boolean awaitsLevel(String label, ResourceLocation id) {
+        for (Named n : sources()) if (n.label.equals(label)) return n.source instanceof LevelSource && LevelUnderConstruction.find(id) == null;
+        return false;
+    }
+
     private record Named(String label, Source source) {
     }
 
@@ -99,6 +110,18 @@ public final class CodeDimensions {
         if (source == null) {
             LOG.warn("The dimension {} was made by {} mods, which are not loaded; it uses the vanilla overworld generator", id, label);
             return null;
+        }
+        if (source instanceof LevelSource ofLevel) {
+            net.minecraft.server.level.ServerLevel level = LevelUnderConstruction.find(id);
+            if (level == null) return null;
+            try {
+                ChunkGenerator made = ofLevel.generator(id, level);
+                if (made == null) LOG.warn("{} mods made no generator for the dimension {}; it uses the vanilla overworld generator", label, id);
+                return made;
+            } catch (RuntimeException | LinkageError e) {
+                LOG.error("{} mods could not make the generator of the dimension {}; it uses the vanilla overworld generator", label, id, e);
+                return null;
+            }
         }
         MappedRegistry<DimensionType> types = new MappedRegistry<>(Registries.DIMENSION_TYPE, Lifecycle.stable());
         MappedRegistry<LevelStem> stems = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());

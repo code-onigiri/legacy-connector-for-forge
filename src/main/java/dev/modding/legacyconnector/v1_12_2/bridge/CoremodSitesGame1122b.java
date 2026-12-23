@@ -155,7 +155,7 @@ public final class CoremodSitesGame1122b {
 
     /** EntityMinecartChest.getSizeInventory: the hook answers the size (27). */
     public static final Site MINECART_CHEST_SIZE = CoremodSites.site("chest minecart size", new Class<?>[0],
-            MC + "entity/item/EntityMinecartChest.func_70302_i_()I#const:27").returns(int.class).plain();
+            CoremodSites.withSwapped(MC + "entity/item/EntityMinecartChest.func_70302_i_()I#const:27")).returns(int.class).plain();
     /** InventoryEnderChest's constructor: the hook answers the size (27). */
     public static final Site ENDER_CHEST_SIZE = CoremodSites.site("ender chest size", new Class<?>[0],
             MC + "inventory/InventoryEnderChest.<init>()V#const:27").returns(int.class).plain();
@@ -202,7 +202,8 @@ public final class CoremodSitesGame1122b {
     // ---- stack limits of containers: the hook answers the limit (64); the most a 1.21 stack may hold is 99
 
     private static Site stackLimit(String owner) {
-        return CoremodSites.site("stack limit of " + owner.substring(owner.lastIndexOf('/') + 1), new Class<?>[0], MC + owner + ".func_70297_j_()I#const:64")
+        return CoremodSites.site("stack limit of " + owner.substring(owner.lastIndexOf('/') + 1), new Class<?>[0],
+                CoremodSites.withSwapped(MC + owner + ".func_70297_j_()I#const:64"))
                 .returns(int.class).plain();
     }
 
@@ -598,7 +599,15 @@ public final class CoremodSitesGame1122b {
     /** PlayerAdvancements.updateTreeVisibility: whose tree the evaluation is for (null clears). */
     public static void evaluatingFor(net.minecraft.server.PlayerAdvancements advancements, net.minecraft.server.level.ServerPlayer player) {
         if (advancements == null) EVALUATING.remove();
-        else if (VISIBILITY.active()) EVALUATING.set(advancementsOf(player, advancements));
+        else if (VISIBILITY.active() || visibilitySwapped()) EVALUATING.set(advancementsOf(player, advancements));
+    }
+
+    /**
+     * Whether a coremod replaced PlayerAdvancements.shouldBeVisible and the change is applied to the shim class in place (its hook is then not a site,
+     * {@code CoremodInPlaceSwaps}): the modern game asks the legacy view's shouldBeVisible, which runs the coremod's body.
+     */
+    public static boolean visibilitySwapped() {
+        return dev.modding.legacyconnector.core.swap.ClassSwaps.inPlace("1.12.2", "net/minecraft/advancements/PlayerAdvancements").contains("shouldBeVisible/1");
     }
 
     /** {@link #VISIBILITY}: the hooks' answer for this node, or vanilla's. */
@@ -618,6 +627,121 @@ public final class CoremodSitesGame1122b {
     /** {@link #ADVANCEMENTS_BUILT}. */
     public static void advancementsBuilt(net.minecraft.advancements.AdvancementList tree) {
         if (ADVANCEMENTS_BUILT.active() && tree != null) ADVANCEMENTS_BUILT.fire(new legacyconnector.v1_12_2.net.minecraft.advancements.AdvancementList(tree));
+    }
+
+    /**
+     * AdvancementManager.loadBuiltInAdvancements, as each advancement file is read: the hook reads the file itself (the reader) and answers what the
+     * coremod's code at that place goes on with. An answer that is a Forge event is posted on the legacy bus there (a canceled one leaves the file
+     * out), and the JSON it holds (its no-argument method answering JSON) is the file that is loaded. 1.21: ServerAdvancementManager.apply, first thing,
+     * once per file the game is about to load. The hook is given the 1.12 file of a mod's advancement, the modern file of any other. Values: the
+     * reader, the advancement id.
+     */
+    public static final Site ADVANCEMENT_FILE_READ = CoremodSites.site("advancement file read", new Class<?>[] {java.io.Reader.class,
+            legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation.class}, ADV + "AdvancementManager.func_192777_a(Ljava/util/Map;)V#after:astore 11")
+            .returns(Object.class);
+
+    /**
+     * AdvancementManager.reload, before the advancement list is built: the hooks see the builders by id and add, replace or remove entries. 1.21:
+     * ServerAdvancementManager.apply, first thing: the map holds a view of each file the game is about to load; what a hook removed is not loaded, and
+     * what it added or put in another's place is converted from 1.12 ({@link dev.modding.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122}).
+     * Values: the builders by id.
+     */
+    public static final Site ADVANCEMENTS_ABOUT_TO_BUILD = CoremodSites.site("advancements about to be built", new Class<?>[] {java.util.Map.class},
+            ADV + "AdvancementManager.func_192779_a()V#after:putfield net/minecraft/advancements/AdvancementManager.field_193768_e Z");
+
+    /**
+     * Advancement.Builder.readFrom (the client reading the advancements the server sent), in place of DisplayInfo.read: the hook reads the display
+     * (a mod's own display class, with the data its write method added). 1.21 sends its own display; the layer sends each display a mod built
+     * (written by the mod's object) beside it ({@link dev.modding.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122}) and the client reads
+     * it through the hook. Values: the packet buffer.
+     */
+    public static final Site DISPLAY_READ = CoremodSites.site("advancement display read (client)",
+            new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer.class},
+            ADV + "Advancement$Builder.func_192060_b(Lnet/minecraft/network/PacketBuffer;)Lnet/minecraft/advancements/Advancement$Builder;"
+                    + "#replace:func_192295_b(Lnet/minecraft/network/PacketBuffer;)Lnet/minecraft/advancements/DisplayInfo;")
+            .returns(legacyconnector.v1_12_2.net.minecraft.advancements.DisplayInfo.class);
+
+    /**
+     * AdvancementProgress.isDone, first thing: the hook's answer is whether the advancement is done (a coremod that reads requirements its own way,
+     * such as negated {@code !criterion} names). 1.21: AdvancementProgress.isDone, first thing, on both sides. Values: the progress.
+     */
+    public static final Site ADVANCEMENT_DONE = CoremodSites.site("advancement done",
+            new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.advancements.AdvancementProgress.class},
+            ADV + "AdvancementProgress.func_192105_a()Z#head", ADV + "AdvancementProgress.func_192105_a()Z#after:aload 0").returns(boolean.class);
+
+    /** {@link #ADVANCEMENT_DONE}: the hooks' answer for this progress, or null for vanilla's. */
+    public static Boolean advancementDone(net.minecraft.advancements.AdvancementProgress progress) {
+        if (!ADVANCEMENT_DONE.active()) return null;
+        Object[] a = ADVANCEMENT_DONE.answer(new legacyconnector.v1_12_2.net.minecraft.advancements.AdvancementProgress(progress));
+        return a != null && a[0] instanceof Boolean done ? done : null;
+    }
+
+    /** {@link #ADVANCEMENT_FILE_READ} and {@link #ADVANCEMENTS_ABOUT_TO_BUILD} over the files the game is about to load (changed in place). */
+    public static void advancementsAboutToLoad(java.util.Map<net.minecraft.resources.ResourceLocation, com.google.gson.JsonElement> files) {
+        dev.modding.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.reset();
+        if (ADVANCEMENT_FILE_READ.active()) {
+            for (var it = files.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                String id = e.getKey().toString();
+                com.google.gson.JsonObject original = dev.modding.legacyconnector.v1_12_2.advancement.Advancements1122.original(id);
+                com.google.gson.JsonElement given = original != null ? original : e.getValue();
+                Object[] a = ADVANCEMENT_FILE_READ.answer(new java.io.StringReader(given.toString()),
+                        new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(e.getKey().getNamespace(), e.getKey().getPath()));
+                if (a == null || a[0] == null) continue;
+                if (a[0] instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event event
+                        && legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) {
+                    it.remove();
+                    continue;
+                }
+                com.google.gson.JsonElement json = jsonOf(a[0]);
+                if (json == null || json.equals(given)) continue;
+                if (original != null && json.isJsonObject()) {
+                    var b = legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder.mcc$read(json.getAsJsonObject());
+                    var modern = dev.modding.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.toModern(id, b);
+                    if (modern != null) e.setValue(modern);
+                } else {
+                    e.setValue(json);
+                }
+            }
+        }
+        if (!ADVANCEMENTS_ABOUT_TO_BUILD.active()) return;
+        java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder> builders =
+                new java.util.LinkedHashMap<>();
+        java.util.Map<String, Object> views = new java.util.HashMap<>();
+        for (var e : files.entrySet()) {
+            var view = legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder.mcc$view(e.getValue());
+            builders.put(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(e.getKey().getNamespace(), e.getKey().getPath()), view);
+            views.put(e.getKey().toString(), view);
+        }
+        ADVANCEMENTS_ABOUT_TO_BUILD.fire(builders);
+        java.util.Set<String> kept = new java.util.HashSet<>();
+        for (var e : builders.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) continue;
+            String id = e.getKey().toString();
+            kept.add(id);
+            if (views.get(id) == e.getValue()) continue;
+            var modern = dev.modding.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.toModern(id, e.getValue());
+            var key = net.minecraft.resources.ResourceLocation.tryParse(id);
+            if (key == null) continue;
+            if (modern != null) files.put(key, modern);
+            else files.remove(key);
+        }
+        files.keySet().removeIf(k -> !kept.contains(k.toString()));
+    }
+
+    /** The JSON an answer holds: what its public no-argument method answering JSON returns (an event that carries the file). */
+    private static com.google.gson.JsonElement jsonOf(Object answer) {
+        if (answer instanceof com.google.gson.JsonElement j) return j;
+        for (var m : answer.getClass().getMethods()) {
+            if (m.getParameterCount() == 0 && com.google.gson.JsonElement.class.isAssignableFrom(m.getReturnType())) {
+                try {
+                    return (com.google.gson.JsonElement) m.invoke(answer);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     /** FunctionManager.loadFunctions, after the functions are loaded: the hooks see the manager. 1.21: ServerFunctionManager.replaceLibrary, last thing. */

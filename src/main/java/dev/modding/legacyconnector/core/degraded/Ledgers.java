@@ -83,7 +83,7 @@ public final class Ledgers {
 
     /** A legacy network message dropped ({@code why}: unknown channel, discriminator, wrong side, handler failed). */
     public static void packetDropped(String why, String channel, String detail) {
-        sampled(Category.PACKET_DROPPED, why + " " + channel + (detail == null ? "" : " " + detail), null);
+        sampled(Category.PACKET_DROPPED, why + " " + dev.modding.legacyconnector.core.network.PeerNames.shown(channel) + (detail == null ? "" : " " + detail), null);
     }
 
     /** Counts a call under {@code key} and charges it to the calling mod at sample points (see the class comment). */
@@ -148,6 +148,16 @@ public final class Ledgers {
                     .filter(m -> m != null).findFirst().orElse(Degraded.OTHER));
         } catch (RuntimeException | LinkageError e) {
             return Degraded.OTHER;
+        }
+    }
+
+    /** The mod a failure is charged to: the one {@code legacy} (an object or class, may be null) belongs to, else the first mod in the stack. */
+    public static String ownerOf(Object legacy, Throwable t) {
+        try {
+            Class<?> cls = legacy instanceof Class<?> c ? c : legacy == null ? null : legacy.getClass();
+            return cls != null ? DegradedOwners.of(cls) : ownerOfThrowable(t);
+        } catch (RuntimeException | LinkageError e) {
+            return "(unknown)";
         }
     }
 

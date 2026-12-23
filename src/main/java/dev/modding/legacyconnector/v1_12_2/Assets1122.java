@@ -326,6 +326,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         LOADER_VARIANTS.clear();
         LOADER_SUBS.clear();
         FALLBACK_STATES.clear();
+        MOD_MODEL_COPIES.clear();
         GENERATED_MODELS.clear();
         RESOURCE_EXISTS.clear();
         JSON_FILES.clear();
@@ -396,7 +397,19 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         LOG.info("[LegacyConnector/Perf] 1.12.2 assets: item models {} ms, blockstates {} ms", itemsMs, (System.nanoTime() - t0) / 1_000_000 - itemsMs);
         stateModels = Map.copyOf(STATE_MODELS_BUILDING);
         if (!stateModels.isEmpty()) LOG.info("1.12.2 state models: {} block state(s) beyond their metadata got a model of their own", stateModels.size());
-        if (clientPack) TwinOreAssets1122.contribute(out);
+        if (clientPack) {
+            TwinOreAssets1122.contribute(out);
+            JSON_FILES.forEach((path, source) -> {
+                if (source.isEmpty() || !path.contains("/models/") || path.startsWith("assets/minecraft/")) return;
+                var copy = out.get(path);
+                if (copy != null && !MOD_MODEL_COPIES.contains(path)) return;
+                JsonObject model = copy == null ? source.get() : JsonParser.parseString(new String(copy.get(), StandardCharsets.UTF_8)).getAsJsonObject();
+                if (ModelUv1122.contain(model)) {
+                    byte[] bytes = GSON.toJson(model).getBytes(StandardCharsets.UTF_8);
+                    out.put(path, () -> bytes);
+                }
+            });
+        }
         LOG.info("1.12.2 render types: {} cutout, {} translucent, {} solid", stats.cutout, stats.translucent, stats.solid);
         LOG.info("1.12.2 blockstates: {} translated, {} fell back to a plain model{}", stats.translated, stats.fellBack,
                 stats.fallbacks.isEmpty() ? "" : " (" + String.join("; ", stats.fallbacks.subList(0, Math.min(60, stats.fallbacks.size())))
@@ -480,6 +493,8 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     }
 
     private static final String SHADOW = "__mod";
+    /** The files of a translation run that are a mod's own model under another name or with another parent (their display section is still the mod's). */
+    private static final Set<String> MOD_MODEL_COPIES = new java.util.HashSet<>();
 
     /** Item IDs whose original model is also used as another model's parent. */
     private static final Map<ResourceLocation, ResourceLocation> COLLIDING_ITEM_MODELS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -579,6 +594,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             json.addProperty("parent", parent + SHADOW);
             byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
             out.put(file, () -> bytes);
+            MOD_MODEL_COPIES.add(file);
             return parent;
         } catch (java.io.IOException | RuntimeException e) {
             return null;
@@ -603,6 +619,11 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 var modern = dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, meta);
                 if (modern == null) continue;
                 var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
+                // an item with a mesh definition chooses its model per stack, whatever its subtype (IC2's ic2:te item names one block state per
+                // machine through its mesh and registers no model per metadata): every subtype gets the mesh model
+                ResourceLocation meshId = BuiltInRegistries.ITEM.getKey(modern);
+                if (mrl == null && meshIds.contains(meshId.toString()) && !COLLIDING_ITEM_MODELS.containsKey(meshId)
+                        && meshModel(item, legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, 0), meshId, out)) continue;
                 // a subtype the mod gave no model of its own shows the base subtype's (instead of the missing-model cube)
                 if (mrl == null && blockItem) continue;
                 if (mrl == null && meta != 0) mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, 0);
@@ -747,7 +768,24 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             applyItemTransform(model, alt, out);
             return model;
         }
-        if (!(alt.has("textures") && alt.get("textures").isJsonObject() && alt.getAsJsonObject("textures").size() > 0)) return null;
+        if (m.equals("forge:fluid")) {
+            // Forge's ModelFluid baked its item form as one flat quad of the fluid's still texture, coloured with the fluid's colour
+            // (Fluids1122.onItemColors tints it): IC2's fluid blocks as items
+            JsonObject custom = alt.has("custom") && alt.get("custom").isJsonObject() ? alt.getAsJsonObject("custom") : new JsonObject();
+            JsonObject model = new JsonObject();
+            model.addProperty("parent", "minecraft:item/generated");
+            JsonObject textures = new JsonObject();
+            textures.addProperty("layer0", fluidParticle(custom));
+            model.add("textures", textures);
+            applyItemTransform(model, alt, out);
+            return model;
+        }
+        boolean ownTextures = alt.has("textures") && alt.get("textures").isJsonObject() && alt.getAsJsonObject("textures").size() > 0;
+        boolean layered = m.equals("forge:item-layer") || m.equals("builtin/generated") || m.equals("item/generated") || m.equals("minecraft:item/generated")
+                || m.equals("item/handheld") || m.equals("minecraft:item/handheld");
+        // a layered item has its sprites only in the variant; a variant naming a model of its own draws that model with the model's textures
+        // (IC2's ic2:te variants are {"model": "ic2:explosive/itnt"}, the textures in the model file), as Forge drew it
+        if (!ownTextures && (layered || m.startsWith("forge:"))) return null;
         String parent;
         if (m.equals("forge:item-layer") || m.equals("builtin/generated") || m.equals("item/generated") || m.equals("minecraft:item/generated")) {
             parent = "minecraft:item/generated";
@@ -767,14 +805,19 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                 folderPath = VANILLA_MODEL_RENAMES.getOrDefault(folderPath, folderPath);
             }
             parent = mNs + ":" + folderPath;
+            // a model with no file comes from the mod's own model loader (The Betweenlands' "internal/" models): without textures of its own the variant
+            // has nothing to draw here, and naming the file anyway drew the missing model over the loader's (#316)
+            if (!ownTextures && !mNs.equals("minecraft") && !modelPresent(parent, out)) return null;
         }
         JsonObject model = new JsonObject();
         model.addProperty("parent", parent);
-        JsonObject textures = new JsonObject();
-        for (var t : alt.getAsJsonObject("textures").entrySet()) {
-            if (t.getValue().isJsonPrimitive()) textures.addProperty(t.getKey().startsWith("#") ? t.getKey().substring(1) : t.getKey(), lowerRef(t.getValue().getAsString()));
+        if (ownTextures) {
+            JsonObject textures = new JsonObject();
+            for (var t : alt.getAsJsonObject("textures").entrySet()) {
+                if (t.getValue().isJsonPrimitive()) textures.addProperty(t.getKey().startsWith("#") ? t.getKey().substring(1) : t.getKey(), lowerRef(t.getValue().getAsString()));
+            }
+            model.add("textures", textures);
         }
-        model.add("textures", textures);
         applyItemTransform(model, alt, out);
         return model;
     }
@@ -2322,11 +2365,10 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     private static java.util.Set<String> meshItemIds() {
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (legacyconnector.v1_12_2.net.minecraft.item.Item item : dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
-            if (item.getRegistryName() == null || legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item) == null
-                    || legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$variantList(item).isEmpty()) continue;
+            if (item.getRegistryName() == null || legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackModels(item).isEmpty()) continue;
             for (var modern : dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).values()) {
-                ResourceLocation key = modern == null ? null : BuiltInRegistries.ITEM.getKey(modern);
-                if (key != null) ids.add(key.toString());
+                if (modern == null || legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackMesh(item, modern) == null) continue;
+                ids.add(BuiltInRegistries.ITEM.getKey(modern).toString());
             }
         }
         return ids;
@@ -2348,6 +2390,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             if (json == null) return target;
             byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
             out.put(file, () -> bytes);
+            MOD_MODEL_COPIES.add(file); // still the mod's own file: its 1.8 camera transforms are converted like the others'
         }
         return ns + ":" + moved;
     }
@@ -2377,9 +2420,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
 
     private static boolean meshModel(legacyconnector.v1_12_2.net.minecraft.item.Item item,
             legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation base, ResourceLocation id, Map<String, Supplier<byte[]>> out) {
-        if (legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item) == null) return false;
-        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$variantList(item);
+        if (legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackMesh(item, BuiltInRegistries.ITEM.get(id)) == null) return false;
+        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackModels(item);
         if (variants.isEmpty()) return false;
+        // models chosen by metadata: a base model without a file (a blockstate variant, an OBJ) is built by the ordinary path
+        if (base != null && legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item) == null && !base.getNamespace().equals("minecraft")
+                && !modelExists(Ids.namespace(base.getNamespace()), "item/" + Ids.normalizePath(base.getPath()))) return false;
         JsonArray overrides = new JsonArray();
         String fallback = null;
         for (int i = 0; i < variants.size(); i++) {
@@ -2584,7 +2630,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
     }
 
     /** A copy of the variant (object or weighted array) whose models are wrappers with the render type; models that must stay as they are are kept. */
-    private static JsonElement withRenderType(JsonElement variant, String renderType, ResourceLocation blockId, Map<String, Supplier<byte[]>> out) {
+    static JsonElement withRenderType(JsonElement variant, String renderType, ResourceLocation blockId, Map<String, Supplier<byte[]>> out) {
         if (variant == null) return null;
         if (variant.isJsonArray()) {
             JsonArray array = new JsonArray();

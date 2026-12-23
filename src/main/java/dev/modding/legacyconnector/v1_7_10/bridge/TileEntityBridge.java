@@ -250,6 +250,10 @@ public final class TileEntityBridge {
             return te;
         }
         TileEntity view = VIEWS.computeIfAbsent(be, TileEntityBridge::view);
+        if (view == null && be instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) {
+            view = new TileEntity();
+            view.mcc$host = be;
+        }
         if (view != null) {
             view.worldObj = world;
             view.xCoord = pos.getX();

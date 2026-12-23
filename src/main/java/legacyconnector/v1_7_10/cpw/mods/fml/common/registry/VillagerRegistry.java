@@ -31,6 +31,14 @@ public class VillagerRegistry {
         void manipulateTradesForVillager(EntityVillager villager, MerchantRecipeList recipeList, Random random);
     }
 
+    /** Phantom: FML's list of the profession ids mods registered (not vanilla's five), read by reflection. */
+    @Deprecated
+    private java.util.List<Integer> newVillagerIds;
+
+    public static java.util.List<Integer> mcc$get$newVillagerIds(VillagerRegistry self) {
+        return VillagerBridge.addedIds();
+    }
+
     private VillagerRegistry() {}
 
     public static VillagerRegistry instance() {

@@ -134,6 +134,11 @@ public class FMLCommonHandler {
         bus().post(new legacyconnector.v1_12_2.net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent(player, endConquered));
     }
 
+    /** Forge's exit with a code (the soft exit of {@link #exitJava}). */
+    public void handleExit(int retVal) {
+        exitJava(retVal, false);
+    }
+
     /** A mod asking the game to quit: the modern server or client is told to stop instead of the JVM being halted under it. */
     public void exitJava(int exitCode, boolean hardExit) {
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("A 1.12.2 mod asked the game to exit with code {}", exitCode, new Throwable("exit request"));

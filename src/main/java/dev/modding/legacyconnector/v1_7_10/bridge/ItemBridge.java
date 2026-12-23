@@ -126,7 +126,9 @@ public final class ItemBridge {
             }
             int colon = name.indexOf(':');
             String domain = colon < 0 ? null : name.substring(0, colon);
-            if (domain == null || domain.equals("minecraft") || item instanceof ItemBlock) return false;
+            if (item instanceof ItemBlock || domain != null && domain.equals("minecraft")) return false;
+            // an unprefixed name written by a mod (MCreator's Item.itemRegistry.addObject(id, "Can", item)) belongs to that mod, as through GameRegistry
+            if (domain == null && (LegacyModContainer1710.active() == null || byName("minecraft:" + name) != null)) return false; // a vanilla name is a swap
             register(item, name.substring(colon + 1), domain);
             return true;
         } catch (RuntimeException | LinkageError e) {
@@ -1402,6 +1404,11 @@ public final class ItemBridge {
         return rev;
     }
 
+    /** Whether the stack's damage is wear; an unbreakable tool keeps the damage it had, though the game no longer calls it damageable. */
+    private static boolean hasDurability(net.minecraft.world.item.ItemStack stack) {
+        return stack.isDamageableItem() || stack.getTag() != null && stack.getTag().getBoolean("Unbreakable") && stack.getMaxDamage() > 0;
+    }
+
     public static int legacyDamage(Item item, net.minecraft.world.item.ItemStack stack) {
         if (CompatComponents.hasLegacyMeta(stack)) return CompatComponents.getLegacyMeta(stack);
         if (item == null) return 0;
@@ -1416,7 +1423,7 @@ public final class ItemBridge {
         if (stack.getItem() instanceof LegacyItemHolder h) {
             return wornByDamage(item) ? stack.getDamageValue() : h.legacyMeta();
         }
-        if (stack.isDamageableItem()) return stack.getDamageValue();
+        if (hasDurability(stack)) return stack.getDamageValue();
         if (stack.getItem() instanceof net.minecraft.world.item.SpawnEggItem egg && item.mcc$vanilla != null && SPAWN_EGG.equals(item.mcc$vanilla.legacyName())) {
             int id = SpawnEggIds.legacyId(egg);
             if (id >= 0) return id;
@@ -1485,7 +1492,7 @@ public final class ItemBridge {
             stack.getOrCreateTag().putInt("map", Math.max(0, damage));
             return stack;
         }
-        if (stack.isDamageableItem()) {
+        if (hasDurability(stack)) {
             if (damage == Short.MAX_VALUE) {
                 CompatComponents.setLegacyMeta(stack, damage);
                 return stack;

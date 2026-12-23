@@ -767,7 +767,8 @@ public final class LegacyJarTransformer {
         if (downloaders > 0) result.notes.add(downloaders + " runtime dependency downloader entry point(s) turned off (Minecraft 1.21.1 ships the libraries)");
         int optionalStripped = 0;
         for (ClassNode node : nodes.values()) {
-            int n = OptionalStripper.apply(node, version.linkPrefix(), presentMods, hierarchy, result.links.optionalRemoved);
+            int n = OptionalStripper.apply(node, version.linkPrefix(), presentMods, hierarchy, result.links.optionalRemoved,
+                    crossVersionFit.owners()::containsKey);
             if (n > 0) hierarchy.addLocal(ClassInfo.of(node));
             optionalStripped += n;
         }

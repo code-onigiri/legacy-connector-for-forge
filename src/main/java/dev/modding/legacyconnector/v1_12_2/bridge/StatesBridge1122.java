@@ -38,6 +38,15 @@ public final class StatesBridge1122 {
         return Vanilla1122.standInBlock(state.getBlock());
     }
 
+    /** A legacy block took the place of another one for the same modern block: the states are looked up again. */
+    static void forgetLegacy() {
+        LEGACY_CHANGES.incrementAndGet(); // before the clear: an answer still being made is dropped by its own thread
+        TO_LEGACY.clear();
+    }
+
+    /** Counts {@link #forgetLegacy} calls. */
+    private static final java.util.concurrent.atomic.AtomicInteger LEGACY_CHANGES = new java.util.concurrent.atomic.AtomicInteger();
+
     public static IBlockState toLegacy(BlockState state) {
         state = dev.modding.legacyconnector.api.internal.BlockReadAs.as1122(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         // a vanilla block a mod replaced in the registry (VanillaSwap1122): the mod's block's state of the same metadata
@@ -84,9 +93,11 @@ public final class StatesBridge1122 {
     private static IBlockState vanillaToLegacy(BlockState state) {
         Object known = TO_LEGACY.get(state);
         if (known != null) return known == NONE ? null : (IBlockState) known;
+        int changes = LEGACY_CHANGES.get();
         IBlockState out = null;
         try {
-            int key = VanillaFlattening.nearestLegacyKey(state);
+            // mods compare with Blocks.LAVA and Blocks.WATER (So Many Enchantments' cooled lava counts the lava around it, #717)
+            int key = VanillaFlattening.settledKey(VanillaFlattening.nearestLegacyKey(state));
             String name = key < 0 ? null : VanillaFlattening.legacyName(key >> 4);
             if (name != null) {
                 Block block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
@@ -98,7 +109,9 @@ public final class StatesBridge1122 {
         } catch (RuntimeException | LinkageError e) {
             out = null;
         }
-        TO_LEGACY.put(state, out == null ? NONE : out);
+        Object answer = out == null ? NONE : out;
+        TO_LEGACY.put(state, answer);
+        if (LEGACY_CHANGES.get() != changes) TO_LEGACY.remove(state, answer); // looked up while a block was replaced
         return out;
     }
 

@@ -40,6 +40,11 @@ public class BlockDispenser extends BlockContainer {
             new dev.modding.legacyconnector.v1_12_2.bridge.Dispensers1122.Registry();
     protected Random rand = new Random();
 
+    /** Minecraft 1.9 to 1.10: the facing a dispenser's metadata encodes (bits 0 to 2). */
+    public static EnumFacing getFacing(int meta) {
+        return EnumFacing.getFront(meta & 7);
+    }
+
     protected BlockDispenser() {
         super(Material.ROCK);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(TRIGGERED, false));

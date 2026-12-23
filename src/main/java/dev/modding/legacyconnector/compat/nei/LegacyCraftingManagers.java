@@ -59,6 +59,7 @@ public final class LegacyCraftingManagers {
         List<Class<?>> machines = new ArrayList<>();
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         for (var file : ModList.get().getModFiles()) {
+            if (!mayHoldManagers(file)) continue;
             for (var data : file.getFile().getScanResult().getClasses()) {
                 String name = data.clazz().getClassName();
                 if (name.startsWith("net.minecraft.") || name.startsWith("legacyconnector.") || name.startsWith("dev.modding.legacyconnector.")
@@ -121,6 +122,22 @@ public final class LegacyCraftingManagers {
         }
         LOG.info("{} legacy crafting manager(s) shown as recipe categories ({} classes looked at, {} ms): {}", found.size(), scanned,
                 (System.nanoTime() - start) / 1_000_000L, found);
+    }
+
+    /**
+     * Whether a mod file can hold a legacy crafting manager: a manager is written against the shim's crafting classes, so only a jar the loader
+     * translated for a shim-hosted version can have one. A native mod and a jar whose every mod is hosted in place (1.13 and newer) are not read:
+     * in a large modern pack the scan read thousands of their classes from the jars on the render thread while JEI started (about 7 s for no
+     * result). A translated jar with a mod the layer has no record of (a legacy library) is still read.
+     */
+    private static boolean mayHoldManagers(net.minecraftforge.forgespi.language.IModFileInfo file) {
+        if (!dev.modding.legacyconnector.core.pack.ModernizedTextures.isTranslated(file.getFile().getFilePath())) return false;
+        if (file.getMods().isEmpty()) return true;
+        for (var info : file.getMods()) {
+            var record = dev.modding.legacyconnector.core.LegacyMods.find(info.getModId());
+            if (record == null || !dev.modding.legacyconnector.core.LegacyMods.hostedInPlace(record.version)) return true;
+        }
+        return false;
     }
 
     /** A crafting lookup ({@code (InventoryCrafting, World) -> ItemStack}) and a recipe list (a getter or a static field). */

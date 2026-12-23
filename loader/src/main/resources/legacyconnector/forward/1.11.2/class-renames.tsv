@@ -17,3 +17,10 @@ net/minecraft/world/gen/ChunkProviderSettings$Factory	net/minecraft/world/gen/Ch
 net/minecraft/world/chunk/IChunkGenerator	net/minecraft/world/gen/IChunkGenerator
 net/minecraft/world/WorldSavedData	net/minecraft/world/storage/WorldSavedData
 net/minecraft/entity/boss/EntityDragonPart	net/minecraft/entity/MultiPartEntityPart
+net/minecraft/world/BossInfoLerping	net/minecraft/client/gui/BossInfoClient
+net/minecraft/client/renderer/tileentity/RenderItemFrame	net/minecraft/client/renderer/entity/RenderItemFrame
+# the optional abilities of a Forge model, interfaces of their own up to 1.11, are default methods of IModel in 1.12
+net/minecraftforge/client/model/IRetexturableModel	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelCustomData	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelSimpleProperties	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelUVLock	net/minecraftforge/client/model/IModel

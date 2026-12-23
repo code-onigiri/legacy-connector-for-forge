@@ -164,4 +164,30 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
     public boolean func_142018_a(EntityLivingBase target, EntityLivingBase owner) {
         return true;
     }
+
+    // the wolf's own members in Minecraft 1.0 and 1.1 (1.2 moved them up to this class; the loader names them mcc125$<Feather name>)
+
+    public boolean mcc125$isTame() {
+        return isTamed();
+    }
+
+    public void mcc125$setTame(boolean tame) {
+        setTamed(tame);
+    }
+
+    public boolean mcc125$isSitting() {
+        return isSitting();
+    }
+
+    public void mcc125$setSitting(boolean sitting) {
+        setSitting(sitting);
+    }
+
+    public String mcc125$getOwner() {
+        return getOwnerName();
+    }
+
+    public void mcc125$setOwner(String name) {
+        setOwner(name);
+    }
 }

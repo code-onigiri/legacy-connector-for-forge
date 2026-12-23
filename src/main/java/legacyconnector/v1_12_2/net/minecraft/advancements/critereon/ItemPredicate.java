@@ -28,6 +28,8 @@ public class ItemPredicate {
     private final EnchantmentPredicate[] enchantments;
     private final PotionType potion;
     private final NBTPredicate nbt;
+    /** The JSON this predicate was read from (it may name a Forge item predicate type), or null for one built in code. */
+    private JsonElement mcc$source;
 
     public ItemPredicate() {
         this(null, null, MinMaxBounds.UNBOUNDED, MinMaxBounds.UNBOUNDED, new EnchantmentPredicate[0], null, NBTPredicate.ANY);
@@ -42,6 +44,16 @@ public class ItemPredicate {
         this.enchantments = enchantments;
         this.potion = potion;
         this.nbt = nbt;
+    }
+
+    /** 1.12's JSON of this condition, JSON null for any stack. */
+    public JsonElement mcc$json() {
+        if (mcc$source != null) return mcc$source;
+        if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
+        var j = dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "data", data, "count", count, "durability", durability,
+                "potion", potion, "nbt", nbt);
+        if (enchantments != null && enchantments.length > 0) j.add("enchantments", dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.of(enchantments));
+        return j;
     }
 
     public boolean test(ItemStack stack) {
@@ -64,7 +76,11 @@ public class ItemPredicate {
         if (json.has("type")) {
             ResourceLocation rl = new ResourceLocation(JsonUtils.getString(json, "type"));
             var factory = legacyconnector.v1_12_2.net.minecraftforge.advancements.critereon.ItemPredicates.get(rl);
-            if (factory != null) return factory.apply(json);
+            if (factory != null) {
+                ItemPredicate custom = factory.apply(json);
+                if (custom != null && custom.mcc$source == null) custom.mcc$source = json;
+                return custom;
+            }
             throw new JsonSyntaxException("There is no ItemPredicate of type " + rl);
         }
         if (json.has("item") && json.has("items")) throw new JsonSyntaxException("Item predicate cannot specify both item and items");
@@ -86,6 +102,7 @@ public class ItemPredicate {
             if (potion == null) throw new JsonSyntaxException("Unknown potion '" + id + "'");
         }
         ItemPredicate result = new ItemPredicate(item, data, count, durability, enchantments, potion, nbt);
+        result.mcc$source = json;
         if (json.has("items")) {
             JsonArray ids = JsonUtils.getJsonArray(json.get("items"), "items");
             java.util.Set<Item> choices = new java.util.HashSet<>();

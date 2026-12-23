@@ -7,11 +7,12 @@ import java.util.TreeMap;
 
 /**
  * Development check for the coremod hook mixins of 1.12.2: the hook mixins inject with {@code require = 0} (a pack without the mods must not fail), so a
- * mixin that no longer matches its target is silent. This looks for the merged handler methods ({@code legacyconnector$coremod...}) in the target classes
+ * mixin that no longer matches its target is silent. This looks for the merged handler methods ({@code legacyconnector$coremod...}, or the method
+ * a mixin merges as a whole) in the target classes
  * and reports the ones that are missing. Runs in the client smoke test and the server probe.
  */
 public final class CoremodMixinCheck1122 {
-    private static final String[] COMMON = {
+    static final String[] COMMON = {
         "net.minecraft.world.level.SignalGetter=legacyconnector$coremodRedstonePower,legacyconnector$coremodStrongPower",
         "net.minecraft.world.entity.monster.Slime=legacyconnector$coremodSlimeChunk",
         "net.minecraft.world.entity.LivingEntity=legacyconnector$coremodSlipperiness,legacyconnector$coremodElytraFlag,legacyconnector$coremodElytraStack,legacyconnector$coremodElytraUpdate,legacyconnector$coremodTeleportStart,legacyconnector$coremodTeleportEnd,legacyconnector$coremodTeleportAllowed,legacyconnector$coremodItemUseFinished,legacyconnector$coremodArmorPieceHidden,legacyconnector$coremodG2bShieldBlocked,legacyconnector$coremodG2bTravel,legacyconnector$coremodModernSprintSet",
@@ -49,7 +50,7 @@ public final class CoremodMixinCheck1122 {
         "net.minecraft.server.network.ServerGamePacketListenerImpl=legacyconnector$coremodModernVehicleSpeed,legacyconnector$coremodModernVehicleThreshold,legacyconnector$coremodModernVehicleFloating,legacyconnector$coremodModernVehicleFloatBox,legacyconnector$coremodModernCreativeLimit",
         "net.minecraft.util.profiling.ActiveProfiler=legacyconnector$coremodProfilerPush,legacyconnector$coremodProfilerPop,legacyconnector$coremodProfilerPopPush,legacyconnector$coremodProfilerPopPushSupplied",
         "net.minecraft.world.level.block.BedBlock=legacyconnector$coremodBedExplosion",
-        "net.minecraft.world.level.block.entity.ChestBlockEntity=legacyconnector$coremodStackLimit",
+        "net.minecraft.world.level.block.entity.ChestBlockEntity=getMaxStackSize",
         "net.minecraft.world.item.enchantment.Enchantment=legacyconnector$coremodEnchantmentName",
         "net.minecraft.util.profiling.InactiveProfiler=legacyconnector$coremodProfilerPush,legacyconnector$coremodProfilerPushSupplied,legacyconnector$coremodProfilerPop,legacyconnector$coremodProfilerPopPush,legacyconnector$coremodProfilerPopPushSupplied",
         "net.minecraft.world.level.block.piston.PistonBaseBlock=legacyconnector$coremodPushPlanner,legacyconnector$coremodPushPlanned",
@@ -79,7 +80,7 @@ public final class CoremodMixinCheck1122 {
         "net.minecraft.world.inventory.CraftingMenu=legacyconnector$coremodR9eWorkbenchMade",
         "net.minecraft.world.level.block.DoorBlock=legacyconnector$coremodR9dDoorUsed,legacyconnector$coremodR9dDoorToggled,legacyconnector$coremodR9dDoorPowered,legacyconnector$coremodR9dLowerHalfBroken,legacyconnector$coremodR9dPartnerBelow,legacyconnector$coremodR9dHalfShape",
     };
-    private static final String[] CLIENT = {
+    static final String[] CLIENT = {
         "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer=legacyconnector$coremodArmorHidden",
         "net.minecraft.client.multiplayer.ClientLevel=legacyconnector$coremodSkyColor,legacyconnector$coremodSkyScale,legacyconnector$coremodSkyFloor",
         "net.minecraft.client.renderer.LightTexture=legacyconnector$coremodSunBrightness",

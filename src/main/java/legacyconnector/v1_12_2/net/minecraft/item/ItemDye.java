@@ -18,6 +18,15 @@ public class ItemDye extends Item {
 
     /** Bone meal on a block: grows what can grow there (through the modern bone meal, which reaches legacy growables too). */
     public static boolean applyBonemeal(ItemStack stack, World worldIn, BlockPos target) {
+        if (worldIn != null && worldIn.mcc$access() != null && !(worldIn.mcc$access() instanceof net.minecraft.world.level.Level)) {
+            // chunk generation (a mod's world generator calls bone meal): the generation region, never the real level (it is not safe to touch from here)
+            var state = worldIn.getBlockState(target);
+            if (stack.isEmpty() || !(state.getBlock() instanceof legacyconnector.v1_12_2.net.minecraft.block.IGrowable g)) return false;
+            if (!g.canGrow(worldIn, target, state, false) || !g.canUseBonemeal(worldIn, worldIn.rand, target, state)) return false;
+            g.grow(worldIn, worldIn.rand, target, state);
+            stack.shrink(1);
+            return true;
+        }
         var level = worldIn == null ? null : worldIn.mcc$level();
         if (level == null || stack.isEmpty()) return false;
         var modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE_MEAL, stack.getCount());
@@ -31,6 +40,11 @@ public class ItemDye extends Item {
 
     public static boolean applyBonemeal(ItemStack stack, World worldIn, BlockPos target, EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
         return applyBonemeal(stack, worldIn, target);
+    }
+
+    /** 1.11's form (1.12 added the hand). */
+    public static boolean applyBonemeal(ItemStack stack, World worldIn, BlockPos target, EntityPlayer player) {
+        return applyBonemeal(stack, worldIn, target, player, null);
     }
 
     /** The bone meal particles at a position (client side). */

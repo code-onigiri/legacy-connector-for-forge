@@ -171,6 +171,12 @@ public abstract class FluidRegistry {
         return max;
     }
 
+    /** 1.8: the fluid of a numeric id, or null. */
+    public static synchronized Fluid getFluid(int id) {
+        for (var entry : IDS.entrySet()) if (entry.getValue() != null && entry.getValue() == id) return entry.getKey();
+        return null;
+    }
+
     public static synchronized int getFluidID(Fluid fluid) {
         Integer id = IDS.get(fluid);
         return id == null ? -1 : id;

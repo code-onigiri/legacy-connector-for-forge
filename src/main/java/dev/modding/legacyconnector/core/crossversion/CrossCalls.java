@@ -28,6 +28,8 @@ public final class CrossCalls {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
 
     public static final int STATIC = 0, VIRTUAL = 1, INTERFACE = 2, SPECIAL = 3, NEW = 4, GET_FIELD = 5, PUT_FIELD = 6, GET_STATIC = 7, PUT_STATIC = 8;
+    /** {@link #invoke} only: a {@link #bridge} method, whose name is given as the owner and whose own descriptor as the member. */
+    public static final int BRIDGE = 9;
 
     /** Bootstrap descriptor the loader emits. */
     public static final String BOOTSTRAP_DESC =
@@ -144,7 +146,7 @@ public final class CrossCalls {
             } catch (IllegalAccessException e) {
                 lookup = MethodHandles.lookup().in(caller);
             }
-            h = link(lookup, "cross", type, owner, member, kind).getTarget()
+            h = (kind == BRIDGE ? bridge(lookup, owner, type, member) : link(lookup, "cross", type, owner, member, kind)).getTarget()
                     .asSpreader(Object[].class, type.parameterCount())
                     .asType(MethodType.methodType(Object.class, Object[].class));
             SPREAD.put(key, h);

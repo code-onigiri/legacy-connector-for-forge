@@ -333,4 +333,9 @@ public class Fluid {
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         return getEmptySound();
     }
+
+    /** 1.8: the numeric id, -1 when not registered. */
+    public final int getID() {
+        return FluidRegistry.getFluidID(this);
+    }
 }

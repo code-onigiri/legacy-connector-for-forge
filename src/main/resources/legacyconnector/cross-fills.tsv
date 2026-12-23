@@ -1,6 +1,9 @@
 # API a mod's newer version added, filled for that version's add-ons when the pack runs the older version (loader: transform/CrossFillTable,
 # run time: core.crossversion.CrossFills). Tab separated; see CrossFillTable for the rows.
 
+# 1.7.10 add-ons on 1.12.2 Ender IO
+include	legacyconnector/compat/enderio/cross-fills.tsv
+
 # 1.12.2 add-ons on 1.7.10 Botania
 api	1.12.2	vazkii/botania/api/BotaniaAPI	1.7.10:botania
 init	dev/modding/legacyconnector/compat/botania/BotaniaFills

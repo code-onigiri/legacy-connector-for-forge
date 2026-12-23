@@ -54,7 +54,7 @@ public class EntityPainting extends EntityHanging {
         var p = e.mcc$painting();
         if (p != null) {
             String path = p.getVariant().unwrapKey().map(k -> k.location().getPath()).orElse("");
-            for (EnumArt a : EnumArt.values()) if (a.name().toLowerCase(java.util.Locale.ROOT).equals(path)) return a;
+            for (EnumArt a : EnumArt.values()) if (a.mcc$variant().getPath().equals(path)) return a;
         }
         return e.mcc$art;
     }
@@ -134,6 +134,11 @@ public class EntityPainting extends EntityHanging {
             this.sizeY = sizeY;
             this.offsetX = offsetX;
             this.offsetY = offsetY;
+        }
+
+        /** The modern variant of this art. */
+        public net.minecraft.resources.ResourceLocation mcc$variant() {
+            return net.minecraft.resources.ResourceLocation.withDefaultNamespace(this == AZTEC_2 ? "aztec2" : name().toLowerCase(java.util.Locale.ROOT));
         }
     }
 }

@@ -139,7 +139,20 @@ public class StructureVillagePieces {
                     }
                 }
             }
-            return count == 0 ? -1 : sum / count;
+            return count == 0 ? -1 : mcc$legacyLevel(sum / count);
+        }
+
+        /**
+         * A negative average ground level means "no ground" to a 1.12 building. Ground below y 0 (a flat world, the lowered 1.18+ terrain) is
+         * answered as 0 and the piece's heights shifted by the difference ({@code mcc$yBias}, taken off by {@code getYWithOffset}).
+         */
+        private int mcc$legacyLevel(int level) {
+            if (level >= 0) {
+                this.mcc$yBias = 0;
+                return level;
+            }
+            this.mcc$yBias = -level;
+            return 0;
         }
 
         protected static boolean canVillageGoDeeper(StructureBoundingBox structurebb) {
@@ -164,8 +177,14 @@ public class StructureVillagePieces {
                 entity.moveTo(j + 0.5D, k, l + 0.5D, 0.0F, 0.0F);
                 entity.setPersistenceRequired();
                 var forge = this.chooseForgeProfession(i, null);
+                if (forge == null) {
+                    // 1.8 and 1.9 pieces choose by number
+                    int id = this.chooseProfession(i, -1);
+                    if (id >= 0) forge = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(id);
+                }
                 if (forge != null && forge.mcc$modern() != null && entity instanceof net.minecraft.world.entity.npc.Villager villager) {
                     villager.setVillagerData(villager.getVillagerData().setProfession(forge.mcc$modern()));
+                    dev.modding.legacyconnector.core.entity.LegacyProfessions.keep(villager);
                 }
                 if (access != null && entity != null) {
                     if (access instanceof net.minecraft.world.level.ServerLevelAccessor sla) entity.finalizeSpawn(sla, access.getCurrentDifficultyAt(entity.blockPosition()), net.minecraft.world.entity.MobSpawnType.STRUCTURE, null, null);

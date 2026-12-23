@@ -152,6 +152,11 @@ public class BlockEvent extends Event {
         private final EntityPlayer player;
         private final EnumHand hand;
 
+        /** 1.8: one hand. */
+        public PlaceEvent(legacyconnector.v1_12_2.net.minecraftforge.common.util.BlockSnapshot blockSnapshot, IBlockState placedAgainst, EntityPlayer player) {
+            this(blockSnapshot, placedAgainst, player, EnumHand.MAIN_HAND);
+        }
+
         public PlaceEvent(legacyconnector.v1_12_2.net.minecraftforge.common.util.BlockSnapshot blockSnapshot, IBlockState placedAgainst, EntityPlayer player, EnumHand hand) {
             this(blockSnapshot == null ? null : blockSnapshot.getWorld(), blockSnapshot == null ? null : blockSnapshot.getPos(),
                     blockSnapshot == null || blockSnapshot.getWorld() == null ? null : blockSnapshot.getWorld().getBlockState(blockSnapshot.getPos()),

@@ -57,6 +57,7 @@ public final class AtlasUV {
             } catch (IllegalStateException e) {
                 return null; // the atlas is still being stitched (TextureStitchEvent.Post runs before it is ready)
             }
+            if (sprite == null) return null; // Forge 1.20.1 has no missing sprite until the first stitch.
             var c = sprite.contents();
             return new float[] {sprite.getU0(), sprite.getU1(), sprite.getV0(), sprite.getV1(), c.width(), c.height()};
         });

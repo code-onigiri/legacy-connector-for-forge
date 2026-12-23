@@ -16,6 +16,20 @@ public class AttachCapabilitiesEvent<T> extends GenericEvent<T> {
         this.object = object;
     }
 
+    /** 1.9 and 1.10's form: the event was not generic yet. */
+    @SuppressWarnings("unchecked")
+    public AttachCapabilitiesEvent(T object) {
+        this((Class<T>) mcc$kind(object), object);
+    }
+
+    private static Class<?> mcc$kind(Object object) {
+        for (Class<?> kind : new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.entity.Entity.class, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
+                legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity.class, legacyconnector.v1_12_2.net.minecraft.world.World.class}) {
+            if (kind.isInstance(object)) return kind;
+        }
+        return object == null ? Object.class : object.getClass();
+    }
+
     public T getObject() {
         return object;
     }

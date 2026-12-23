@@ -34,7 +34,7 @@ public class PositionTrigger implements ICriterionTrigger<PositionTrigger.Instan
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance(id);
+        return (Instance) new Instance(id).mcc$with(json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player) {
@@ -47,6 +47,13 @@ public class PositionTrigger implements ICriterionTrigger<PositionTrigger.Instan
     public static class Instance extends AbstractCriterionInstance {
         public Instance(ResourceLocation criterion) {
             super(criterion);
+            mcc$with(null);
+        }
+
+        /** 1.12's constructor (location or slept_in_bed, and where). */
+        public Instance(ResourceLocation criterion, LocationPredicate location) {
+            super(criterion);
+            mcc$with(dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("location", location));
         }
     }
 }

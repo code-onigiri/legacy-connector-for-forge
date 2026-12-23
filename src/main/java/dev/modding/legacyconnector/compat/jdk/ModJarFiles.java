@@ -100,6 +100,14 @@ public final class ModJarFiles {
 
     // new JarFile(...)
 
+    /** {@code JarURLConnection.getJarFile()}: a mod that lists its own folder through the connection of that folder's URL. */
+    public static JarFile getJarFile(java.net.JarURLConnection connection) throws IOException {
+        JarFile jar = connection.getJarFile();
+        return TranslatedJars.originalOf(Path.of(jar.getName())) == null ? jar : TranslatedJars.openJar(Path.of(jar.getName()), true);
+    }
+
+    // a name goes through java.io.File as JarFile(String) did: legacy code passes a URL's path ("/C:/Users/..." on Windows: Applied
+    // Energistics 2 listing its recipe files), which File reads as C:\Users\... and Path.of rejects
     public static JarFile jarFile(String name) throws IOException {
         return TranslatedJars.openJar(new File(name).toPath(), true);
     }

@@ -188,6 +188,14 @@ public class Particle {
         setBoundingBox(new AxisAlignedBB(x - (double) f, y, z - (double) f, x + (double) f, y + (double) f1, z + (double) f));
     }
 
+    public boolean mcc$canCollide() {
+        return canCollide;
+    }
+
+    public void mcc$canCollide(boolean collides) {
+        canCollide = collides;
+    }
+
     /** Moves by the given amount, stopped by the blocks of the client world unless {@link #canCollide} is off. */
     public void move(double x, double y, double z) {
         double origY = y;

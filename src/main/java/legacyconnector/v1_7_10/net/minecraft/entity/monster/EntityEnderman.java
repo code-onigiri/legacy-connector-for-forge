@@ -33,15 +33,14 @@ public class EntityEnderman extends EntityMob {
     protected boolean teleportRandomly() {
         if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity e) {
             var r = e.getRandom();
-            return e.randomTeleport(e.getX() + (r.nextDouble() - 0.5) * 64.0, e.getY() + (r.nextInt(64) - 32), e.getZ() + (r.nextDouble() - 0.5) * 64.0, true);
+            return teleportTo(e.getX() + (r.nextDouble() - 0.5) * 64.0, e.getY() + (r.nextInt(64) - 32), e.getZ() + (r.nextDouble() - 0.5) * 64.0);
         }
         return false;
     }
 
-    /** Teleports to the spot (or the ground below it) when the destination is free of blocks and liquid; false when it is not. */
+    /** Teleports to the spot (or the ground below it) when the destination is free of blocks and liquid and no mod cancels the ender teleport event; false when it stays. */
     protected boolean teleportTo(double x, double y, double z) {
-        if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity e) return e.randomTeleport(x, y, z, true);
-        return false;
+        return mcc$entity instanceof net.minecraft.world.entity.LivingEntity e && dev.modding.legacyconnector.core.EnderTeleports.teleport(e, x, y, z);
     }
 
     /** Which blocks endermen may pick up; mods add their own. */

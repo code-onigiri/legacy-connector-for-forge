@@ -33,10 +33,30 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
                 BakedModel missing = models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION);
                 if (missing != null && model != missing
                         && (dev.modding.legacyconnector.v1_12_2.Assets1122.isStandIn(modern) || Models1122.looksMissing(model, missing))) model = missing;
+                if (model != missing && "inventory".equals(name.getVariant())
+                        && model.getOverrides() != net.minecraft.client.renderer.block.model.ItemOverrides.EMPTY) {
+                    return Models1122.legacyListing(model, jsonOverrides(name));
+                }
                 return Models1122.legacy(model);
             }
         }
         return null;
+    }
+
+    private final Map<ModelResourceLocation, java.util.List<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemOverride>> listings = new java.util.HashMap<>();
+
+    /** The overrides an item model's json lists (models/item/<name>.json, as 1.12 loaded an inventory variant without a blockstate). */
+    private java.util.List<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemOverride> jsonOverrides(ModelResourceLocation name) {
+        return listings.computeIfAbsent(name, n -> {
+            try {
+                var model = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.getModel(
+                        new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(n.getNamespace(), "item/" + n.getPath()));
+                var json = model == null ? null : model.asVanillaModel().orElse(null);
+                return json == null || json.getOverrides() == null ? java.util.List.of() : java.util.List.copyOf(json.getOverrides());
+            } catch (Exception | LinkageError e) {
+                return java.util.List.of();
+            }
+        });
     }
 
     @Override

@@ -14,6 +14,13 @@ public class RegistryNamespacedDefaultedByKey<K, V> extends RegistryNamespaced<K
         return new RegistryNamespacedDefaultedByKey(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("air"));
     }
 
+    /** Fails when the default value was never registered (1.12.2: "Missing default of DefaultedMappedRegistry"). */
+    public void validateKey() {
+        if (defaultValue == null && (defaultValueKey == null || getObject(defaultValueKey) == null)) {
+            throw new NullPointerException("Missing default of DefaultedMappedRegistry: " + defaultValueKey);
+        }
+    }
+
     public RegistryNamespacedDefaultedByKey(K defaultValueKey) {
         this.defaultValueKey = defaultValueKey;
     }

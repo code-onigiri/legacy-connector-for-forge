@@ -57,7 +57,7 @@ public final class LegacyResourceConverter {
         return this;
     }
 
-    /** Set for jars of 1.12.2 and later ({@link #convertSounds}). */
+    /** Set for jars written for 1.9 and later ({@link #convertSounds}). */
     public LegacyResourceConverter bareSoundsAreVanilla(boolean vanilla) {
         this.bareSoundsAreVanilla = vanilla;
         return this;
@@ -743,6 +743,7 @@ public final class LegacyResourceConverter {
         try {
             JsonElement root = JsonParser.parseString(text);
             fixRefs(root, null);
+            keepTintedWater(root);
             return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
         } catch (RuntimeException e) {
             // a file cut off before its closing brackets (BiblioCraft's models/item/atlascover.json) is closed here
@@ -751,6 +752,7 @@ public final class LegacyResourceConverter {
                 try {
                     JsonElement root = JsonParser.parseString(closed);
                     fixRefs(root, null);
+                    keepTintedWater(root);
                     return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
                 } catch (RuntimeException again) {
                     // not just a missing tail
@@ -857,6 +859,23 @@ public final class LegacyResourceConverter {
 
     /** Key of a converted model json that keeps a parent name no valid id can hold (read by the 1.12.2 runtime's custom model loading). */
     public static final String LEGACY_PARENT = "legacyconnector:legacy_parent";
+
+    /** A model that tints a face of the water texture itself (tintindex) keeps the vanilla grey one: the pre-tinted copy would tint twice. */
+    private static void keepTintedWater(JsonElement root) {
+        if (!(root instanceof JsonObject model) || !(model.get("textures") instanceof JsonObject textures) || !(model.get("elements") instanceof JsonArray elements)) return;
+        for (JsonElement e : elements) {
+            if (!(e instanceof JsonObject element) || !(element.get("faces") instanceof JsonObject faces)) continue;
+            for (var f : faces.entrySet()) {
+                if (!(f.getValue() instanceof JsonObject face) || !face.has("tintindex") || !(face.get("texture") instanceof JsonPrimitive tex)) continue;
+                String ref = tex.getAsString();
+                if (!ref.startsWith("#")) continue;
+                if (textures.get(ref.substring(1)) instanceof JsonPrimitive p && p.isString() && p.getAsString().startsWith("legacyconnector:block/water_")
+                        && p.getAsString().endsWith("_legacy")) {
+                    textures.addProperty(ref.substring(1), "minecraft:" + p.getAsString().substring("legacyconnector:".length(), p.getAsString().length() - "_legacy".length()));
+                }
+            }
+        }
+    }
 
     private static void fixRefs(JsonElement element, String key) {
         if (element instanceof JsonObject obj) {
@@ -1014,6 +1033,9 @@ public final class LegacyResourceConverter {
         if (!ns.equals("minecraft")) return ref;
         String path = colon < 0 ? ref : ref.substring(colon + 1);
         path = VanillaTextureRenames.modern(path);
+        // 1.13 made the water textures grey and tints them in code; a legacy model that names them untinted means the 1.12 blue, which the
+        // runtime writes pre-tinted (ModernizedTextures.waterCopies)
+        if (path.equals("block/water_still") || path.equals("block/water_flow") || path.equals("block/water_overlay")) return "legacyconnector:" + path + "_legacy";
         return colon < 0 ? path : "minecraft:" + path;
     }
 

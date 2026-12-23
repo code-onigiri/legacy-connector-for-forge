@@ -113,6 +113,26 @@ public final class ShimIndexGenerator {
         return out;
     }
 
+    /**
+     * The classes below {@code prefix} (an internal-name prefix such as {@code dev/modding/legacyconnector/}) in a compiled classes folder, in the
+     * shim index's form: for the offline link check, which judges the layer's own classes by their members (see SoftLink1201#layerIndex).
+     */
+    public static ShimIndex index(Path root, String prefix) throws IOException {
+        Map<String, ClassInfo> classes = new HashMap<>();
+        if (!Files.isDirectory(root)) return new ShimIndex(classes);
+        try (Stream<Path> walk = Files.walk(root)) {
+            for (Path p : (Iterable<Path>) walk::iterator) {
+                String rel = root.relativize(p).toString().replace('\\', '/');
+                if (!rel.startsWith(prefix) || !rel.endsWith(".class")) continue;
+                try (InputStream in = Files.newInputStream(p)) {
+                    ClassInfo info = read(new ClassReader(in));
+                    classes.put(info.name, info);
+                }
+            }
+        }
+        return new ShimIndex(classes);
+    }
+
     public static ClassInfo read(ClassReader reader) {
         ClassInfo[] holder = new ClassInfo[1];
         reader.accept(new ClassVisitor(Opcodes.ASM9) {

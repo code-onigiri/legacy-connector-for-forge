@@ -214,6 +214,17 @@ public final class BlockAccessView implements IBlockAccess {
         return 256;
     }
 
+    /** Whether the block here conducts redstone (a normal cube), and whether it fills its cell: for {@link AccessWorld}. */
+    boolean normalCube(int x, int y, int z) {
+        BlockPos p = at(x, y, z);
+        return getter.getBlockState(p).isRedstoneConductor(getter, p);
+    }
+
+    boolean fullCube(int x, int y, int z) {
+        BlockPos p = at(x, y, z);
+        return getter.getBlockState(p).isCollisionShapeFullBlock(getter, p);
+    }
+
     /** The getter's build range (render regions span the level's, -64..320 in the overworld), for {@link BuildHeight}. */
     int buildBottom() {
         return getter.getMinBuildHeight();

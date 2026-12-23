@@ -96,7 +96,26 @@ public final class BlockBridge {
 
     public static RegistryNamespaced legacyRegistry() {
         return new legacyconnector.v1_7_10.cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry<Block>(name -> byName(name), o -> o instanceof Block b0 ? nameOf(b0) : null, BlockBridge::byId, o -> o instanceof Block b1 ? idOf(b1) : -1,
-                () -> all().iterator());
+                () -> all().iterator(), BlockBridge::addDirect);
+    }
+
+    /**
+     * A mod's direct {@code Block.blockRegistry.addObject(id, name, block)} (MCreator mods) of a block nothing registered yet: registered as through
+     * GameRegistry.registerBlock, an unprefixed name under the active mod's id. False for what stays the registry's own default (a swap of a held entry).
+     */
+    static synchronized boolean addDirect(String name, Object obj) {
+        if (!(obj instanceof Block block) || name == null || nameOf(block) != null) return false;
+        int colon = name.indexOf(':');
+        String domain = colon < 0 ? null : name.substring(0, colon);
+        if (domain != null && domain.equals("minecraft")) return false;
+        if (domain == null && (LegacyModContainer1710.active() == null || byName("minecraft:" + name) != null)) return false; // a vanilla name is a swap
+        try {
+            register(block, ItemBlock.class, name.substring(colon + 1), domain, new Object[0]);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Could not register {} written directly to the block registry: {}", name, e.toString());
+            return false;
+        }
     }
 
     /**
@@ -747,7 +766,7 @@ public final class BlockBridge {
             int meta = damage == legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE ? 0 : item.getMetadata(damage) & 15;
             if (block.getMaterial() != Material.rock && block.getMaterial() != Material.iron) return;
             if (block.hasTileEntity(meta)) return;
-            if (block.getRenderType() != 0 && !(block.isOpaqueCube() && block.renderAsNormalBlock())) return;
+            if (block.getRenderType() != 0 && !block.isOpaqueCube()) return;
         } catch (RuntimeException | LinkageError e) {
             return;
         }
@@ -793,6 +812,9 @@ public final class BlockBridge {
     /** Namespaces of the mods that registered a world generator. */
     private static final java.util.Set<String> GENERATOR_MODS = new java.util.HashSet<>();
 
+    /** Storage-named rock blocks already logged (a block is considered again for each generator its mod registers). */
+    private static final java.util.Set<ResourceLocation> STORAGE_NAMED_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static void considerHiddenOre(Block block, String ns) {
         if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
                 || adapter instanceof dev.modding.legacyconnector.v1_7_10.adapter.LegacyEntityHost) return;
@@ -825,8 +847,8 @@ public final class BlockBridge {
     static boolean isOre(Block block, String name) {
         if (!oreNamed(block, name)) return false;
         try {
-            return block.getMaterial() == Material.rock
-                    && (block.getRenderType() == 0 || block.isOpaqueCube() && block.renderAsNormalBlock());
+            // a renderer of its own says renderAsNormalBlock false for a full cube too (one that adds a glow or an overlay, #721): the opaque cube decides
+            return block.getMaterial() == Material.rock && (block.getRenderType() == 0 || block.isOpaqueCube());
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
@@ -863,42 +885,6 @@ public final class BlockBridge {
             try {
                 c.setAccessible(true);
                 return (ItemBlock) c.newInstance(full);
-            } catch (ReflectiveOperationException e) {
-                LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
-                return null;
-            }
-        }
-        // A 1.6.4 ItemBlock subclass takes the id of its block minus 256 where 1.7.10's takes the block (Forge 9.11's registerBlock(block, itemClass, name)).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != full.length || p[0] != int.class) continue;
-            Object[] byId = full.clone();
-            byId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
-            boolean fits = true;
-            for (int i = 1; i < p.length; i++) fits &= byId[i] == null || box(p[i]).isInstance(byId[i]);
-            if (!fits) continue;
-            try {
-                c.setAccessible(true);
-                return (ItemBlock) c.newInstance(byId);
-            } catch (ReflectiveOperationException e) {
-                LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
-                return null;
-            }
-        }
-        // FML 1.6.4's registerBlock(block, itemClass, name) tried the item's (int) constructor and then (int, Block): an ItemBlock subclass that
-        // needs its block declares (int id, Block block, extra args...).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != full.length + 1 || p[0] != int.class || !box(p[1]).isInstance(block)) continue;
-            Object[] withId = new Object[p.length];
-            withId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
-            System.arraycopy(full, 0, withId, 1, full.length);
-            boolean fits = true;
-            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : box(p[i]).isInstance(withId[i]);
-            if (!fits) continue;
-            try {
-                c.setAccessible(true);
-                return (ItemBlock) c.newInstance(withId);
             } catch (ReflectiveOperationException e) {
                 LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
                 return null;
@@ -1059,21 +1045,22 @@ public final class BlockBridge {
         var modern = state.getBlock();
         if (modern instanceof LegacyBlockAdapter a) return (Block) a.legacy();
         if (modern == net.minecraft.world.level.block.Blocks.LAVA || modern == net.minecraft.world.level.block.Blocks.WATER) {
-            // A source block is the "still" block, as 1.7.10 worlds held it (Blocks.lava, Blocks.water; only flowing liquid was flowing_*): legacy structure
+            // A settled liquid of any level is the "still" block, as 1.7.10 worlds held it (Blocks.lava, Blocks.water; flowing_* only while it moved): legacy structure
             // checks compare against Blocks.lava (Thaumcraft's infernal furnace never formed, its middle lava was read as flowing_lava).
             Block still = stillLiquid(state);
             if (still != null) return still;
         }
-        if (dev.modding.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) {
-            Object known = ((dev.modding.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$slot1710();
+        // (no slot: unit tests, which run without the mixins)
+        if (dev.modding.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE && modern instanceof dev.modding.legacyconnector.core.perf.LegacySlot slot) {
+            Object known = slot.legacyconnector$slot1710();
             if (known == PER_STATE) return perStateBlock(state);
             if (known != null) return (Block) known;
             if (VanillaFlattening.splitsAcrossIds(modern)) {
-                ((dev.modding.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$setSlot1710(PER_STATE);
+                slot.legacyconnector$setSlot1710(PER_STATE);
                 return perStateBlock(state);
             }
             Block made = legacyBlockLocked(state);
-            ((dev.modding.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$setSlot1710(made);
+            slot.legacyconnector$setSlot1710(made);
             return made;
         }
         if (VanillaFlattening.splitsAcrossIds(modern)) return perStateBlock(state);
@@ -1105,7 +1092,7 @@ public final class BlockBridge {
     }
 
     private static Block stillLiquid(BlockState state) {
-        if (!(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) || state.getValue(net.minecraft.world.level.block.LiquidBlock.LEVEL) != 0) return null;
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) return null;
         ensureVanilla();
         synchronized (BlockBridge.class) {
             return BY_NAME.get(state.getBlock() == net.minecraft.world.level.block.Blocks.LAVA ? "minecraft:lava" : "minecraft:water");
@@ -1143,9 +1130,9 @@ public final class BlockBridge {
     public static int legacyMeta(BlockState state) {
         state = dev.modding.legacyconnector.api.internal.BlockReadAs.as1710(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         if (state.getBlock() instanceof LegacyBlockAdapter) return LegacyBlockAdapter.metaOf(state);
-        if (!dev.modding.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) return vanillaMeta(state);
+        if (!dev.modding.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE
+                || !((Object) state instanceof dev.modding.legacyconnector.core.perf.LegacyStateSlot slot)) return vanillaMeta(state);
         // a vanilla state's metadata depends on the state alone (the flattening table): remembered on the state, plus one
-        var slot = (dev.modding.legacyconnector.core.perf.LegacyStateSlot) state;
         int known = slot.legacyconnector$meta1710();
         if (known != 0) return known - 1;
         int meta = vanillaMeta(state);
@@ -1157,9 +1144,13 @@ public final class BlockBridge {
     private static int vanillaMeta(BlockState state) {
         Block wrapper = rawLegacyBlock(state);
         if (wrapper.mcc$vanilla == null || wrapper.mcc$vanilla.legacyId() < 0) return 0;
+        // a chest (single, or either half of a pair) has no state table: its metadata is the facing, 2 north, 3 south, 4 west, 5 east, as in 1.7.10
+        if (state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && state.hasProperty(net.minecraft.world.level.block.ChestBlock.FACING)) {
+            return state.getValue(net.minecraft.world.level.block.ChestBlock.FACING).get3DDataValue();
+        }
         // nearest: a state 1.7.10 never had as such (a lower door half hinged right, a waterlogged stair) reads as the legacy state
         // sharing most of its properties, not as the block's first metadata (a door's facing would read as east)
-        int key = VanillaFlattening.nearestLegacyKey(state);
+        int key = VanillaFlattening.settledKey(VanillaFlattening.nearestLegacyKey(state));
         return key >= 0 && key >> 4 == wrapper.mcc$vanilla.legacyId() ? key & 15 : 0;
     }
 

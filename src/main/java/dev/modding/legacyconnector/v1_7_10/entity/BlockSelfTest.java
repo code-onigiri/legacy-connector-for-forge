@@ -30,6 +30,9 @@ import org.slf4j.LoggerFactory;
  * Development check ({@code -Dlegacyconnector.entitySelfTest=true}, with the entity test): places every legacy block, 1.7.10 and 1.12.2 (two
  * metadata values) in a grid high above spawn, lets the world tick, right-clicks each with a fake player, and
  * reports blocks whose placement, tile entity, ticking or activation threw. Everything is removed afterwards.
+ *
+ * <p>Blocks gone after the ticks are split by why ({@link Gone}): a falling block fell, a flowing fluid level drained, the block's own support
+ * check refuses the spot. Only the rest is "without a reason". Each is decided by the block's class and behaviour, never by its mod or name.
  */
 public final class BlockSelfTest {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/BlockTest");
@@ -37,6 +40,13 @@ public final class BlockSelfTest {
     private static final Map<String, String> PROBLEMS = new LinkedHashMap<>();
     private static final List<BlockPos> PLACED = new ArrayList<>();
     private static final List<String> NAMES = new ArrayList<>();
+    /** The block and metadata value of each {@link #PLACED} position. */
+    private static final List<net.minecraft.world.level.block.Block> BLOCKS = new ArrayList<>();
+    private static final List<Integer> PLACED_METAS = new ArrayList<>();
+    /** Indices of {@link #PLACED} holding a fluid level that is not a source (by the fluid's own answer right after placement). */
+    private static final java.util.Set<Integer> FLOWING = new java.util.HashSet<>();
+    /** Where a falling block entity started during the test, with the block it carries. */
+    private static final Map<BlockPos, net.minecraft.world.level.block.Block> FELL = new java.util.HashMap<>();
     private static int ticks = -1;
     private static int placed;
     private static final Map<String, Integer> tilesWritten = new java.util.TreeMap<>();
@@ -86,6 +96,94 @@ public final class BlockSelfTest {
 
     private static boolean stopping;
 
+    /** Why a placed block is no longer there. */
+    private enum Gone { FELL, FLOWED, UNSUPPORTED, WITHOUT_REASON }
+
+    /** A fluid block placed as something else than a source: it drains away in 1.7.10 and 1.12.2 too. */
+    private static boolean flowingLevel(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.Block modernBlock, int meta) {
+        try {
+            if (modernBlock instanceof LegacyBlockAdapter a) {
+                if (a.legacy() instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidClassic c) {
+                    return !c.isSourceBlock(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level), pos.getX(), pos.getY(), pos.getZ());
+                }
+                return meta != 0 && a.legacy() instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockLiquid;
+            }
+            if (modernBlock instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Block b) {
+                if (b.legacy() instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.BlockFluidClassic c) {
+                    return !c.isSourceBlock(dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level),
+                            new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ()));
+                }
+                return meta != 0 && b.legacy() instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockLiquid;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            return false; // unknown: a vanished block is then reported
+        }
+        return false;
+    }
+
+    private static boolean isFluid(net.minecraft.world.level.block.Block block) {
+        Object legacy = block instanceof LegacyBlockAdapter a ? a.legacy()
+                : block instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Block b ? b.legacy() : null;
+        return legacy instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase
+                || legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockLiquid
+                || legacy instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.BlockFluidBase
+                || legacy instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockLiquid;
+    }
+
+    private static boolean isFallingClass(net.minecraft.world.level.block.Block block) {
+        return block instanceof LegacyBlockAdapter a && a.legacy() instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockFalling
+                || block instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Block b
+                && b.legacy() instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockFalling;
+    }
+
+    /** Whether nothing stands where the block was placed. A block of air material (an invisible light source) is an air state itself. */
+    static boolean gone(BlockState now, net.minecraft.world.level.block.Block placed) {
+        return now.isAir() && !now.is(placed);
+    }
+
+    /** The reason the block of {@link #PLACED} entry {@code i}, now air, is gone. */
+    private static Gone whyGone(ServerLevel level, int i) {
+        BlockPos pos = PLACED.get(i);
+        var block = BLOCKS.get(i);
+        // a falling block entity left this spot with this block
+        if (FELL.get(pos) == block) return Gone.FELL;
+        // a falling block that dropped at once, without an entity: it rests below the grid
+        if (isFallingClass(block)) {
+            var p = new BlockPos.MutableBlockPos(pos.getX(), 0, pos.getZ());
+            for (int y = level.getMaxBuildHeight() - 62; y >= level.getMinBuildHeight(); y--) {
+                if (level.getBlockState(p.setY(y)).is(block)) return Gone.FELL;
+            }
+        }
+        if (FLOWING.contains(i)) return Gone.FLOWED;
+        // a fluid that moved (finite fluids spread, gases rise): it is next to or above where it was
+        if (isFluid(block)) {
+            for (int dy = -1; dy <= 40; dy++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                if ((dx | dy | dz) != 0 && level.getBlockState(pos.offset(dx, dy, dz)).is(block)) return Gone.FLOWED;
+            }
+        }
+        return refusesSpot(level, pos, block, PLACED_METAS.get(i)) ? Gone.UNSUPPORTED : Gone.WITHOUT_REASON;
+    }
+
+    /** Whether the block's own placement or stay check says it cannot be at the (now empty) spot: a plant without soil, a torch without a face. */
+    private static boolean refusesSpot(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.Block block, int meta) {
+        try {
+            if (block instanceof LegacyBlockAdapter a && a.legacy() instanceof Block legacy) {
+                var world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+                return !legacy.canPlaceBlockAt(world, pos.getX(), pos.getY(), pos.getZ()) || !legacy.canBlockStay(world, pos.getX(), pos.getY(), pos.getZ());
+            }
+            if (block instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Block b) {
+                var legacy = b.legacy();
+                var world = dev.modding.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+                var at = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ());
+                return !legacy.canPlaceBlockAt(world, at) || legacy instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockBush bush
+                        && !bush.canBlockStay(world, at, legacy.getStateFromMeta(meta));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            return false; // unknown: reported
+        }
+        return false;
+    }
+
     private BlockSelfTest() {}
 
     public static void register() {
@@ -93,6 +191,11 @@ public final class BlockSelfTest {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> start(e.getServer()));
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> {
             if (SelfTestClock.ran()) tick(e.getServer());
+        });
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent e) -> {
+            if (ticks >= 0 && ticks < 60 && !e.getLevel().isClientSide() && e.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity falling) {
+                FELL.put(falling.blockPosition().immutable(), falling.getBlockState().getBlock());
+            }
         });
         // Other dev fixtures stop the server early (the fixture mod after its own test): report what there is.
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> {
@@ -155,6 +258,9 @@ public final class BlockSelfTest {
                     }
                     PLACED.add(pos);
                     NAMES.add(name);
+                    BLOCKS.add(modernBlock);
+                    PLACED_METAS.add(meta);
+                    if (flowingLevel(level, pos, modernBlock, meta)) FLOWING.add(PLACED.size() - 1);
                     placed++;
                     BlockEntity be = level.getBlockEntity(pos);
                     if (be instanceof LegacyBlockEntity l && l.legacy() == null && l.createFailed()) PROBLEMS.putIfAbsent(name, "tile entity creation threw");
@@ -162,7 +268,7 @@ public final class BlockSelfTest {
                         // 1.12.2: World.setBlockState creates the tile entity at once, so a block that has one must host it right after the placement
                         boolean wants;
                         try {
-                            wants = m1122.legacy().hasTileEntity(m1122.legacy().getStateFromMeta(meta));
+                            wants = m1122.legacy().hasTileEntity(dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122.stateOfMeta(m1122.legacy(), meta));
                             // (Forge's default hasTileEntity already answers true for an ITileEntityProvider; a mod that overrides it per state decides)
                         } catch (RuntimeException | LinkageError e) {
                             wants = false;
@@ -182,6 +288,7 @@ public final class BlockSelfTest {
         SelfTestClock.begin(server, "block", 60);
         LOG.info("Placed {} legacy blocks for the self test ({} outside the loaded area, {} metadata values without the mod's own tile entity left out{})",
                 placed, skipped, unusedMetas, leftOut.isEmpty() ? "" : ": " + String.join(", ", leftOut));
+        if (dev.modding.legacyconnector.core.flags.Flags.CONTENT_IDS.on() || System.getenv("LEGACYCONNECTOR_CONTENT_IDS") != null) LOG.info("Placed block names: {}", new java.util.TreeSet<>(NAMES));
     }
 
     /**
@@ -346,11 +453,20 @@ public final class BlockSelfTest {
         int survived = 0, activated = 0;
         Map<String, Integer> vanished = new java.util.TreeMap<>();
         java.util.List<String> goneNames = new java.util.ArrayList<>();
+        int[] why = new int[Gone.values().length];
+        java.util.List<String> withoutReason = new java.util.ArrayList<>();
+        // before the activations and removals below change what stands around them
+        for (int i = 0; i < PLACED.size(); i++) {
+            if (!gone(level.getBlockState(PLACED.get(i)), BLOCKS.get(i))) continue;
+            Gone gone = whyGone(level, i);
+            why[gone.ordinal()]++;
+            if (gone == Gone.WITHOUT_REASON) withoutReason.add(NAMES.get(i));
+        }
         for (int i = 0; i < PLACED.size(); i++) {
             BlockPos pos = PLACED.get(i);
             String name = NAMES.get(i);
             BlockState state = level.getBlockState(pos);
-            if (state.isAir()) {
+            if (gone(state, BLOCKS.get(i))) {
                 vanished.merge(name.contains(":") ? name.substring(0, name.indexOf(':')) : name, 1, Integer::sum);
                 goneNames.add(name);
                 continue;
@@ -400,6 +516,8 @@ public final class BlockSelfTest {
         LOG.info("Tile entities that wrote their NBT: {}; whose write threw: {}", tilesWritten, tilesWriteThrew);
         LOG.info("Blocks gone after 60 ticks, per mod: {}", vanished);
         LOG.info("Blocks gone after 60 ticks: {}", goneNames);
+        LOG.info("BLOCK SELF TEST GONE: {} fell, {} flowed away, {} without support, {} without a reason: {}", why[Gone.FELL.ordinal()],
+                why[Gone.FLOWED.ordinal()], why[Gone.UNSUPPORTED.ordinal()], why[Gone.WITHOUT_REASON.ordinal()], withoutReason);
         Map<String, String> itemProblems = itemTest(level, player);
         StringBuilder sb = new StringBuilder();
         PROBLEMS.forEach((k, v) -> sb.append("\n  ").append(k).append(": ").append(v));

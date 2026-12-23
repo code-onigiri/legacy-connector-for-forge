@@ -59,7 +59,7 @@ public final class NetworkBridge {
     private static void receive(LegacyPayload payload, LegacyNetwork.PayloadContext context) {
         Channel channel = CHANNELS.get(payload.channel());
         if (channel == null) {
-            LOG.debug("Message on unknown legacy channel {}", payload.channel());
+            LOG.debug("Message on unknown legacy channel {}", dev.modding.legacyconnector.core.network.PeerNames.shown(payload.channel()));
             return;
         }
         context.enqueueWork(() -> channel.handle(payload, context));
@@ -78,7 +78,7 @@ public final class NetworkBridge {
          */
         private final Map<Class<?>, IMessageHandler<IMessage, IMessage>> serverByType = new ConcurrentHashMap<>();
         private final Map<Class<?>, IMessageHandler<IMessage, IMessage>> clientByType = new ConcurrentHashMap<>();
-        private final java.util.Set<String> unhandled = ConcurrentHashMap.newKeySet();
+        private final dev.modding.legacyconnector.core.network.PeerNames unhandled = new dev.modding.legacyconnector.core.network.PeerNames();
 
         Channel(String name) {
             this.name = name;
@@ -115,7 +115,7 @@ public final class NetworkBridge {
             if (handler == null && type != null) handler = clientByType.get(type);
             if (handler == null || type == null) {
                 dev.modding.legacyconnector.core.degraded.Ledgers.packetDropped("no client handler", name, "#" + payload.discriminator());
-                if (unhandled.add("false:" + payload.discriminator())) {
+                if (unhandled.first("false:" + payload.discriminator())) {
                     LOG.warn("Legacy message #{} ({}) in a tile description on channel {} has no client handler: dropped", payload.discriminator(),
                             type == null ? "unknown type" : type.getName(), name);
                 }
@@ -140,7 +140,7 @@ public final class NetworkBridge {
             if (handler == null && type != null) handler = (toServer ? serverByType : clientByType).get(type);
             if (handler == null || type == null) {
                 dev.modding.legacyconnector.core.degraded.Ledgers.packetDropped(toServer ? "no server handler" : "no client handler", name, "#" + payload.discriminator());
-                if (unhandled.add(toServer + ":" + payload.discriminator())) {
+                if (unhandled.first(toServer + ":" + payload.discriminator())) {
                     LOG.warn("Legacy message #{} ({}) arrived {} on channel {}, which has no handler for it: dropped", payload.discriminator(),
                             type == null ? "unknown type" : type.getName(), toServer ? "at the server" : "at the client", name);
                 }

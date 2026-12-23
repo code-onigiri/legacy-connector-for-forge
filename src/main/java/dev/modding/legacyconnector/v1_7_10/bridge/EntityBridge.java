@@ -46,6 +46,10 @@ public final class EntityBridge {
 
     /** Saves the extended properties of every vanilla entity view (world saves, logouts, server stop). */
     public static void registerSaving() {
+        dev.modding.legacyconnector.core.EntityLegacyData.keep(EntityBridge::saveExtended, modern -> {
+            Entity view = VIEWS.get(modern);
+            if (view != null && !view.mcc$hosted()) readSaved(view, modern);
+        });
         var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveExtended(e.getEntity()));
         bus.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> saveAllExtended());
@@ -108,6 +112,10 @@ public final class EntityBridge {
         return m;
     }
 
+    /** The modern entities whose view this thread is constructing. */
+    private static final ThreadLocal<java.util.Set<net.minecraft.world.entity.Entity>> CREATING =
+            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof dev.modding.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
@@ -122,16 +130,28 @@ public final class EntityBridge {
             remember(modern, view);
             return view;
         }
-        view = create(modern);
+        // while its view is being constructed the entity has none yet: 1.7.10 code run by the constructor (a coremod's constructor insertion,
+        // CoremodConstructorTails) saw the object only as `this`, never through the game (Minecraft.thePlayer was set after the player was
+        // constructed; Smart Moving resets its options when it is still null), and a lookup here would construct another view, endlessly
+        var creating = CREATING.get();
+        if (!creating.add(modern)) return null;
+        try {
+            view = create(modern);
+        } finally {
+            creating.remove(modern);
+        }
         VIEWS.put(modern, view);
         remember(modern, view);
         // Legacy fired EntityConstructing for every entity; mods attach attributes and extended properties here.
         view.mcc$fireConstructing();
-        if (view.mcc$hasExtended()) {
-            var saved = modern.getPersistentData().getCompound(EXTENDED_KEY);
-            if (!saved.isEmpty()) view.mcc$loadExtended(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(saved));
-        }
+        readSaved(view, modern);
         return view;
+    }
+
+    /** Gives a view the extended properties kept in the persistent data; asked also when they saved nothing (mods set their defaults there). */
+    private static void readSaved(Entity view, net.minecraft.world.entity.Entity modern) {
+        if (!view.mcc$hasExtended() || !modern.getPersistentData().contains(EXTENDED_KEY, 10)) return;
+        view.mcc$loadExtended(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(modern.getPersistentData().getCompound(EXTENDED_KEY)));
     }
 
     /** The view already made for a modern entity, or null (no view is created). */
@@ -200,6 +220,11 @@ public final class EntityBridge {
     }
 
     public static boolean spawn(World world, Entity entity) {
+        return spawn(world, entity, true);
+    }
+
+    /** {@code event}: whether a server level posts the join event for it ({@code Chunk.addEntity} had none, {@code spawnEntityInWorld} posted it). */
+    public static boolean spawn(World world, Entity entity, boolean event) {
         // the level object only (entity lookup, host creation); the entity is added through world.mcc$level(), the generation region while generating
         Level level = world.mcc$levelObject();
         if (level == null) return false;
@@ -215,10 +240,11 @@ public final class EntityBridge {
                 }
                 return false;
             }
-            entity.mcc$entity = host.mcc$self();
+            entity.mcc$hosted(host.mcc$self());
         }
         VIEWS.put(entity.mcc$entity, entity);
         remember(entity.mcc$entity, entity);
+        dev.modding.legacyconnector.core.EntityKinds.spawning(entity.mcc$entity);
         // 1.7.10 added a dead entity and dropped it on the next tick; the modern level refuses it (and logs every attempt).
         if (entity.mcc$entity.isRemoved()) return false;
         if (level instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(entity.mcc$entity.getUUID()) == entity.mcc$entity) return true;
@@ -258,11 +284,20 @@ public final class EntityBridge {
             if (same != null && same != entity.mcc$entity && !same.isRemoved()) entity.mcc$entity.setUUID(java.util.UUID.randomUUID());
         }
         dev.modding.legacyconnector.core.worldgen.GenerationTraders.deferTrades(target, entity.mcc$entity);
-        boolean added = target.addFreshEntity(entity.mcc$entity);
+        boolean added = event || !(target instanceof ServerLevel server) ? target.addFreshEntity(entity.mcc$entity) : addWithoutEvent(server, entity.mcc$entity);
         if (added && target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel)) {
             DeferredGenWrites.entityAdded(region, entity.mcc$entity);
         }
         return added;
+    }
+
+    private static boolean addWithoutEvent(ServerLevel level, net.minecraft.world.entity.Entity modern) {
+        if (!level.entityManager.addNewEntityWithoutEvent(modern)) return false;
+        modern.onAddedToWorld();
+        // what the layer itself does on the join event
+        DimensionPhysics1710.joined(modern, level);
+        CoremodSitesMobs.joined(modern);
+        return true;
     }
 
     public static void travelToDimension(Entity entity, int dimension) {
@@ -274,7 +309,7 @@ public final class EntityBridge {
             if (legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager.mcc$afterJoining(sp, () -> travelToDimension(entity, dimension))) return;
             // 1.7.10's default teleporter found or built a portal at a safe spot; the coordinates are kept, out of the rock
             net.minecraft.core.BlockPos safe = safeSpot(target, sp.blockPosition());
-            sp.teleportTo(target, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D, sp.getYRot(), sp.getXRot());
+            dev.modding.legacyconnector.core.LegacyTravel.move(sp, target, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D);
         } else {
             m.changeDimension(target, new net.minecraftforge.common.util.ITeleporter() {});
         }
@@ -295,7 +330,7 @@ public final class EntityBridge {
      * {@code pos} if a player fits there, else the nearest place in its column with two free blocks over solid ground
      * (above first, then below), else the top of the column.
      */
-    static net.minecraft.core.BlockPos safeSpot(ServerLevel level, net.minecraft.core.BlockPos pos) {
+    public static net.minecraft.core.BlockPos safeSpot(ServerLevel level, net.minecraft.core.BlockPos pos) {
         level.getChunk(pos);
         if (fits(level, pos)) return pos;
         for (int y = pos.getY() + 1; y < level.getMaxBuildHeight() - 1; y++) {

@@ -59,4 +59,9 @@ public class ItemDoor extends Item {
         worldIn.notifyNeighborsOfStateChange(pos, door, false);
         worldIn.notifyNeighborsOfStateChange(up, door, false);
     }
+
+    /** 1.8: the hinge follows from the neighbours alone. */
+    public static void placeDoor(World worldIn, BlockPos pos, EnumFacing facing, Block door) {
+        placeDoor(worldIn, pos, facing, door, false);
+    }
 }

@@ -146,7 +146,61 @@ public class WorldBorder {
         modern.setWarningBlocks(distance);
     }
 
+    /** The legacy listeners of this border, each with its adapter on the modern one. */
+    private final java.util.Map<IBorderListener, Adapter> mcc$listeners = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+
+    /** The legacy listeners (a copy); the game's own, which send the border to players, are not among them. */
     public java.util.List<Object> getListeners() {
-        return new java.util.ArrayList<>();
+        synchronized (mcc$listeners) {
+            return new java.util.ArrayList<>(mcc$listeners.keySet());
+        }
+    }
+
+    public void addListener(IBorderListener listener) {
+        if (listener == null) return;
+        Adapter adapter = new Adapter(this, listener);
+        if (mcc$listeners.putIfAbsent(listener, adapter) == null) modern.addListener(adapter);
+    }
+
+    public void removeListener(IBorderListener listener) {
+        Adapter adapter = mcc$listeners.remove(listener);
+        if (adapter != null) modern.removeListener(adapter);
+    }
+
+    private record Adapter(WorldBorder view, IBorderListener legacy) implements net.minecraft.world.level.border.BorderChangeListener {
+        @Override
+        public void onBorderSizeSet(net.minecraft.world.level.border.WorldBorder border, double size) {
+            legacy.onSizeChanged(view, size);
+        }
+
+        @Override
+        public void onBorderSizeLerping(net.minecraft.world.level.border.WorldBorder border, double oldSize, double newSize, long time) {
+            legacy.onTransitionStarted(view, oldSize, newSize, time);
+        }
+
+        @Override
+        public void onBorderCenterSet(net.minecraft.world.level.border.WorldBorder border, double x, double z) {
+            legacy.onCenterChanged(view, x, z);
+        }
+
+        @Override
+        public void onBorderSetWarningTime(net.minecraft.world.level.border.WorldBorder border, int time) {
+            legacy.onWarningTimeChanged(view, time);
+        }
+
+        @Override
+        public void onBorderSetWarningBlocks(net.minecraft.world.level.border.WorldBorder border, int blocks) {
+            legacy.onWarningDistanceChanged(view, blocks);
+        }
+
+        @Override
+        public void onBorderSetDamagePerBlock(net.minecraft.world.level.border.WorldBorder border, double damage) {
+            legacy.onDamageAmountChanged(view, damage);
+        }
+
+        @Override
+        public void onBorderSetDamageSafeZOne(net.minecraft.world.level.border.WorldBorder border, double safeZone) {
+            legacy.onDamageBufferChanged(view, safeZone);
+        }
     }
 }

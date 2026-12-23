@@ -93,7 +93,7 @@ public final class LegacyVillageAdditions implements LegacyVillageSource {
      * and churches through its district handler). The modern village already has its own houses of each kind; adding the 1.7.10
      * ones again would change the vanilla village, so only mods' own buildings are added.
      */
-    private static boolean buildsVanillaPiece(VillagerRegistry.IVillageCreationHandler handler) {
+    public static boolean buildsVanillaPiece(VillagerRegistry.IVillageCreationHandler handler) {
         try {
             Class<?> c = handler.getComponentClass();
             return c != null && c.getDeclaringClass() == legacyconnector.v1_7_10.net.minecraft.world.gen.structure.StructureVillagePieces.class;

@@ -1,6 +1,7 @@
 package dev.modding.legacyconnector.mixin;
 
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import dev.modding.legacyconnector.core.SectionBottoms;
@@ -22,11 +23,18 @@ public abstract class ChunkAccessSectionBottomMixin {
     @Final
     protected LevelChunkSection[] sections;
 
+    /**
+     * The height this constructor made the sections for. Not the chunk's own {@code getSectionYFromSectionIndex}: a subclass may override it with
+     * a field its constructor has not set yet when this runs (Radium's {@code LevelChunk} override reads {@code level}: a crash at world creation).
+     */
+    @Shadow
+    @Final
+    protected LevelHeightAccessor levelHeightAccessor;
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void legacyconnector$sectionBottoms(CallbackInfo ci) {
-        ChunkAccess self = (ChunkAccess) (Object) this;
         for (int i = 0; i < sections.length; i++) {
-            SectionBottoms.set(sections[i], SectionPos.sectionToBlockCoord(self.getSectionYFromSectionIndex(i)));
+            SectionBottoms.set(sections[i], SectionPos.sectionToBlockCoord(levelHeightAccessor.getSectionYFromSectionIndex(i)));
         }
     }
 }

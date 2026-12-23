@@ -88,6 +88,20 @@ public final class JsonBake1122 {
         }
     }
 
+    /**
+     * The name a mod's texture getter is asked with: the 1.12 folders ({@code blocks/}, {@code items/}). The layer's own textures (the blue water
+     * a legacy model means, {@code legacyconnector:block/water_still_legacy}) have no 1.12 name and keep theirs: under a folder they are not in
+     * they were the missing texture, and a connected-texture model drew no water at all.
+     */
+    static legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation legacyTexture(ResourceLocation texture) {
+        String path = texture.getPath();
+        if (!"legacyconnector".equals(texture.getNamespace())) {
+            if (path.startsWith("block/")) path = "blocks/" + path.substring(6);
+            else if (path.startsWith("item/")) path = "items/" + path.substring(5);
+        }
+        return new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(texture.getNamespace(), path);
+    }
+
     private static IBakedModel bake(ResourceLocation location, BlockModel model, Map<ResourceLocation, BlockModel> cache,
             Function<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, TextureAtlasSprite> getter, net.minecraft.client.resources.model.ModelState rotation) {
         try {
@@ -99,11 +113,7 @@ public final class JsonBake1122 {
             var sprites = new Function<net.minecraft.client.resources.model.Material, net.minecraft.client.renderer.texture.TextureAtlasSprite>() {
                 @Override
                 public net.minecraft.client.renderer.texture.TextureAtlasSprite apply(net.minecraft.client.resources.model.Material material) {
-                    ResourceLocation texture = material.texture();
-                    String path = texture.getPath();
-                    if (path.startsWith("block/")) path = "blocks/" + path.substring(6);
-                    else if (path.startsWith("item/")) path = "items/" + path.substring(5);
-                    TextureAtlasSprite legacy = getter.apply(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(texture.getNamespace(), path));
+                    TextureAtlasSprite legacy = getter.apply(legacyTexture(material.texture()));
                     var modern = legacy == null ? null : legacy.mcc$modern();
                     return modern != null ? modern : Minecraft.getInstance().getModelManager().getMissingModel().getParticleIcon();
                 }

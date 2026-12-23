@@ -61,7 +61,7 @@ public class PacketBuffer extends FriendlyByteBuf {
         if (length < 0) return null;
         byte[] data = new byte[length];
         readBytes(data);
-        return CompressedStreamTools.decompress(data);
+        return CompressedStreamTools.decompress(data, new legacyconnector.v1_7_10.net.minecraft.nbt.NBTSizeTracker(2097152L));
     }
 
     public void writeItemStackToBuffer(ItemStack stack) throws IOException {

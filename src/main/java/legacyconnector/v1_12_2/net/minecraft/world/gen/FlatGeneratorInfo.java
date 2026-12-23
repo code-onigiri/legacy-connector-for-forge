@@ -86,8 +86,45 @@ public class FlatGeneratorInfo {
         } else {
             name = parts.length == 2 ? parts[0] + ":" + parts[1] : "minecraft:" + parts[0];
         }
+        if (meta < 0 || meta > 15) meta = 0;
         Block block = Block.getBlockFromName(name);
         return block == null ? null : new FlatLayerInfo(3, count, block, meta);
+    }
+
+    /** A layer of the versions before 3: {@code [<count>x]<block id>[:meta]}. */
+    private static FlatLayerInfo parseNumericLayer(int version, String text) {
+        String[] countAndBlock = text.split("x", 2);
+        int count = countAndBlock.length == 2 ? Integer.parseInt(countAndBlock[0]) : 1;
+        String[] idAndMeta = countAndBlock[countAndBlock.length - 1].split(":", 2);
+        int meta = idAndMeta.length > 1 ? Integer.parseInt(idAndMeta[1]) : 0;
+        if (meta < 0 || meta > 15) meta = 0;
+        Block block = Block.getBlockById(Integer.parseInt(idAndMeta[0]));
+        return block == null ? null : new FlatLayerInfo(version, count, block, meta);
+    }
+
+    /**
+     * The layers of a preset's layer part, bottom first and cut off at 256 blocks; null when the text is empty or one layer cannot be read
+     * (private in 1.12.2; mods reach it by reflection or an access transformer).
+     */
+    public static List<FlatLayerInfo> getLayersFromString(int version, String layers) {
+        if (layers == null || layers.isEmpty()) return null;
+        List<FlatLayerInfo> out = new ArrayList<>();
+        int y = 0;
+        for (String text : layers.split(",")) {
+            FlatLayerInfo layer;
+            try {
+                layer = version >= 3 ? parseLayer(text) : parseNumericLayer(version, text);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            if (layer == null) return null;
+            int count = Math.max(0, Math.min(layer.getLayerCount(), 256 - y));
+            if (count != layer.getLayerCount()) layer = layer.mcc$withCount(count);
+            layer.setMinY(y);
+            y += count;
+            out.add(layer);
+        }
+        return out;
     }
 
     /** Reads a version 3 preset string; the default preset for anything it cannot read. */

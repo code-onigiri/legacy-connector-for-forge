@@ -77,6 +77,7 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
 
     @Override
     public void render(Entity entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
+        boolean ownTag = false;
         var legacy = entity instanceof LegacyHost h ? h.mcc$legacy() : null;
         Render renderer = legacy == null ? null : RenderManager.instance.getEntityRenderObject(legacy);
         if (renderer instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderModernEntity) renderer = null;
@@ -112,7 +113,8 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
                 // a coremod hook may stand in for this call (RenderManager.renderEntityWithPosYaw's renderer call)
                 if (!dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesRender.ENTITY_RENDER.listed()
                         || !dev.modding.legacyconnector.v1_7_10.bridge.CoremodSitesRender.legacyEntity(renderer, legacy, x, y, z, legacyYaw, partialTicks)) {
-                    renderer.doRender(legacy, x, y, z, legacyYaw, partialTicks);
+                    Render drawing = renderer;
+                    ownTag = Render.mcc$drawsOwnTag(legacy, () -> drawing.doRender(legacy, x, y, z, legacyYaw, partialTicks));
                 }
                 if (dev.modding.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass())) dev.modding.legacyconnector.core.degraded.RenderAudit.sampled("entity", renderer.getClass(), RenderContext.quadCount() - quadsBefore, RenderContext.texture());
                 int logged = LOGGED.merge(renderer.getClass(), 1, Integer::sum);
@@ -139,7 +141,20 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
         } else if (renderer != null && NO_RENDERER.add(renderer.getClass())) {
             LoggerFactory.getLogger("LegacyConnector/Render").warn("Legacy entity renderer {} is disabled after repeated failures", renderer.getClass().getName());
         }
-        super.render(entity, yaw, partialTicks, pose, buffers, light);
+        tagTaken = ownTag;
+        try {
+            super.render(entity, yaw, partialTicks, pose, buffers, light);
+        } finally {
+            tagTaken = false;
+        }
+    }
+
+    /** The legacy renderer drew a label of its own over the entity being drawn. */
+    private boolean tagTaken;
+
+    @Override
+    protected boolean shouldShowName(Entity entity) {
+        return !tagTaken && super.shouldShowName(entity);
     }
 
     /**

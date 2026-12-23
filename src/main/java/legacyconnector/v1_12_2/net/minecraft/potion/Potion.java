@@ -77,6 +77,11 @@ public class Potion extends IForgeRegistryEntry.Impl<Potion> {
         return statusIconIndex >= 0;
     }
 
+    /** 1.8: the numeric id. */
+    public int getId() {
+        return getIdFromPotion(this);
+    }
+
     public Potion setBeneficial() {
         this.beneficial = true;
         return this;
@@ -217,4 +222,6 @@ public class Potion extends IForgeRegistryEntry.Impl<Potion> {
     @Deprecated
     public void renderHUDEffect(int x, int y, PotionEffect effect, legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc, float alpha) {
     }
+
+
 }

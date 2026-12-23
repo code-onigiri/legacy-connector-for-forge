@@ -100,6 +100,34 @@ public final class TranslatedJars {
         }
     }
 
+    /** An entry of the user's jar: the file and the name there. */
+    public record OriginalEntry(Path jar, String name) {}
+
+    /**
+     * Where the user's jar holds {@code name} (a file, or a folder without its trailing slash) of the class-only translation {@code jar}, or
+     * null when its original does not serve it. A file the translation renamed answers its name in the original, and so does a folder.
+     */
+    public static OriginalEntry originalEntry(Path jar, String name) throws IOException {
+        Path original = originalOf(jar);
+        if (original == null) return null;
+        Map<String, String> names = served(jar);
+        String source = names.get(name);
+        if (source != null) return new OriginalEntry(original, source);
+        String folder = name + "/";
+        String found = null;
+        for (var e : names.entrySet()) {
+            if (!e.getKey().startsWith(folder)) continue;
+            String below = e.getKey().substring(folder.length());
+            String from = e.getValue();
+            int at = from.length() - below.length();
+            if (at < 1 || from.charAt(at - 1) != '/' || !from.regionMatches(true, at, below, 0, below.length())) continue;
+            String there = from.substring(0, at - 1);
+            if (there.equals(name)) return new OriginalEntry(original, name);
+            if (found == null || there.compareTo(found) < 0) found = there;
+        }
+        return found == null ? null : new OriginalEntry(original, found);
+    }
+
     /** The names {@code jar}'s index lists, each with the original's name for it (empty for a whole jar). */
     static Map<String, String> served(Path jar) throws IOException {
         Path key = jar.toAbsolutePath().normalize();

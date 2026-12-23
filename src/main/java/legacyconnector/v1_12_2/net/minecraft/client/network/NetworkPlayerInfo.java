@@ -41,7 +41,7 @@ public class NetworkPlayerInfo {
     }
 
     /** The game's entry: the connection's, or (for an entry a mod made) one of our own that loads the skin. */
-    net.minecraft.client.multiplayer.PlayerInfo mcc$modern() {
+    public net.minecraft.client.multiplayer.PlayerInfo mcc$modern() {
         if (modern == null) {
             var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
             var listed = connection == null || gameProfile.getId() == null ? null : connection.getPlayerInfo(gameProfile.getId());
@@ -145,5 +145,11 @@ public class NetworkPlayerInfo {
     public void setDisplayName(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent name) {
         this.displayName = name;
         mcc$modern().setTabListDisplayName(name == null ? null : name.mcc$modern());
+    }
+
+    /** The player's team on the client's scoreboard, or null. */
+    public legacyconnector.v1_12_2.net.minecraft.scoreboard.ScorePlayerTeam getPlayerTeam() {
+        var team = mcc$modern().getTeam();
+        return team == null ? null : legacyconnector.v1_12_2.net.minecraft.scoreboard.ScorePlayerTeam.mcc$of(team);
     }
 }

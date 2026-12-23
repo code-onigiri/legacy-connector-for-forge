@@ -238,6 +238,31 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
         return stack;
     }
 
+    /** The dropped items a hopper at the position picks up: those lying in the block's column from its middle height up to one and a half blocks above that. */
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem> getCaptureItems(World worldIn, double x, double y, double z) {
+        if (worldIn == null) return new java.util.ArrayList<>();
+        var box = new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(x - 0.5D, y, z - 0.5D, x + 0.5D, y + 1.5D, z + 0.5D);
+        return worldIn.getEntitiesWithinAABB(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class, box,
+                legacyconnector.v1_12_2.net.minecraft.util.EntitySelectors.IS_ALIVE);
+    }
+
+    /** Moves a dropped item's stack into the inventory: true when all of it fitted (the item entity is gone then), else the rest stays on the ground. */
+    public static boolean putDropInInventoryAllSlots(IInventory source, IInventory destination, legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity) {
+        if (entity == null) return false;
+        ItemStack rest = putStackInInventoryAllSlots(source, destination, entity.getItem().copy(), null);
+        if (rest.isEmpty()) {
+            entity.setDead();
+            return true;
+        }
+        entity.setItem(rest);
+        return false;
+    }
+
+    /** The form up to 1.10.2, which did not name the inventory the item comes from. */
+    public static boolean putDropInInventoryAllSlots(IInventory destination, legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity) {
+        return putDropInInventoryAllSlots(null, destination, entity);
+    }
+
     private static boolean canInsertItemInSlot(IInventory inventoryIn, ItemStack stack, int index, EnumFacing side) {
         if (!inventoryIn.isItemValidForSlot(index, stack)) return false;
         return !(inventoryIn instanceof ISidedInventory sided) || sided.canInsertItem(index, stack, side);

@@ -130,6 +130,11 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
      * Handles a dig or drop packet as if the client had sent it (status 0 start, 1 abort, 2 finish, 3 drop the stack, 4 drop one item,
      * 5 release the used item): the modern player listener does the work.
      */
+    /** A chat line or command as if the player had typed it (mods hand their own chat packet over here). */
+    public void processChatMessage(legacyconnector.v1_7_10.net.minecraft.network.play.client.C01PacketChatMessage packet) {
+        dev.modding.legacyconnector.core.TypedChat.process(playerEntity.mcc$serverPlayer(), packet.getMessage());
+    }
+
     public void processPlayerDigging(legacyconnector.v1_7_10.net.minecraft.network.play.client.C07PacketPlayerDigging packet) {
         var sp = playerEntity.mcc$serverPlayer();
         var action = switch (packet.status) {

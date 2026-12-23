@@ -129,7 +129,27 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void initGui() {
     }
 
+    /**
+     * 1.7.10 called this every tick before {@link #updateScreen} to take the waiting mouse and key events. The hosting screen dispatches the
+     * events; it makes this call too, because a mod's override does its own work in it (a map screen that sets the
+     * distance to scroll back to 0 scrolled on forever after one drag).
+     */
     public void handleInput() {
+        mcc$input.take();
+    }
+
+    /** Mouse events the hosting screen passes on; a screen with its own {@code handleInput} gets them inside it, as in the original game. */
+    public final dev.modding.legacyconnector.core.client.TickInput mcc$input = new dev.modding.legacyconnector.core.client.TickInput(this, GuiScreen.class, "handleInput");
+
+    /**
+     * One tick of the screen: {@link #handleInput}, then {@link #updateScreen} unless the input handling opened or closed a screen ({@code current}:
+     * the game's screen now).
+     */
+    public void mcc$tick(java.util.function.Supplier<Object> current) {
+        Object before = current.get();
+        handleInput();
+        mcc$input.take(); // an override that does not call this class
+        if (current.get() == before) updateScreen();
     }
 
     /**

@@ -194,4 +194,19 @@ public class PathNavigateGround extends PathNavigate {
         var g = mcc$ground();
         if (g != null) g.setAvoidSun(avoidSun);
     }
+
+    private boolean mcc$avoidsWater;
+
+    /**
+     * 1.8: keep out of water. As a path cost (1.12's own way) high enough that any way round is taken; not a ban, as a mob already in the water must
+     * find the way out (1.8 dropped the rule there).
+     */
+    public void setAvoidsWater(boolean avoidsWater) {
+        mcc$avoidsWater = avoidsWater;
+        if (entity != null) entity.setPathPriority(PathNodeType.WATER, avoidsWater ? 32.0F : 0.0F);
+    }
+
+    public boolean getAvoidsWater() {
+        return mcc$avoidsWater;
+    }
 }

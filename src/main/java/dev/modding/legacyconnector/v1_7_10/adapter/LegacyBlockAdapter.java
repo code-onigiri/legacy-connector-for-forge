@@ -48,7 +48,7 @@ public interface LegacyBlockAdapter extends LegacyBlockHostBase, net.minecraft.w
         LegacyBlockCore.refreshAll();
     }
 
-    /** A render id above the vanilla ones with no handler behind it: the block is invisible. */
+    /** A render id outside the vanilla ones (above 41 or negative) with no handler behind it: the block is invisible. */
     static boolean drawnByNobody(int type) {
         return LegacyBlockCore.drawnByNobody(type);
     }
@@ -79,6 +79,9 @@ public interface LegacyBlockAdapter extends LegacyBlockHostBase, net.minecraft.w
     net.minecraft.world.item.Item asItem();
 
     net.minecraft.world.level.block.state.StateDefinition<net.minecraft.world.level.block.Block, BlockState> getStateDefinition();
+
+    boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos,
+            net.minecraft.core.Direction direction);
 
     String getDescriptionId();
 }

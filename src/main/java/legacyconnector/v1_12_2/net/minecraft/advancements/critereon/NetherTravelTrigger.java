@@ -30,7 +30,7 @@ public class NetherTravelTrigger implements ICriterionTrigger<NetherTravelTrigge
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return new Instance();
+        return (Instance) new Instance().mcc$with(json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d enteredNetherPosition) {
@@ -42,6 +42,13 @@ public class NetherTravelTrigger implements ICriterionTrigger<NetherTravelTrigge
     public static class Instance extends AbstractCriterionInstance {
         public Instance() {
             super(ID);
+            mcc$with(null);
+        }
+
+        /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
+        public Instance(LocationPredicate entered, LocationPredicate exited, DistancePredicate distance) {
+            super(ID);
+            mcc$with(dev.modding.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entered", entered, "exited", exited, "distance", distance));
         }
     }
 }

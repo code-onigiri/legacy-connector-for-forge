@@ -117,8 +117,15 @@ public abstract class StructureComponent {
         }
     }
 
+    /**
+     * Added to the heights the piece's box holds, taken off again when a block is placed or read: a village building written for a world that
+     * starts at y 0 stops when its "average ground level" is negative (it means "no ground found" there), so below y 0 the layer answers with a
+     * level shifted up to 0 and the piece then lives that many blocks higher in its own box ({@link StructureVillagePieces.Village}).
+     */
+    protected int mcc$yBias;
+
     protected int getYWithOffset(int y) {
-        return this.coordBaseMode == -1 ? y : y + this.boundingBox.minY;
+        return this.coordBaseMode == -1 ? y : y + this.boundingBox.minY - this.mcc$yBias;
     }
 
     protected int getZWithOffset(int x, int z) {

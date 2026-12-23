@@ -41,6 +41,18 @@ public final class Structures1122 {
         return out.isEmpty() ? null : net.minecraft.core.HolderSet.direct(out);
     }
 
+    /** Whether 1.12.2 itself knew a structure of this name. */
+    public static boolean known(String name) {
+        return name != null && NAMES.containsKey(name);
+    }
+
+    /** The 1.12.2 name of a vanilla structure, null for any other. */
+    public static String nameOf(ResourceLocation id) {
+        if (!"minecraft".equals(id.getNamespace())) return null;
+        for (var entry : NAMES.entrySet()) if (entry.getValue().contains(id.getPath())) return entry.getKey();
+        return null;
+    }
+
     /** The nearest structure of a 1.12 name, or null (unknown name, none within 100 chunks, not a live server level). */
     public static BlockPos nearest(World world, String name, BlockPos pos, boolean findUnexplored) {
         var level = level(world);

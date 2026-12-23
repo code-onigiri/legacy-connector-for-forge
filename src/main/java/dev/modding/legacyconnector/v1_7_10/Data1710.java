@@ -30,6 +30,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
         dev.modding.legacyconnector.v1_7_10.bridge.LegacyBiomes.contribute(out);
         dev.modding.legacyconnector.v1_7_10.bridge.LegacyWorldPresets.contributeData(out);
         dev.modding.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.contribute(out);
+        dev.modding.legacyconnector.v1_7_10.bridge.LegacyBiomes.contributeClimates(out);
         dev.modding.legacyconnector.v1_7_10.bridge.Records1710.contribute(out);
         dev.modding.legacyconnector.v1_7_10.dimension.LegacyDimensions.contribute(out);
         if (dev.modding.legacyconnector.core.NativeMods.isLoaded("curios")) dev.modding.legacyconnector.compat.curios.CuriosBaubles.data(out);

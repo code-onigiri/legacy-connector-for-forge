@@ -10,8 +10,8 @@ import net.minecraft.world.entity.player.Inventory;
 /**
  * View over the modern player {@link Inventory}. Slot layout is identical (36 main + 4 armor in 1.7.10; modern
  * adds the offhand as slot 40, which legacy code never addresses). {@code mainInventory}/{@code armorInventory}
- * are snapshot arrays of live stack views: element reads and stack mutations work, assigning array elements
- * does not (use {@link #setInventorySlotContents}).
+ * are snapshot arrays of live stack views: element reads and stack mutations work; an element a mod assigns in the method that read
+ * the array reaches the slot too (the loader's SlotArrayWrites, {@link #mcc$storeSlot}).
  */
 public class InventoryPlayer implements IInventory {
     @Deprecated
@@ -21,6 +21,9 @@ public class InventoryPlayer implements IInventory {
     @Deprecated
     public int currentItem;
     public EntityPlayer player;
+    /** Phantom field: the stack on the cursor ({@link #mcc$get$itemStack}; mods reach it by field position). */
+    @Deprecated
+    private ItemStack itemStack;
     public boolean inventoryChanged;
 
     private final Inventory mcc$inv;
@@ -41,6 +44,32 @@ public class InventoryPlayer implements IInventory {
         ItemStack[] out = new ItemStack[4];
         for (int i = 0; i < 4; i++) out[i] = ItemStack.mcc$wrap(inv.mcc$inv.armor.get(i));
         return out;
+    }
+
+    /** The main slots for a method that assigns elements of the array: {@link #mcc$storeSlot} finds this inventory by it. */
+    public static ItemStack[] mcc$live$mainInventory(InventoryPlayer inv) {
+        return dev.modding.legacyconnector.core.SnapshotArrays.remember(mcc$get$mainInventory(inv), inv);
+    }
+
+    public static ItemStack[] mcc$live$armorInventory(InventoryPlayer inv) {
+        return dev.modding.legacyconnector.core.SnapshotArrays.remember(mcc$get$armorInventory(inv), inv);
+    }
+
+    /** {@code array[index] = stack} on a slot array: 1.7.10's arrays were the storage, so the inventory's slot takes the stack (null empties it). */
+    public static void mcc$storeSlot(ItemStack[] array, int index, ItemStack stack) {
+        array[index] = stack;
+        if (dev.modding.legacyconnector.core.SnapshotArrays.owner(array) instanceof InventoryPlayer inv) {
+            var slots = array.length == 4 ? inv.mcc$inv.armor : inv.mcc$inv.items;
+            slots.set(index, ItemStack.mcc$toModern(stack));
+        }
+    }
+
+    public static ItemStack mcc$get$itemStack(InventoryPlayer inv) {
+        return inv.player == null ? null : inv.getItemStack();
+    }
+
+    public static void mcc$set$itemStack(InventoryPlayer inv, ItemStack stack) {
+        if (inv.player != null) inv.setItemStack(stack);
     }
 
     public static int mcc$get$currentItem(InventoryPlayer inv) {

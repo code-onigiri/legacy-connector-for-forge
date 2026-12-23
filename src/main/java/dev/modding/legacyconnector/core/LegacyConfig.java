@@ -62,6 +62,10 @@ public final class LegacyConfig {
             # built, so /locate structure <mod>:legacy/<name> finds the ones in chunks that have generated.
             structures.locatable = true
 
+            # A legacy mod that denies dungeons or ice for a chunk (Forge's PopulateChunkEvent.Populate, kinds DUNGEON and ICE) stops the game's
+            # monster rooms or snow and ice there; such mods mostly make their own instead. false: the game's are made as well.
+            worldgen.deniedKinds = true
+
             # Legacy block subtypes (metadata variants with an item of their own) become blocks of their own, as in the 1.13
             # flattening: the item mod:name_3 places and names the block mod:name_3, so modern mods that use an item's block
             # (display stands, framed and copycat blocks) get the right subtype. false: one block per legacy block, as before
@@ -107,6 +111,10 @@ public final class LegacyConfig {
             # the game's outer islands and end cities stay, and the vanilla dragon fight is off. false: the game's End.
             dimensions.replacedEnd = true
 
+            # The climate a mod of 1.12.2 or older writes into a vanilla biome (a mod that makes the forests snowy: temperature, rainfall, setEnableSnow) is applied to the
+            # game's biome (grass colour, snow and ice follow). Only biomes a mod changed are touched. false: vanilla biomes keep the game's climate.
+            legacy.biomeClimate = true
+
             # Legacy mod dimensions have weather of their own (their own rain and thunder cycle, saved with the dimension; /weather run
             # there sets it). false: they rain when the overworld does, as secondary dimensions do in vanilla.
             dimensions.ownWeather = true
@@ -117,11 +125,15 @@ public final class LegacyConfig {
             # uses the current formula.
             combat.legacyArmor = true
 
-            # true (default): legacy weapons (swords, tools and any other item that deals damage, from 1.7.10 and older mods) hit as they did
-            # in the old game: full damage on every click, no attack cooldown or recharge bar, no sweep attack (the victim's own 10 tick
-            # invulnerability after a hit still limits the hit rate, as it did). Vanilla and modern items keep the current rules. false:
-            # legacy weapons swing at the bare hand's speed with the current recharge, as before this option existed. items.modernCombat = true
-            # wins over this: it gives legacy weapons the 1.9 cooldown (sword 1.6, pickaxe 1.2, axe and shovel 1.0) whatever this says.
+            # How legacy swords and tools (1.7.10 and older mods) fight. true (default): they follow the current game's combat, fitted the
+            # way 1.9 fitted vanilla's: an attack cooldown with the recharge bar (sword 1.6 attacks per second and 1 less damage, pickaxe 1.2,
+            # axe and shovel 1.0) and the sword's sweep attack. false: the old game's combat, see combat.legacyAttacks below.
+            items.modernCombat = true
+
+            # Only read while items.modernCombat = false. true (default): legacy weapons (swords, tools and any other item that deals damage,
+            # from 1.7.10 and older mods) hit as they did in the old game: full damage on every click, no attack cooldown or recharge bar, no
+            # sweep attack (the victim's own 10 tick invulnerability after a hit still limits the hit rate, as it did). Vanilla and modern
+            # items keep the current rules either way. false: legacy weapons swing at the bare hand's speed with the current recharge.
             combat.legacyAttacks = true
 
             # Names of legacy mod dimensions, comma separated modid:dimensionId:name entries: lotr:100:middle_earth makes LOTR's dimension 100
@@ -251,6 +263,10 @@ public final class LegacyConfig {
             # 1.12.2 mods can read and change blocks below y=0 (down to the modern world bottom): a quarry mines the deepslate layers. Off: 1.12's world floor at y=0
             # (a mod that indexes chunk sections with y>>4 then never sees a negative y).
             legacy.deepWorld1122 = true
+            # Java deserialization (ObjectInputStream) in hosted legacy mods may only read the JDK's value types, the mod's own classes and its
+            # dependencies' (a crafted stream naming another class can run code while it is read; old mods read such data from the network).
+            # enforce: refuse the rest (one warning per class); log: allow everything but report what would be refused; off: no filter.
+            legacy.deserializationFilter = enforce
             # The loader drops its translation tables after mod discovery (read by the loader at startup).
             perf.releaseLoaderData = true
             # One loading warning listing translated mods with unresolved references or heavy stub use, shown once per set of mods.
@@ -566,9 +582,19 @@ public final class LegacyConfig {
         return bool("legacyEmulation." + name, true);
     }
 
+    /** {@code worldgen.deniedKinds} (on): a legacy mod's denied DUNGEON or ICE population event stops the modern feature (DeniedKinds). */
+    public static boolean deniedKinds() {
+        return bool("worldgen.deniedKinds", true);
+    }
+
     /** {@code dimensions.replacedEnd} (on): a mod that replaced the End's world provider generates the End (ReplacedEnd). */
     public static boolean replacedEnd() {
         return bool("dimensions.replacedEnd", true);
+    }
+
+    /** {@code legacy.biomeClimate} (on): the climate a legacy mod wrote into a vanilla biome (temperature, rainfall, snow) is applied to the modern biome by a biome modifier, and its {@code BiomeEvent} colour listeners are asked. */
+    public static boolean biomeClimate() {
+        return bool("legacy.biomeClimate", true);
     }
 
     /**
@@ -678,7 +704,7 @@ public final class LegacyConfig {
 
     /**
      * {@code combat.legacyAttacks} (on): legacy weapons hit with the old game's rules, no attack cooldown (ItemBridge). Ignored while
-     * {@link #modernWeaponCombat()} is on.
+     * {@link #modernWeaponCombat()} is on, which is the default: the old combat is the opt-in ({@code items.modernCombat = false}).
      */
     public static boolean legacyAttacks() {
         return bool("combat.legacyAttacks", true);
@@ -921,10 +947,11 @@ public final class LegacyConfig {
 
     /**
      * {@code items.modernCombat}: legacy swords and tools join 1.21's attack cooldown as 1.9 fitted vanilla's (a sword swings at 1.6 and
-     * deals 1 less, pickaxes 1.2, shovels and axes 1.0). Off: they keep the bare-hand speed (no cooldown), as before.
+     * deals 1 less, pickaxes 1.2, shovels and axes 1.0). On by default since 0.6.1; off: {@link #legacyAttacks()} decides (the old game's
+     * combat without a cooldown, or the bare hand's speed).
      */
     public static boolean modernWeaponCombat() {
-        return bool("items.modernCombat", false);
+        return bool("items.modernCombat", true);
     }
 
     /**

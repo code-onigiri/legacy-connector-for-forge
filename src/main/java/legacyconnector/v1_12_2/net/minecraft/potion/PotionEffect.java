@@ -35,6 +35,11 @@ public class PotionEffect implements Comparable<PotionEffect> {
         this(other.potion, other.duration, other.amplifier, other.isAmbient, other.showParticles);
     }
 
+    /** 1.8: the numeric id of the potion. */
+    public int getPotionID() {
+        return Potion.getIdFromPotion(getPotion());
+    }
+
     public Potion getPotion() {
         return potion;
     }
@@ -90,7 +95,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
     }
 
     public static PotionEffect readCustomPotionEffectFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-        Potion potion = dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getValue(tag.getByte("Id") & 0xFF);
+        Potion potion = Potion.getPotionById(tag.getByte("Id") & 0xFF); // registers vanilla's first
         if (potion == null) return null;
         int amplifier = Math.max(tag.getByte("Amplifier"), 0);
         boolean particles = !tag.hasKey("ShowParticles", 1) || tag.getBoolean("ShowParticles");

@@ -12,6 +12,13 @@ public class AdvancementToast implements IToast {
         this.advancement = advancementIn;
     }
 
+    /** A modern advancement toast as this class (it entered a mod's own toast stack, {@link GuiToast#mcc$install}). */
+    public static AdvancementToast mcc$of(net.minecraft.client.gui.components.toasts.AdvancementToast modern) {
+        AdvancementToast t = new AdvancementToast(Advancement.mcc$of(modern.advancement));
+        t.mcc$modern = modern;
+        return t;
+    }
+
     /** The modern advancement toast of this advancement (null without a modern advancement). */
     public net.minecraft.client.gui.components.toasts.AdvancementToast mcc$modern() {
         if (mcc$modern == null && advancement != null && advancement.mcc$modern() != null)
@@ -22,8 +29,7 @@ public class AdvancementToast implements IToast {
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
         var gui = dev.modding.legacyconnector.v1_7_10.client.RenderContext.gui();
-        if (advancement == null || advancement.mcc$modern() == null) return Visibility.HIDE;
-        mcc$modern();
+        if (mcc$modern() == null) return Visibility.HIDE;
         if (gui == null) return delta >= 5000L ? Visibility.HIDE : Visibility.SHOW;
         var result = mcc$modern.render(gui, net.minecraft.client.Minecraft.getInstance().getToasts(), delta);
         hasPlayedSound = true;

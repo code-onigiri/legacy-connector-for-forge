@@ -8,4 +8,9 @@ public interface IJeiRuntime {
     legacyconnector.v1_12_2.mezz.jei.api.IIngredientListOverlay getIngredientListOverlay();
     /** JEI 3. */
     legacyconnector.v1_12_2.mezz.jei.api.IItemListOverlay getItemListOverlay();
+
+    /** JEI 4.13+: the bookmark list. */
+    default legacyconnector.v1_12_2.mezz.jei.api.IBookmarkOverlay getBookmarkOverlay() {
+        return () -> null;
+    }
 }

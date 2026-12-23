@@ -2,6 +2,7 @@ package dev.modding.legacyconnector.compat.jdk;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
 import java.net.URLConnection;
@@ -40,8 +41,20 @@ public final class NetCompat {
         return connection;
     }
 
+    /**
+     * Opens the page's content. Java follows no redirect from http to https, so a page that has since moved to https answers with the redirect's own
+     * notice (a 301 with a line of HTML), which a mod then reads as its data (parsed as JSON in a static initializer, it takes the
+     * whole class down). The notice is not the page, so it counts as a page that could not be reached and the mod's offline path runs. The new
+     * address is not asked.
+     */
     public static InputStream openStream(URL url) throws IOException {
-        return openConnection(url).getInputStream();
+        URLConnection connection = openConnection(url);
+        InputStream in = connection.getInputStream();
+        if (connection instanceof HttpURLConnection http && http.getResponseCode() / 100 == 3) {
+            in.close();
+            throw new IOException("Server returned a redirect (HTTP " + http.getResponseCode() + ") that is not followed for URL: " + url);
+        }
+        return in;
     }
 
     private static void resolve(String host) throws IOException {

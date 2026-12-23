@@ -48,7 +48,9 @@ public final class CreativeTabBridge1122 {
                     .title(title(tab, label))
                     .icon(() -> icon(tab))
                     .displayItems((params, output) -> {
-                        for (var s : contents(tab)) output.accept(s);
+                        var listing = new ArrayList<net.minecraft.world.item.ItemStack>();
+                        for (var s : contents(tab, listing)) output.accept(s);
+                        dev.modding.legacyconnector.core.CreativeGaps.listed(id, listing);
                     })
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS);
             try {
@@ -56,21 +58,130 @@ public final class CreativeTabBridge1122 {
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Could not check whether tab {} has a search bar", label, e);
             }
+            dev.modding.legacyconnector.core.CreativeTabLook.apply(builder, label, new dev.modding.legacyconnector.core.CreativeTabLook.Look() {
+                @Override
+                public String background() {
+                    var image = tab.getBackgroundImage();
+                    return image == null ? null : image.toString();
+                }
+
+                @Override
+                public boolean title() {
+                    return tab.drawInForegroundOfTab();
+                }
+
+                @Override
+                public boolean scrollBar() {
+                    return tab.hasScrollbar();
+                }
+
+                @Override
+                public int titleColor() {
+                    return tab.getLabelColor();
+                }
+            });
             CreativeModeTab modern = builder.build();
             LegacyRegistrar.register(BuiltInRegistries.CREATIVE_MODE_TAB, id, modern);
         }
+    }
+
+    /**
+     * One line per mod-created tab (server self test): the label, the tab's class, the stacks the mod listed, the modern stacks the tab shows (a
+     * modern tab with none is hidden from the creative screen) and the title key. A tab listed twice by the test is the same tab asked again.
+     */
+    public static String selfTest() {
+        List<CreativeTabs> tabs;
+        synchronized (CreativeTabs.mcc$TABS) {
+            tabs = new ArrayList<>(CreativeTabs.mcc$TABS);
+        }
+        StringBuilder sb = new StringBuilder();
+        int mod = 0, empty = 0;
+        for (CreativeTabs tab : tabs) {
+            if (tab.getTabIndex() < VANILLA_TABS) continue;
+            mod++;
+            int raw = -1;
+            String failed = "";
+            try {
+                NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list = NonNullList.create();
+                tab.displayAllRelevantItems(list);
+                raw = list.size();
+            } catch (RuntimeException | LinkageError e) {
+                failed = ", listing threw " + e;
+            }
+            int shown = contents(tab, null).size();
+            if (shown == 0) empty++;
+            sb.append("\n  ").append(tab.getTabLabel()).append(" (").append(tab.getClass().getName()).append("): ").append(raw).append(" legacy stacks, ")
+                    .append(shown).append(" shown, title key ");
+            try {
+                sb.append(titleKey(tab));
+            } catch (RuntimeException | LinkageError e) {
+                sb.append("threw ").append(e);
+            }
+            try {
+                // what the old title code asked (no drawInForegroundOfTab first): a mod may build a hover text there
+                sb.append(", asked alone ").append(tab.getTranslatedTabLabel());
+            } catch (RuntimeException | LinkageError e) {
+                sb.append(", asked alone threw ").append(e);
+            }
+            sb.append(failed);
+        }
+        return " " + mod + " mod tabs, " + empty + " empty" + sb;
+    }
+
+    /**
+     * The key 1.8-1.12's creative screen drew as the tab's title: {@code if (tab.drawInForegroundOfTab()) I18n.format(tab.getTranslatedTabLabel())}, in
+     * that order. Mods rely on it: 1.8 Paint This answers the plain key right after drawInForegroundOfTab and otherwise builds (and caches) the hover
+     * text "Paint This! - " + I18n.format(key), which asked before the language files are read froze as the raw key.
+     */
+    private static String titleKey(CreativeTabs tab) {
+        try {
+            tab.drawInForegroundOfTab();
+        } catch (RuntimeException | LinkageError e) {
+            // the key alone
+        }
+        return tab.getTranslatedTabLabel();
     }
 
     /** As 1.12's creative screen drew it, {@code I18n.format(tab.getTranslatedTabLabel())}: mods override it with a plain or translated name. */
     private static Component title(CreativeTabs tab, String label) {
         String key = null;
         try {
-            key = tab.getTranslatedTabLabel();
+            key = titleKey(tab);
         } catch (RuntimeException | LinkageError e) {
             // a client-only override that needs the game: the base key
         }
         if (key == null || key.isEmpty() || key.equals("itemGroup.")) key = "itemGroup." + label;
+        if (!key.equals("itemGroup." + label) && !key.startsWith("itemGroup.")) {
+            // an override that builds the name itself (1.8 Paint This: "Paint This! - " + I18n.format(...)): it ran now, before the language files
+            // were read, and would show the keys; ask again each time the title is drawn
+            return net.minecraft.network.chat.MutableComponent.create(new LazyTitle(tab, key));
+        }
         return Component.translatableWithFallback(key, key.startsWith("itemGroup.") ? label : key);
+    }
+
+    /** A tab title the mod's getTranslatedTabLabel answers each time it is drawn (never serialized: a creative tab title is local). */
+    private record LazyTitle(CreativeTabs tab, String first) implements net.minecraft.network.chat.ComponentContents {
+
+        private String text() {
+            String key = first;
+            try {
+                if (tab != null) key = titleKey(tab);
+            } catch (RuntimeException | LinkageError e) {
+                // the first answer stands
+            }
+            return key == null ? "" : net.minecraft.locale.Language.getInstance().getOrDefault(key);
+        }
+
+
+        @Override
+        public <T> java.util.Optional<T> visit(net.minecraft.network.chat.FormattedText.ContentConsumer<T> consumer) {
+            return consumer.accept(text());
+        }
+
+        @Override
+        public <T> java.util.Optional<T> visit(net.minecraft.network.chat.FormattedText.StyledContentConsumer<T> consumer, net.minecraft.network.chat.Style style) {
+            return consumer.accept(style, text());
+        }
     }
 
     private static net.minecraft.world.item.ItemStack icon(CreativeTabs tab) {
@@ -83,12 +194,12 @@ public final class CreativeTabBridge1122 {
         } catch (RuntimeException | LinkageError e) {
             // fall through to the first item
         }
-        var all = contents(tab);
+        var all = contents(tab, null);
         return all.isEmpty() ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOOK) : all.get(0);
     }
 
     /** Each stack once: a tab rejects duplicates (several legacy stacks can become the same modern one, Charm lists its barrel twice). */
-    private static List<net.minecraft.world.item.ItemStack> contents(CreativeTabs tab) {
+    private static List<net.minecraft.world.item.ItemStack> contents(CreativeTabs tab, List<net.minecraft.world.item.ItemStack> listing) {
         var out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndTagSet();
         NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> raw = NonNullList.create();
         try {
@@ -98,8 +209,9 @@ public final class CreativeTabBridge1122 {
         }
         for (var s : raw) {
             var modern = Stacks1122.toModern(s);
+            if (listing != null && (s == null || s.isEmpty())) listing.add(net.minecraft.world.item.ItemStack.EMPTY);
             if (!modern.isEmpty() && registered(modern)) {
-                out.add(modern);
+                if (out.add(modern) && listing != null) listing.add(modern);
                 var deep = deepslate(modern);
                 if (deep != null) out.add(deep);
             }

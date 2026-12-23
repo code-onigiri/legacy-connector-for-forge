@@ -18,9 +18,11 @@ public final class ContentKeys {
                 return Optional.of(new LegacyItemKey(version, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getDamageValue(), stack.getItem()));
             }
             case V1_7_10:
+            case V1_7_2:
             case V1_4_7:
             case V1_5_2:
-            case V1_6_4: {
+            case V1_6_4:
+            case V1_2_5: {
                 var item = ItemBridge.legacyItemOf(stack);
                 if (item == null) return Optional.empty();
                 String name = ItemBridge.nameOf(item);

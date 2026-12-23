@@ -98,4 +98,9 @@ public class SPacketCustomSound implements Packet<INetHandlerPlayClient> {
                 net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id)), source, x / 8.0D, y / 8.0D, z / 8.0D,
                 volume, pitch, java.util.concurrent.ThreadLocalRandom.current().nextLong());
     }
+
+    /** 1.8: without a category. */
+    public SPacketCustomSound(String soundName, double x, double y, double z, float volume, float pitch) {
+        this(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(soundName).toString(), legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.NEUTRAL, x, y, z, volume, pitch);
+    }
 }

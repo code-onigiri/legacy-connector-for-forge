@@ -217,6 +217,25 @@ public final class CoremodSites1122 {
     public static final Site NAME_SHOWN = CoremodSites.site("name tag shown", new Class<?>[] {LIVING},
             "net/minecraft/client/renderer/entity/RenderLivingBase.func_177070_b(Lnet/minecraft/entity/EntityLivingBase;)Z#head").returns(boolean.class);
 
+    /**
+     * Block.canRenderInLayer, first thing: a hook answers for the block (a connected-texture library: the layers its model's textures ask for), null
+     * leaves it to the block. Values: the state, the layer.
+     */
+    public static final Site RENDER_LAYER = CoremodSites.site("terrain layers of a block",
+            new Class<?>[] {BLOCK_STATE, legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer.class},
+            "net/minecraft/block/Block.canRenderInLayer(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/util/BlockRenderLayer;)Z#head").returns(Boolean.class);
+
+    /**
+     * {@link #RENDER_LAYER}: {@code own} unless a hook answers. Such hooks look the state's baked model up: not asked before the game baked its models
+     * (the layer asks for the layers while it writes the model files) nor on a server.
+     */
+    public static boolean renderLayer(boolean own, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer layer) {
+        if (!RENDER_LAYER.listed() || net.minecraftforge.fml.loading.FMLEnvironment.dist != net.minecraftforge.api.distmarker.Dist.CLIENT
+                || !dev.modding.legacyconnector.v1_12_2.client.Models1122.baked() || !RENDER_LAYER.active()) return own;
+        return RENDER_LAYER.replace(null, state, layer) instanceof Boolean b ? b : own;
+    }
+
     // ---- third round: values that need converting, paired hooks, places in logic the shim owns, hooks that post their own events
 
     private static final Class<?> PLAYER = legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class;

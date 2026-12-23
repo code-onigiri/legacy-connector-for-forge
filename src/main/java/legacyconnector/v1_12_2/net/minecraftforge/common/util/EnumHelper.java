@@ -42,6 +42,14 @@ public class EnumHelper {
         return new ItemArmor.ArmorMaterial(name, textureName, durability, reductionAmounts, enchantability, soundOnEquip, toughness);
     }
 
+    /** 1.8's form (no sound, no toughness; the reduction amounts run helmet to boots, 1.9 reversed them). */
+    public static ItemArmor.ArmorMaterial addArmorMaterial(String name, String textureName, int durability, int[] reductionAmounts, int enchantability) {
+        int[] reversed = new int[reductionAmounts.length];
+        for (int i = 0; i < reversed.length; i++) reversed[i] = reductionAmounts[reductionAmounts.length - 1 - i];
+        return addArmorMaterial(name, textureName, durability, reversed, enchantability,
+                legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ITEM_ARMOR_EQUIP_GENERIC, 0.0F);
+    }
+
     public static Item.ToolMaterial addToolMaterial(String name, int harvestLevel, int maxUses, float efficiency, float damage, int enchantability) {
         return new Item.ToolMaterial(name, harvestLevel, maxUses, efficiency, damage, enchantability);
     }

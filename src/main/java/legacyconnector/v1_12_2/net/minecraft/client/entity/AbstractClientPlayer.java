@@ -10,6 +10,42 @@ public abstract class AbstractClientPlayer extends legacyconnector.v1_12_2.net.m
         super(world, profile);
     }
 
+    /** Phantom: the elytra's x rotation of the player model (the modern client player's {@code elytraRotX}). */
+    @Deprecated
+    public float rotateElytraX;
+
+    public static float mcc$get$rotateElytraX(AbstractClientPlayer p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c ? c.elytraRotX : 0.0F;
+    }
+
+    public static void mcc$set$rotateElytraX(AbstractClientPlayer p, float v) {
+        if (p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c) c.elytraRotX = v;
+    }
+
+    /** Phantom: the elytra's y rotation of the player model (the modern client player's {@code elytraRotY}). */
+    @Deprecated
+    public float rotateElytraY;
+
+    public static float mcc$get$rotateElytraY(AbstractClientPlayer p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c ? c.elytraRotY : 0.0F;
+    }
+
+    public static void mcc$set$rotateElytraY(AbstractClientPlayer p, float v) {
+        if (p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c) c.elytraRotY = v;
+    }
+
+    /** Phantom: the elytra's z rotation of the player model (the modern client player's {@code elytraRotZ}). */
+    @Deprecated
+    public float rotateElytraZ;
+
+    public static float mcc$get$rotateElytraZ(AbstractClientPlayer p) {
+        return p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c ? c.elytraRotZ : 0.0F;
+    }
+
+    public static void mcc$set$rotateElytraZ(AbstractClientPlayer p, float v) {
+        if (p.mcc$player() instanceof net.minecraft.client.player.AbstractClientPlayer c) c.elytraRotZ = v;
+    }
+
     @Override
     public boolean isSpectator() {
         try (var scope = dev.modding.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), dev.modding.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {

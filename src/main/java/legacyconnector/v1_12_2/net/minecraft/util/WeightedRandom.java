@@ -35,4 +35,22 @@ public class WeightedRandom {
             this.itemWeight = itemWeight;
         }
     }
+
+    /** 1.8 took any collection. */
+    public static int getTotalWeight(java.util.Collection<? extends Item> collection) {
+        return getTotalWeight(new java.util.ArrayList<>(collection));
+    }
+
+    public static <T extends Item> T getRandomItem(Random random, java.util.Collection<T> collection) {
+        return getRandomItem(random, new java.util.ArrayList<>(collection));
+    }
+
+    public static <T extends Item> T getRandomItem(Random random, java.util.Collection<T> collection, int totalWeight) {
+        return getRandomItem(random, new java.util.ArrayList<>(collection), totalWeight);
+    }
+
+    /** 1.8 took any collection. */
+    public static <T extends Item> T getRandomItem(java.util.Collection<T> collection, int weight) {
+        return getRandomItem(new java.util.ArrayList<>(collection), weight);
+    }
 }

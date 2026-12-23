@@ -118,4 +118,14 @@ public final class GuavaCompat {
         CLASS_PATHS.put(loader, result);
         return result;
     }
+
+    /** Guava's {@code Closeables.closeQuietly(Closeable)}: closes (null is allowed), an {@code IOException} is only logged. */
+    public static void closeQuietly(java.io.Closeable closeable) {
+        if (closeable == null) return;
+        try {
+            closeable.close();
+        } catch (java.io.IOException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Compat").warn("IOException while closing a stream (ignored, as Guava's closeQuietly did)", e);
+        }
+    }
 }

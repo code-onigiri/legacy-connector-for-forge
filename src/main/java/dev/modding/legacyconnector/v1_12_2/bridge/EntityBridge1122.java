@@ -51,13 +51,19 @@ public final class EntityBridge1122 {
                 && CoremodSitesMore1122.ATTRIBUTE_VALUE.active()) living.getAttributeMap();
         // legacy fired EntityConstructing and attached capabilities for every entity
         view.mcc$fireConstructing();
-        if (view.mcc$hasCaps()) {
-            var saved = modern.getPersistentData().getCompound(CAPS_KEY);
-            if (!saved.isEmpty()) view.mcc$readCaps(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(saved));
-        }
+        readSaved(view, modern);
         // a vanilla class that mods' mixins changed: the view gets back what it saved
         dev.modding.legacyconnector.v1_12_2.entity.MixedViews1122.restore(view, modern);
         return view;
+    }
+
+    /** Gives a view the extended properties and capabilities kept in the persistent data. */
+    private static void readSaved(Entity view, net.minecraft.world.entity.Entity modern) {
+        if ((view.mcc$hasCaps() || view.mcc$hasExtended()) && modern.getPersistentData().contains(CAPS_KEY, 10)) {
+            var saved = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(modern.getPersistentData().getCompound(CAPS_KEY));
+            view.mcc$loadExtended(saved);
+            view.mcc$readCaps(saved);
+        }
     }
 
     /** The view already made for a modern entity, or null (no view is created). */
@@ -203,6 +209,7 @@ public final class EntityBridge1122 {
         }
         var modern = entity.mcc$entity;
         ENTITIES.put(modern, entity);
+        dev.modding.legacyconnector.core.EntityKinds.spawning(modern);
         // 1.12 added a dead entity and dropped it on the next tick; the modern level refuses it (and logs every attempt)
         if (modern.isRemoved()) return false;
         if (level instanceof ServerLevel sl && sl.getEntity(modern.getUUID()) == modern) return true;
@@ -244,7 +251,7 @@ public final class EntityBridge1122 {
         ServerLevel target = level(current.getServer(), dimension);
         if (target == null || target == current) return target == current ? entity : null;
         if (m instanceof ServerPlayer sp) {
-            sp.teleportTo(target, sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
+            dev.modding.legacyconnector.core.LegacyTravel.move(sp, target, sp.getX(), sp.getY(), sp.getZ());
             return entity;
         }
         var moved = m.changeDimension(target, new net.minecraftforge.common.util.ITeleporter() {});
@@ -255,6 +262,14 @@ public final class EntityBridge1122 {
 
     /** Saves the capabilities of every vanilla entity view (world saves, logouts, server stop). */
     public static void registerSaving(net.minecraftforge.eventbus.api.IEventBus bus) {
+        dev.modding.legacyconnector.core.EntityLegacyData.keep(modern -> {
+            saveCaps(modern);
+            dev.modding.legacyconnector.v1_12_2.entity.MixedViews1122.saveExisting(modern);
+        }, modern -> {
+            // the view was made before the entity's data was read
+            Entity view = ENTITIES.get(modern);
+            if (view != null && !view.mcc$hosted()) readSaved(view, modern);
+        });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveCaps(e.getEntity()));
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.SaveToFile e) -> saveCaps(e.getEntity()));
         bus.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> saveAllCaps());
@@ -272,13 +287,15 @@ public final class EntityBridge1122 {
         for (var e : entities) if (!e.level().isClientSide()) saveCaps(e);
     }
 
-    /** Writes the capabilities of a vanilla entity's view into its persistent data (before it is saved). */
+    /** Writes the capabilities and extended properties of a vanilla entity's view into its persistent data (before it is saved). */
     public static void saveCaps(net.minecraft.world.entity.Entity modern) {
         Entity view = ENTITIES.get(modern);
-        if (view == null || view.mcc$hosted() || !view.mcc$hasCaps()) return;
+        if (view == null || view.mcc$hosted() || !view.mcc$hasCaps() && !view.mcc$hasExtended()) return;
         var tag = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+        view.mcc$saveExtended(tag);
         view.mcc$writeCaps(tag);
-        if (tag.hasKey("ForgeCaps")) modern.getPersistentData().put(CAPS_KEY, tag.mcc$modern());
+        // kept when empty too: a loaded entity asks its extended properties even if they saved nothing
+        if (view.mcc$hasExtended() || tag.hasKey("ForgeCaps")) modern.getPersistentData().put(CAPS_KEY, tag.mcc$modern());
     }
 
     /** Client: the local player's view, or null (also on a dedicated server). */

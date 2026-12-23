@@ -35,6 +35,13 @@ public final class LegacyNetwork {
 
     private static volatile boolean registered;
 
+    /**
+     * The most a client may send in one message. The old versions took 32767 bytes ({@code C17PacketCustomPayload} and its relatives); twice that,
+     * because an item or a tag can be a little longer in today's form.
+     */
+    static final int SERVER_BOUND = 65536;
+    private static final PeerNames TOO_LONG = new PeerNames();
+
     private LegacyNetwork() {}
 
     public interface PayloadContext {
@@ -63,11 +70,18 @@ public final class LegacyNetwork {
         NetworkEvent.Context ctx = ctxSupplier.get();
         var receiver = RECEIVERS.get(payload.version());
         if (receiver == null) {
-            LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", payload.version());
+            LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", PeerNames.shown(payload.version()));
             ctx.setPacketHandled(true);
             return;
         }
         boolean clientSide = ctx.getDirection() == NetworkDirection.PLAY_TO_CLIENT;
+        if (!clientSide && payload.data().length > SERVER_BOUND) {
+            if (TOO_LONG.first(payload.version() + " " + payload.channel()))
+                LoggerFactory.getLogger("LegacyConnector/Network").warn("Dropped {} bytes from a client on legacy channel {} ({})",
+                        payload.data().length, PeerNames.shown(payload.channel()), payload.version());
+            ctx.setPacketHandled(true);
+            return;
+        }
         PayloadContext wrapped = new PayloadContext() {
             @Override
             public void enqueueWork(Runnable task) {

@@ -174,4 +174,9 @@ public class MathHelper {
         int r = a % b;
         return r == 0 ? a : a + b - r;
     }
+
+    /** 1.0 {@code abs(int)}, later {@code abs_int}. */
+    public static int mcc125$abs(int v) {
+        return abs_int(v);
+    }
 }

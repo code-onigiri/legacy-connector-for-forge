@@ -272,7 +272,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var host = dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.takeBinding();
         // an exact vanilla class (new EntityItem(world, ...)) is a view of a real modern entity
         net.minecraft.world.entity.Entity vanilla = host == null ? dev.modding.legacyconnector.v1_12_2.entity.VanillaEntities1122.create(this, world) : null;
-        if (vanilla != null) EntityBridge1122.bind(this, vanilla);
+        if (vanilla != null) {
+            EntityBridge1122.bind(this, vanilla);
+            dev.modding.legacyconnector.core.EntityKinds.made(vanilla);
+        }
         else if (host == null && world != null && !mcc$isView()) host = dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.adopt(this, world);
         if (host != null) {
             this.mcc$entity = host.mcc$self();
@@ -314,7 +317,20 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("EntityConstructing handler failed for {}: {}", getClass().getName(), e.toString());
         }
+        mcc$initExtended();
         mcc$attachCapabilities();
+    }
+
+    /** Forge 1.8: the properties registered during EntityConstructing are told their entity once, after all of them are registered. */
+    private void mcc$initExtended() {
+        if (mcc$extended == null) return;
+        for (var e : new java.util.ArrayList<>(mcc$extended.entrySet())) {
+            try {
+                e.getValue().init(this, mcc$get$world(this));
+            } catch (RuntimeException | LinkageError x) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Extended properties {} failed to initialize: {}", e.getKey(), x.toString());
+            }
+        }
     }
 
     // ------------------------------------------------------------------ phantom field accessors
@@ -641,7 +657,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         e.mcc$local_width = v;
         var host = e.mcc$host();
         if (host != null) host.mcc$setSize(v, mcc$get$height(e));
-        else if (e.mcc$entity != null) dev.modding.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setWidth(e.mcc$entity, v);
+        else if (e.mcc$entity != null) dev.modding.legacyconnector.core.LegacyEntitySizes.setWidth(e.mcc$entity, v);
     }
 
     public static float mcc$get$height(Entity e) {
@@ -653,7 +669,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         e.mcc$local_height = v;
         var host = e.mcc$host();
         if (host != null) host.mcc$setSize(mcc$get$width(e), v);
-        else if (e.mcc$entity != null) dev.modding.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setHeight(e.mcc$entity, v);
+        else if (e.mcc$entity != null) dev.modding.legacyconnector.core.LegacyEntitySizes.setHeight(e.mcc$entity, v);
     }
 
     /** The chunk the entity stands in, from its position (1.12 updated these fields as the entity moved; mods read them, Erebus' spawner). */
@@ -1040,6 +1056,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void notifyDataManagerChange(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<?> key) {
     }
 
+    /** 1.8's form of {@link #notifyDataManagerChange}, for the values a mod added to the entity's {@code dataWatcher}. */
+    public void onDataWatcherUpdate(int id) {
+    }
+
     protected void readEntityFromNBT(NBTTagCompound tag) {
     }
 
@@ -1128,6 +1148,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
             if (!context.writeCallback) mcc$writeLegacyName(tag, context);
         }
         if (!mcc$hosted()) {
+            mcc$saveExtended(tag);
             writeEntityToNBT(tag);
             mcc$writeCaps(tag);
         }
@@ -1158,6 +1179,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         // coremod hook site (no-op unless listed): after the position was set
         dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_READ, this, tag);
         if (!mcc$hosted()) {
+            // a tag from the entity's own save has them in the persistent data, which load has read already
+            if (!tag.mcc$modern().getCompound("NeoForgeData").contains(EntityBridge1122.CAPS_KEY)) mcc$loadExtended(tag);
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
         }
@@ -1310,7 +1333,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         if (mcc$entity != null && mcc$entity.level() != null) {
             var actualSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().getEffectiveSide();
             var reported = mcc$entity instanceof net.minecraft.world.entity.player.Player ? MCC_PLAYER_CAP_SIDE_REPORTED : MCC_CAP_SIDE_REPORTED;
-            if (actualSide.isClient() != mcc$entity.level().isClientSide() && reported.compareAndSet(false, true)) {
+            // a vanilla worker thread (Worker-Main-N) loads the entities of a chunk off the game's threads and has no side of its own: it falls back
+            // to the game's distribution (client in single player), which is no sign of a wrong-side query; the event below is scoped to the entity's own level
+            boolean workerThread = Thread.currentThread().getName().startsWith("Worker-");
+            if (!workerThread && actualSide.isClient() != mcc$entity.level().isClientSide() && reported.compareAndSet(false, true)) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn(
                         "Capability attachment side mismatch: {} on thread {} reports {} for {} world",
                         getClass().getName(), Thread.currentThread().getName(), actualSide,
@@ -1336,6 +1362,61 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         return mcc$caps != null && !mcc$caps.isEmpty();
     }
 
+    // Forge 1.8's extended properties, the capabilities' predecessor. As in Forge they read and write the entity's own tag, before the entity does
+
+    private java.util.Map<String, legacyconnector.v1_12_2.net.minecraftforge.common.IExtendedEntityProperties> mcc$extended;
+
+    /** 1.8.9 Forge: returns the id the properties were registered under (a taken id gets a number). */
+    public String registerExtendedProperties(String identifier, legacyconnector.v1_12_2.net.minecraftforge.common.IExtendedEntityProperties properties) {
+        if (identifier == null || properties == null) return "";
+        if (mcc$extended == null) mcc$extended = new java.util.LinkedHashMap<>();
+        String id = identifier;
+        for (int i = 1; mcc$extended.containsKey(id); i++) id = identifier + i;
+        mcc$extended.put(id, properties);
+        return id;
+    }
+
+    public legacyconnector.v1_12_2.net.minecraftforge.common.IExtendedEntityProperties getExtendedProperties(String identifier) {
+        return mcc$extended == null ? null : mcc$extended.get(identifier);
+    }
+
+    /**
+     * A player back from the End goes on with the old player's properties, which are told their new entity (Forge's clonePlayer); after a death mods copy
+     * them themselves in PlayerEvent.Clone.
+     */
+    public final void mcc$takeOverExtended(Entity old) {
+        mcc$extended = old.mcc$extended;
+        mcc$initExtended();
+    }
+
+    public final boolean mcc$hasExtended() {
+        return mcc$extended != null;
+    }
+
+    /** Each property writes into {@code tag}, the entity's own. */
+    public final void mcc$saveExtended(NBTTagCompound tag) {
+        if (mcc$extended == null) return;
+        mcc$extended.forEach((id, p) -> {
+            try {
+                p.saveNBTData(tag);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Extended properties {} failed to save: {}", id, e.toString());
+            }
+        });
+    }
+
+    /** Every load asks every property, also when it saved nothing (mods set their defaults there). */
+    public final void mcc$loadExtended(NBTTagCompound tag) {
+        if (mcc$extended == null) return;
+        mcc$extended.forEach((id, p) -> {
+            try {
+                p.loadNBTData(tag);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Extended properties {} failed to load: {}", id, e.toString());
+            }
+        });
+    }
+
     @Override
     public boolean hasCapability(Capability<?> capability, EnumFacing facing) {
         // a null capability (an inject field nobody registered a capability for) is asked like any other, as in Forge: providers compare it with ==
@@ -1359,7 +1440,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     /** Writes the serializable capabilities under "ForgeCaps" (1.12 layout). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public final void mcc$writeCaps(NBTTagCompound tag) {
-        if (mcc$caps == null || mcc$caps.isEmpty()) return;
+        if (!mcc$hasCaps()) return;
         NBTTagCompound caps = new NBTTagCompound();
         mcc$caps.forEach((key, p) -> {
             if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s)) return;
@@ -1375,7 +1456,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public final void mcc$readCaps(NBTTagCompound tag) {
-        if (mcc$caps == null || mcc$caps.isEmpty() || !tag.hasKey("ForgeCaps", 10)) return;
+        if (!mcc$hasCaps() || !tag.hasKey("ForgeCaps", 10)) return;
         NBTTagCompound caps = tag.getCompoundTag("ForgeCaps");
         mcc$caps.forEach((key, p) -> {
             if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s) || !caps.hasKey(key.toString())) return;
@@ -1425,6 +1506,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void onKillCommand() {
         setDead();
+    }
+
+    /** Lifts the entity out of the blocks it stands in and stops it (a player at a new place). */
+    protected void preparePlayerToSpawn() {
+        dev.modding.legacyconnector.core.SpawnPlacement.liftToFreeSpace(mcc$entity);
     }
 
     public void setDead() {
@@ -1554,7 +1640,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         mcc$local_height = height;
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
-        else if (mcc$entity != null) dev.modding.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setSize(mcc$entity, width, height);
+        else if (mcc$entity != null) dev.modding.legacyconnector.core.LegacyEntitySizes.setSize(mcc$entity, width, height);
     }
 
     public AxisAlignedBB getEntityBoundingBox() {
@@ -1851,6 +1937,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         if (!mcc$get$isImmuneToFire(this)) attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource.IN_FIRE, amount);
     }
 
+    public final void mcc$dealFireDamage(int amount) {
+        dealFireDamage(amount);
+    }
+
+    public final void mcc$setOnFireFromLava() {
+        setOnFireFromLava();
+    }
+
     /** Lava burns: 4 damage and 15 seconds of fire unless the entity is immune to fire (1.12.2 protected hook, called by entities that walk through lava themselves). */
     protected void setOnFireFromLava() {
         if (!mcc$get$isImmuneToFire(this)) {
@@ -2045,9 +2139,17 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isInsideOfMaterial(legacyconnector.v1_12_2.net.minecraft.block.material.Material material) {
         if (mcc$entity == null || material == null) return false;
+        World world = mcc$get$world(this);
+        double eyes = mcc$get$posY(this) + getEyeHeight();
+        var state = world == null ? null : world.getBlockState(new BlockPos(mcc$get$posX(this), eyes, mcc$get$posZ(this)));
+        if (state != null) {
+            // Forge: the block may decide (a mod's fluid by its surface, a fluid that is water to breathe in but not to swim)
+            Boolean own = state.getBlock().isEntityInsideMaterial(world, new BlockPos(mcc$get$posX(this), eyes, mcc$get$posZ(this)), state, this, eyes, material, true);
+            if (own != null) return own;
+        }
         if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.eyeInWater(mcc$entity);
         if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LAVA) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
-        return false;
+        return state != null && state.getMaterial() == material;
     }
 
     public boolean isEntityInsideOpaqueBlock() {
@@ -2339,6 +2441,24 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         else if (vehicle.mcc$entity != null && m.getVehicle() != vehicle.mcc$entity) m.startRiding(vehicle.mcc$entity, true);
     }
 
+    /** Phantom: 1.8's single rider ({@link #mcc$get$riddenByEntity}; 1.9 made it a passenger list). */
+    @Deprecated
+    public Entity riddenByEntity;
+
+    public static Entity mcc$get$riddenByEntity(Entity e) {
+        var m = e.mcc$entity;
+        if (m == null) return null;
+        var passengers = m.getPassengers();
+        return passengers.isEmpty() ? null : EntityBridge1122.wrap(passengers.get(0));
+    }
+
+    public static void mcc$set$riddenByEntity(Entity e, Entity rider) {
+        var m = e.mcc$entity;
+        if (m == null) return;
+        if (rider == null) m.ejectPassengers();
+        else if (rider.mcc$entity != null && rider.mcc$entity.getVehicle() != m) rider.mcc$entity.startRiding(m, true);
+    }
+
     public Entity getLowestRidingEntity() {
         var m = mcc$entity;
         return m == null ? this : EntityBridge1122.wrap(m.getRootVehicle());
@@ -2390,6 +2510,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         return mcc$entity != null && mcc$entity.isControlledByLocalInstance();
     }
 
+    /** 1.8: ride the entity, or get off with null. */
+    public void mountEntity(Entity vehicle) {
+        if (vehicle == null) dismountRidingEntity();
+        else startRiding(vehicle);
+    }
+
     public boolean startRiding(Entity vehicle) {
         return startRiding(vehicle, false);
     }
@@ -2421,9 +2547,17 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         return getPassengers().isEmpty();
     }
 
+    /** 1.8: places the rider ({@code riddenByEntity}); a vehicle that overrides it is called in place of 1.12's updatePassenger. */
+    public void updateRiderPosition() {
+    }
+
     /** Places a passenger on this entity. Hosts route the modern positionRider here when a mod changes it. */
     public void updatePassenger(Entity passenger) {
         if (passenger == null || passenger.mcc$entity == null || mcc$entity == null) return;
+        if (dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "updateRiderPosition")) {
+            updateRiderPosition(); // 1.8: the vehicle places its rider itself
+            return;
+        }
         if (dev.modding.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getMountedYOffset")) {
             passenger.mcc$entity.setPos(mcc$entity.getX(), mcc$get$posY(this) + getMountedYOffset() + passenger.getYOffset(), mcc$entity.getZ());
             return;
@@ -2545,8 +2679,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     @Override
     public BlockPos getPosition() {
         if (mcc$entity == null) return new BlockPos(mcc$local_posX, mcc$local_posY + 0.5D, mcc$local_posZ);
-        var p = mcc$entity.blockPosition();
-        return new BlockPos(p.getX(), p.getY(), p.getZ());
+        // half a block up, as 1.8 to 1.12.2 answered it (an entity in the upper half of a block is in the one above)
+        return mcc$blockAt(mcc$entity.getX(), mcc$entity.getY(), mcc$entity.getZ());
+    }
+
+    static BlockPos mcc$blockAt(double x, double y, double z) {
+        return new BlockPos(net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(y + 0.5D), net.minecraft.util.Mth.floor(z));
     }
 
     @Override
@@ -2607,19 +2745,32 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
      * the modern game's own portal logic does the placing for vanilla travel).
      */
     public Entity changeDimension(int dimension, legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
+        Entity[] arrived = new Entity[1];
+        dev.modding.legacyconnector.v1_12_2.bridge.Travel1122.run(() -> arrived[0] = mcc$travelAndPlace(dimension, teleporter));
+        return arrived[0];
+    }
+
+    private Entity mcc$travelAndPlace(int dimension, legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
         float yaw = mcc$get$rotationYaw(this);
-        Entity moved = changeDimension(dimension);
-        if (moved != null && teleporter != null && !teleporter.isVanilla()) {
-            try {
-                var mm = moved.mcc$modern();
-                if (mm != null) legacyconnector.v1_12_2.net.minecraft.world.Teleporter.mcc$loadDestination(mm.level(), mm.getX(), mm.getZ());
-                teleporter.placeEntity(mcc$get$world(moved), moved, yaw);
-            } catch (RuntimeException | LinkageError e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Teleporter {} failed to place {}: {}", teleporter.getClass().getName(),
-                        moved, e.toString());
-            }
-        }
-        return moved;
+        var m = mcc$modern();
+        if (teleporter == null || teleporter.isVanilla() || m == null || !(m.level() instanceof net.minecraft.server.level.ServerLevel from)) return changeDimension(dimension);
+        var target = EntityBridge1122.level(from.getServer(), dimension);
+        Entity[] moved = new Entity[1];
+        // a player whose travel was refused is answered too (Forge returned the player), and is not placed
+        dev.modding.legacyconnector.core.LegacyTravel.<net.minecraft.world.entity.Entity, net.minecraft.world.level.Level>go(target,
+                net.minecraft.world.entity.Entity::level, () -> {
+                    moved[0] = changeDimension(dimension);
+                    return moved[0] == null ? null : moved[0].mcc$modern();
+                }, mm -> {
+                    try {
+                        legacyconnector.v1_12_2.net.minecraft.world.Teleporter.mcc$loadDestination(mm.level(), mm.getX(), mm.getZ());
+                        teleporter.placeEntity(mcc$get$world(moved[0]), moved[0], yaw);
+                    } catch (RuntimeException | LinkageError e) {
+                        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Teleporter {} failed to place {}: {}", teleporter.getClass().getName(),
+                                moved[0], e.toString());
+                    }
+                }, dev.modding.legacyconnector.v1_12_2.bridge.Travel1122::syncPosition);
+        return moved[0];
     }
 
     /** How much this entity, as the exploder, lets a block resist (the block's own resistance). */
@@ -2946,4 +3097,18 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var own = getTeam();
         return own != null && own.isSameTeam(team);
     }
+
+    /** Phantom: the collision box ({@link #getEntityBoundingBox()}); writing it moves the box, not the position, as in 1.12.2. */
+    @Deprecated
+    public AxisAlignedBB boundingBox;
+
+    public static AxisAlignedBB mcc$get$boundingBox(Entity e) {
+        return e.getEntityBoundingBox();
+    }
+
+    public static void mcc$set$boundingBox(Entity e, AxisAlignedBB box) {
+        e.setEntityBoundingBox(box);
+    }
+
+
 }

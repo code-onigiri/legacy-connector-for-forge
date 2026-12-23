@@ -15,6 +15,7 @@ public final class LegacyModContainer1710 extends legacyconnector.v1_7_10.cpw.mo
     public LegacyModContainer1710(LegacyModRecord record) {
         super(record.mainClassName, null, new HashMap<>(Map.of("modid", record.legacyId)));
         this.record = record;
+        mcc$useBus(legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController.mcc$channel(record.legacyId));
         metadata.modId = record.legacyId;
         metadata.name = record.name();
         metadata.version = record.modVersion();

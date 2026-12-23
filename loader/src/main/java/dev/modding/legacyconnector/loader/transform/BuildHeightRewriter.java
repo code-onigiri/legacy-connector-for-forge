@@ -67,6 +67,7 @@ public final class BuildHeightRewriter {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             rewritten += floorPosY(m);
             rewritten += voidPosY(m, entity);
+            rewritten += voidViewY(m);
             // IGuiHandler's (id, player, world, x, y, z): y is a marker there, not a height (Railcraft's entity GUIs pass x = entity id, y = -1)
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
@@ -321,6 +322,48 @@ public final class BuildHeightRewriter {
             n++;
         }
         if (n > 0) m.maxStack += 1;
+        return n;
+    }
+
+    /**
+     * The same void threshold on the height of {@code entity.getPosition(partialTicks)}, the camera's position vector: Starminer's burning
+     * screen draws its red gradient when {@code player.getPosition(f).yCoord < -20.0} (the re-entry from space; 1.7.10 below y=-20 was
+     * void), which on a modern overworld is the ordinary ground of a flat world at y=-61 (#106). The height is read into a local once
+     * ({@code getPosition(F); getfield yCoord; dstore n}); where that local is compared with a constant between -64 and 0 the constant becomes
+     * {@code BuildHeight.shiftBottomView(constant)}, shifted by the viewing world's real bottom (the constant itself where the world keeps
+     * 1.7.10's range or no client world is up). Only locals whose every store is that read.
+     */
+    private static int voidViewY(MethodNode m) {
+        java.util.Map<Integer, Boolean> viewSlots = new java.util.HashMap<>();
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DSTORE) continue;
+            int slot = ((VarInsnNode) insn).var;
+            boolean fromView = insn.getPrevious() instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.name.equals("yCoord") && f.desc.equals("D")
+                    && f.getPrevious() instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKEVIRTUAL && c.name.equals("getPosition") && c.desc.startsWith("(F)L") && c.desc.endsWith("/Vec3;");
+            viewSlots.merge(slot, fromView, (x, y) -> x && y);
+        }
+        int n = 0;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DLOAD || !Boolean.TRUE.equals(viewSlots.get(((VarInsnNode) insn).var))) continue;
+            AbstractInsnNode constant = insn.getNext();
+            double d;
+            if (constant instanceof LdcInsnNode ldc && ldc.cst instanceof Double dd) d = dd;
+            else if (constant != null && constant.getOpcode() == Opcodes.DCONST_0) d = 0.0D;
+            else continue;
+            if (d > 0.0D || d < -64.0D) continue;
+            AbstractInsnNode cmp = constant.getNext();
+            if (cmp == null || (cmp.getOpcode() != Opcodes.DCMPL && cmp.getOpcode() != Opcodes.DCMPG)) continue;
+            AbstractInsnNode jump = cmp.getNext();
+            if (jump == null || (jump.getOpcode() != Opcodes.IFLT && jump.getOpcode() != Opcodes.IFLE
+                    && jump.getOpcode() != Opcodes.IFGT && jump.getOpcode() != Opcodes.IFGE)) continue;
+            InsnList replacement = new InsnList();
+            replacement.add(new LdcInsnNode(d));
+            replacement.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "shiftBottomView", "(D)D", false));
+            m.instructions.insert(constant, replacement);
+            m.instructions.remove(constant);
+            insn = jump;
+            n++;
+        }
         return n;
     }
 

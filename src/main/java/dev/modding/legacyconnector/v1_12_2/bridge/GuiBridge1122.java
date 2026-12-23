@@ -39,14 +39,11 @@ public final class GuiBridge1122 {
     private static final Map<Object, IGuiHandler> HANDLERS = new ConcurrentHashMap<>();
     private static MenuType<LegacyMenu1122> menuType;
 
-    static {
-        LegacyNetwork.registerReceiver(FAMILY, GuiBridge1122::receive);
-    }
-
     private GuiBridge1122() {}
 
     public static void setMenuType(MenuType<LegacyMenu1122> type) {
         menuType = type;
+        LegacyNetwork.registerReceiver(FAMILY, GuiBridge1122::receive);
     }
 
     public static MenuType<LegacyMenu1122> menuType() {
@@ -149,9 +146,11 @@ public final class GuiBridge1122 {
 
     /** Client side of {@link MenuType} creation: rebuild the legacy GUI from the menu extra data. */
     public static LegacyMenu1122 clientMenu(int windowId, Inventory inv, FriendlyByteBuf buf) {
+        if (buf == null) return Client.enchantingTable(windowId, inv);
         String modId = buf.readUtf();
         int id = buf.readVarInt();
         int x = buf.readInt(), y = buf.readInt(), z = buf.readInt();
+        if (dev.modding.legacyconnector.v1_12_2.gui.EnchantingTable1122.ID.equals(modId)) return Client.enchantingTable(windowId, inv);
         return Client.createMenu(windowId, inv, modId, id, x, y, z);
     }
 
@@ -160,16 +159,26 @@ public final class GuiBridge1122 {
         return r == null ? null : handler(r.instance);
     }
 
-    private static void receive(LegacyPayload payload, LegacyNetwork.PayloadContext context) {
-        if (!FMLEnvironment.dist.isClient()) return;
+    /** The mod id of an "open" message: a length and UTF-8 bytes; null when the length is no mod id's or more than there is. */
+    static String readModId(ByteBuf buf) {
+        if (buf.readableBytes() < 4) return null;
+        int length = buf.readInt();
+        if (length < 0 || length > 1024 || length > buf.readableBytes()) return null;
+        byte[] modId = new byte[length];
+        buf.readBytes(modId);
+        return new String(modId, StandardCharsets.UTF_8);
+    }
+
+    static void receive(LegacyPayload payload, LegacyNetwork.PayloadContext context) {
+        if (!context.isClientSide()) return;
         ByteBuf buf = dev.modding.legacyconnector.core.network.LegacyBuffers.wrap(payload.data());
         context.enqueueWork(() -> {
-            if ("manual".equals(payload.channel())) {
+            if ("manual".equals(payload.channel()) && buf.readableBytes() >= Integer.BYTES) {
                 Client.manualOpen(buf.readInt());
             } else if ("open".equals(payload.channel())) {
-                byte[] modId = new byte[buf.readInt()];
-                buf.readBytes(modId);
-                IGuiHandler handler = handlerFor(new String(modId, StandardCharsets.UTF_8));
+                String modId = readModId(buf);
+                if (modId == null || buf.readableBytes() < 12) return;
+                IGuiHandler handler = handlerFor(modId);
                 if (handler != null) Client.openFromServer(handler, payload.discriminator(), buf.readInt(), buf.readInt(), buf.readInt());
             }
         });
@@ -196,6 +205,10 @@ public final class GuiBridge1122 {
 
     /** Client-only half, in its own class so dedicated servers never load client classes. */
     static final class Client {
+        static LegacyMenu1122 enchantingTable(int windowId, Inventory inv) {
+            return dev.modding.legacyconnector.v1_12_2.client.ClientGui1122.enchantingTable(menuType, windowId, inv);
+        }
+
         static LegacyMenu1122 createMenu(int windowId, Inventory inv, String modId, int id, int x, int y, int z) {
             return dev.modding.legacyconnector.v1_12_2.client.ClientGui1122.createMenu(menuType, handlerFor(modId), windowId, inv, id, x, y, z);
         }

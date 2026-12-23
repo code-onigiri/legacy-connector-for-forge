@@ -44,6 +44,9 @@ override-never-called	*IChunkProvider.loadChunk*	loadChunk is the old name of pr
 override-never-called	*NetworkMod.clientSideRequired*	a compatibility declaration (display only); the layer has its own client/server requirement rules
 override-never-called	*NetworkMod.serverSideRequired*	a compatibility declaration (display only); the layer has its own client/server requirement rules
 override-never-called	*BaseMod.getPriorities*	ModLoader load-order metadata; the layer loads mods in its own dependency order
+override-shim-only	*/BaseMod.load()V	ModLoader entry point: BaseMod's own @Mod.EventHandlers (init, post-init) call it, dispatched by reflection like a mod's handlers, which the liveness scan cannot follow
+override-shim-only	*/BaseMod.modsLoaded()V	ModLoader entry point: BaseMod's own @Mod.EventHandlers (init, post-init) call it, dispatched by reflection like a mod's handlers, which the liveness scan cannot follow
+override-shim-only	*/BaseMod.addRenderer(*	ModLoader entry point: ModLoader.mcc$load and the client renderer registration call it from BaseMod's init handler, dispatched by reflection like a mod's handlers, which the liveness scan cannot follow
 override-never-called	*LoadingDisplay.*	loading screen text and progress; the host owns the loading screens
 override-never-called	*ChunkSource.canSave*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
 override-never-called	*ChunkSource.getDebugInfo*	chunk loading, saving and ticking belong to the host's chunk system; only a legacy source's generation methods are used
@@ -83,3 +86,17 @@ override-never-called	v1_6_4:net/minecraftforge/liquids/LiquidTank.*	same as ILi
 override-never-called	v1_12_2:net/minecraftforge/common/property/IUnlistedProperty.*	metadata (name, type, validation, string form) Forge used for registration and validation; the layer keeps values by property identity and the mod reads them from its own model code
 override-never-called	v1_12_2:net/minecraft/inventory/Slot.onCrafting(Lnet/minecraft/item/ItemStack;)V	vanilla Slot calls it only from the crafting-result slots (shim has them) and the two-argument onSlotChange
 override-never-called	v1_7_10:net/minecraft/inventory/Slot.onCrafting(Lnet/minecraft/item/ItemStack;)V	same as 1.12.2: only the crafting-result slots call it
+override-removed-method	*.fillItemCategory(Lnet/minecraft/world/item/CreativeModeTab;Lnet/minecraft/core/NonNullList;)V	Tabs1192 finds the old tab overrides by name and descriptor and calls them when it builds the 1.21.1 tabs
+override-removed-method	*.allowedIn(Lnet/minecraft/world/item/CreativeModeTab;)Z	Tabs1192 finds the old tab overrides by name and descriptor and calls them when it builds the 1.21.1 tabs
+override-removed-method	net/minecraft/world/item/crafting/Recipe.getId()Lnet/minecraft/resources/ResourceLocation;	RecipeCompat.ownId reads a recipe class's own getId() for the 1.21.1 recipe holder id
+call-to-stub	v1_12_2:mezz/jei/api/IModRegistry.addGhostIngredientHandler*	the empty body is the interface default; Jei1122Bridge's registry hands the handlers to the modern JEI
+call-to-stub	v1_12_2:mezz/jei/api/IModRegistry.addRecipeRegistryPlugin*	the empty body is the interface default; Jei1122Bridge's registry asks the plugins
+call-to-stub	v1_12_2:mezz/jei/api/recipe/transfer/IRecipeTransferRegistry.add*	the empty body is the interface default; Jei1122Transfer hands the handlers to the modern JEI
+override-never-called	v1_12_2:net/minecraft/item/Item.getArmorModel(*	ForgeHooksClient.getArmorModel finds the client-only override by reflection and calls it for worn armour
+override-never-called	v1_12_2:net/minecraft/block/Block.canCreatureSpawn(*	BlockBridge1122 finds the override by reflection and asks it as the block's isValidSpawn
+override-never-called	v1_12_2:net/minecraft/tileentity/TileEntity.rotate(*	Template places tile entities through Synth.dispatch, by name
+override-never-called	v1_12_2:net/minecraft/tileentity/TileEntity.mirror(*	Template places tile entities through Synth.dispatch, by name
+override-never-called	v1_12_2:net/minecraft/block/Block.recolorBlock(*	1.12.2 never called it either: paint tools of mods do, and get the override
+override-never-called	v1_12_2:net/minecraft/tileentity/TileEntity.getDisplayName(*	asked where 1.12.2 asked it, when a GUI is opened on the tile entity: PlayerGuis1122 through IInventory and IInteractionObject
+override-never-called	v1_12_2:net/minecraft/network/NetHandlerPlayServer.setPlayerLocation(*	empty bodies of fake players' handlers: a fake player's modern connection ignores a teleport as well
+override-never-called	v1_12_2:net/minecraft/tileentity/TileEntity.canRenderBreaking(*	the game itself draws the cracks over whatever a tile entity's renderer draws

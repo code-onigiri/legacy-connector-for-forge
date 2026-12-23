@@ -26,6 +26,14 @@ public abstract class ForgeRegistry<V extends IForgeRegistryEntry<V>> implements
         for (IForgeRegistry.AddCallback<V> c : mcc$addCallbacks) c.onAdd(this, RegistryManager.ACTIVE, getID(value), value, null);
     }
 
+    /** Declared here, as in Forge: mods' mixins hook it (and cancel it, to keep an entry out). */
+    @Override
+    public void register(V value) {
+        mcc$register(value);
+    }
+
+    protected void mcc$register(V value) {}
+
     public abstract int getID(V value);
 
     public abstract int getID(ResourceLocation name);

@@ -42,8 +42,6 @@ public class S35PacketUpdateTileEntity extends Packet {
         return nbt;
     }
 
-    private static final java.util.Map<String, Class<?>> MCC_SUBCLASSES = new java.util.concurrent.ConcurrentHashMap<>();
-
     /**
      * A mod's own subclass that writes its own wire format and has no {@link #nbt} (DragonAPI's SyncPacket: only the keys that changed
      * since the last sync): the class name and the bytes its {@code writePacketData} writes, to be rebuilt on the client by
@@ -69,18 +67,14 @@ public class S35PacketUpdateTileEntity extends Packet {
     /** The packet {@link #mcc$subclassTag} described, read back with its own {@code readPacketData}; the class comes from the tile's loader. */
     public static S35PacketUpdateTileEntity mcc$readSubclass(net.minecraft.nbt.CompoundTag tag, ClassLoader loader, int x, int y, int z) throws java.io.IOException {
         String name = tag.getString("mcc$s35Class");
-        Class<?> type = MCC_SUBCLASSES.computeIfAbsent(name, n -> {
-            try {
-                return Class.forName(n, true, loader);
-            } catch (ClassNotFoundException | LinkageError e) {
-                return Void.class;
-            }
-        });
-        if (!S35PacketUpdateTileEntity.class.isAssignableFrom(type)) return null;
         S35PacketUpdateTileEntity packet;
         try {
-            packet = (S35PacketUpdateTileEntity) type.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
+            // the name is data: the class is only looked up here, and runs code once it is known to be such a packet (the class loader keeps the
+            // classes it found, so there is no list of names to keep)
+            Class<?> type = Class.forName(name, false, loader);
+            if (!S35PacketUpdateTileEntity.class.isAssignableFrom(type)) return null;
+            packet = type.asSubclass(S35PacketUpdateTileEntity.class).getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
         packet.readPacketData(new legacyconnector.v1_7_10.net.minecraft.network.PacketBuffer(io.netty.buffer.Unpooled.wrappedBuffer(tag.getByteArray("mcc$s35"))));

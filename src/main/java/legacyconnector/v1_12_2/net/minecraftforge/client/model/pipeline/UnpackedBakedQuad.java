@@ -109,8 +109,8 @@ public class UnpackedBakedQuad extends BakedQuad {
 
         public UnpackedBakedQuad build() {
             if (!full) throw new IllegalStateException("not enough data");
-            if (texture == null) throw new IllegalStateException("texture not set");
-            if (contractUVs) {
+            // 1.9 made the sprite mandatory; a 1.8 builder has no setTexture, its quads carry only their atlas coordinates
+            if (contractUVs && texture != null) {
                 float tX = texture.getIconWidth() / (texture.getMaxU() - texture.getMinU());
                 float tY = texture.getIconHeight() / (texture.getMaxV() - texture.getMinV());
                 float tS = Math.max(tX, tY);

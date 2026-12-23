@@ -21,6 +21,8 @@ import org.joml.Quaternionf;
 public final class LegacyArmorPose {
     private static final Object[] LEGACY = new Object[6];
     private static final ModelPart[] MODERN = new ModelPart[6];
+    /** Where 1.7.10 to 1.12.2 pivoted the six parts sideways, in the order of {@link #begin}. */
+    private static final float[] CLASSIC_X = {0.0F, 0.0F, -5.0F, 5.0F, -1.9F, 1.9F};
     private static boolean slim;
     private static boolean active;
 
@@ -68,15 +70,15 @@ public final class LegacyArmorPose {
 
     /**
      * Called by a legacy model part in place of its own transform: when the part is one of the named armor parts, applies the matching modern
-     * part's pose (and the slim narrowing) and answers true.
+     * part's pose (and the slim narrowing) and answers true. {@code ownX} is the legacy part's own rotationPointX.
      */
-    public static boolean transform(Object part, PoseStack pose, float scale) {
+    public static boolean transform(Object part, PoseStack pose, float scale, float ownX) {
         if (!active || part == null) return false;
         int i = 0;
         while (i < 6 && LEGACY[i] != part) i++;
         if (i == 6) return false;
         ModelPart m = MODERN[i];
-        pose.translate(m.x * scale, m.y * scale, m.z * scale);
+        pose.translate(sideways(i, m.x, ownX) * scale, m.y * scale, m.z * scale);
         if (m.xRot != 0 || m.yRot != 0 || m.zRot != 0) pose.mulPose(new Quaternionf().rotationZYX(m.zRot, m.yRot, m.xRot));
         if (m.xScale != 1.0F || m.yScale != 1.0F || m.zScale != 1.0F) pose.scale(m.xScale, m.yScale, m.zScale);
         if (slim && (i == 2 || i == 3)) {
@@ -87,5 +89,14 @@ public final class LegacyArmorPose {
             pose.translate(-edge, 0.0F, 0.0F);
         }
         return true;
+    }
+
+    /**
+     * The sideways place of part {@code i}. The legacy pose set it for the arms only; head, body and legs stayed where the model had put them. Armor
+     * models whose leg part is an empty anchor in the middle, with the leg or boot boxes hung 1.9 to its side, got the wearer's 1.9 on top.
+     * A model that copied the wearer's place already is not moved a second time.
+     */
+    static float sideways(int i, float modernX, float ownX) {
+        return i == 2 || i == 3 || Math.abs(ownX - modernX) < 1.0E-3F ? modernX : modernX + (ownX - CLASSIC_X[i]);
     }
 }

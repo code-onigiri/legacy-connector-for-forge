@@ -693,7 +693,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
     private static JsonObject model(Block b, String[] faces) {
         JsonObject model = new JsonObject();
         JsonObject tex = new JsonObject();
-        if (b.getRenderType() == 22 || b.getRenderType() == -1 || dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.drawnByNobody(b.getRenderType())
+        if (b.getRenderType() == 22 || b.getRenderType() == -1 || dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockCore.drawnByNobody(b.getRenderType())
                 || noSides(b)) {
             // 22: chest; -1: not drawn as a block at all (a TileEntitySpecialRenderer draws it, e.g. BiblioCraft); a standard
             // block that draws none of its sides is the same (Witchery's oven, distillery, candelabra: TESR models).
@@ -844,9 +844,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         return false;
     }
 
-    /** Cube (0), stairs (10), pillar (31) and quartz (39): render types whose item is the block's own static model. */
-    private static boolean staticBlockShape(int renderType) {
-        return renderType == 0 || renderType == 10 || renderType == 31 || renderType == 39;
+    /** The vanilla render types RenderBlocks.renderItemIn3d lists (cube, stairs, piston, pillar, quartz...): their item is the block's own static model. */
+    static boolean staticBlockShape(int renderType) {
+        // the vanilla types only (41 is the last one): a mod's own type is drawn by its rendering handler
+        return renderType >= 0 && renderType <= 41 && legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.renderItemIn3d(renderType);
     }
 
     /** Whether the item's Forge IItemRenderer draws a 3D block in slots (INVENTORY_BLOCK); false without a renderer. */
@@ -923,7 +924,9 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             // flat sprites several times the size of a block in the hand)
             // the same for pillars, quartz and stairs: a mod pillar's side icon changes with the axis bits of the damage, which made its item
             // look like one with damage-dependent icons and drew it flat (Advanced Lightsabers' activated forcestone)
-            boolean cubeItem = item instanceof ItemBlock cb && staticBlockShape(cb.mcc$block().getRenderType()) && inventory3d(cb.mcc$block());
+            // and for pistons, whose faces turn with the damage's facing bits (a mod piston's item was one flat side texture, #669): every
+            // vanilla type renderItemIn3d lists is drawn as the block
+            boolean cubeItem = item instanceof ItemBlock cb && staticBlockShape(cb.mcc$block().getRenderType());
             if (legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.mcc$hasRenderer(item) || (stackIcons(item) && !cubeItem)) {
                 // Forge IItemRenderer, or icons that depend on the stack's NBT (TConstruct tools, Forestry saplings, BuildCraft
                 // gates: their damage-based icons are empty): LegacyItemRenderer draws it (item/generated transforms).
@@ -953,8 +956,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 JsonObject tex = new JsonObject();
                 tex.addProperty("particle", iconName(ib.mcc$block(), 1, item.getMetadata(meta) & 15));
                 model.add("textures", tex);
-            } else if (item instanceof ItemBlock ib && ib.mcc$block().getRenderType() == -1) {
-                // 1.7.10 drew blocks without a block model as their 2D icon.
+            } else if (item instanceof ItemBlock ib && (ib.mcc$block().getRenderType() == -1
+                    || ib.mcc$block().getRenderType() < -1 && dev.modding.legacyconnector.v1_7_10.adapter.LegacyBlockCore.drawnByNobody(ib.mcc$block().getRenderType()))) {
+                // 1.7.10 drew blocks without a block model as their 2D icon (renderItemIn3d is false for -1 and for any other negative
+                // type without a rendering handler).
                 model.addProperty("parent", "minecraft:item/generated");
                 JsonObject tex = new JsonObject();
                 tex.addProperty("layer0", icon != null ? nameOf(icon) : iconName(ib.mcc$block(), 1, item.getMetadata(meta) & 15));
@@ -977,7 +982,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             } else if (item instanceof ItemBlock ib && (icon == null || ib.mcc$block().getItemIconName() == null)) {
                 Block block = ib.mcc$block();
                 ResourceLocation bid = BuiltInRegistries.BLOCK.getKey(block.mcc$modern);
-                int blockMeta = item.getMetadata(meta) & 15;
+                int blockMeta = legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$itemMeta(block.getRenderType(), item.getMetadata(meta) & 15);
                 model.addProperty("parent", blockModel(bid.getNamespace() + ":block/" + bid.getPath() + "_m" + blockMeta));
                 // 1.7.10's slot view of a cube showed its south face on the left and its east face on the right (RenderItem: rotate 210
                 // about x, then 45 and -90 about y); minecraft:block/block turns the cube the other way (north/east visible), which hid

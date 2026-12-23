@@ -55,7 +55,7 @@ final class RiskyMods {
         if (errors == 0 && stubs < STUB_LIMIT) return null;
         List<String> symbols = new ArrayList<>();
         if (errors > 0) {
-            for (Map<String, ?> m : List.of(links.missingRequiredLibClasses, links.missingClasses, links.missingShimMembers, links.missingLibraryMembers)) {
+            for (Map<String, ?> m : List.of(links.missingRequiredLibClasses, links.missingClasses, links.missingShimMembers, links.missingLibraryMembers, links.missingLwjglClasses)) {
                 for (String k : m.keySet()) if (symbols.size() < 2) symbols.add(shorten(k));
             }
         } else {

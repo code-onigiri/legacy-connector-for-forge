@@ -184,6 +184,8 @@ public class BiomeDecorator {
             ores.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Pre(world, rand, cx, cz));
             ores.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Post(world, rand, cx, cz));
         }
+        // the modern biome makes these; mods generate theirs from the events (Botania's flowers on FLOWERS)
+        if (!own) decorations(world, rand, cx, cz, "SAND", "CLAY", "SAND_PASS2");
         int trees = treesPerChunk;
         if (rand.nextInt(10) == 0) trees++;
         if (trees > 0 && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.decorate(world, rand, cx, cz,
@@ -202,6 +204,7 @@ public class BiomeDecorator {
                 }
             }
         }
+        if (!own) decorations(world, rand, cx, cz, "BIG_SHROOM", "FLOWERS");
         if (grassPerChunk > 0 && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.decorate(world, rand, cx, cz,
                 legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.GRASS)) {
             for (int i = 0; i < grassPerChunk; i++) {
@@ -215,6 +218,7 @@ public class BiomeDecorator {
             }
         }
         if (own) smallFeatures(world, rand, cx, cz, biome);
+        else decorations(world, rand, cx, cz, "DEAD_BUSH", "LILYPAD", "SHROOM", "REED", "PUMPKIN", "CACTUS", "LAKE");
         bus.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Post(world, rand, cx, cz));
     }
 
@@ -228,6 +232,10 @@ public class BiomeDecorator {
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+    }
+
+    private void decorations(World w, Random r, int cx, int cz, String... types) {
+        for (String type : types) decorates(w, r, cx, cz, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.valueOf(type));
     }
 
     private boolean decorates(World w, Random r, int cx, int cz, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType t) {

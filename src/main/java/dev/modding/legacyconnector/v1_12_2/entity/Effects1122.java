@@ -24,9 +24,11 @@ public final class Effects1122 {
 
     private Effects1122() {}
 
-    /** A potion was registered: makes and registers its modern effect (vanilla potions are the modern ones already). */
+
+
     public static void register(Potion potion) {
         if (potion == null || potion.getRegistryName() == null || EFFECTS.containsKey(potion)) return;
+
         var name = potion.getRegistryName();
         if ("minecraft".equals(name.getNamespace())) return;
         try {
@@ -100,7 +102,7 @@ public final class Effects1122 {
 
     /**
      * Whose attribute map is whose: the modern effect is told only the map when its attribute changes are added or removed, a 1.12 potion
-     * the entity. NeoForge posts {@code MobEffectEvent.Added}, {@code Expired} and {@code Remove} with the entity just before the game
+     * the entity. Forge posts {@code MobEffectEvent.Added}, {@code Expired} and {@code Remove} with the entity just before the game
      * adds or removes an effect's changes, so those record the owner (weakly: the map belongs to the entity).
      */
     private static final java.util.Map<net.minecraft.world.entity.ai.attributes.AttributeMap, java.lang.ref.WeakReference<net.minecraft.world.entity.LivingEntity>> OWNERS =

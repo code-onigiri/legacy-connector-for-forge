@@ -378,13 +378,10 @@ public class ChunkGeneratorOverworld implements IChunkGenerator {
     public void recreateStructures(Chunk chunkIn, int x, int z) {
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger FAILURES = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Generation must never throw: a failure is logged (throttled) and the chunk keeps what was made. */
     static void mcc$failed(String what, int x, int z, Throwable e) {
-        int n = FAILURES.incrementAndGet();
-        if (n <= 3 || n % 500 == 0) {
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").error("1.12.2 chunk generator {} failed at chunk {},{} ({} failures so far)", what, x, z, n, e);
-        }
+        dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen"),
+                "1.12.2 chunk generator " + what, null, "chunk " + x + "," + z, e);
     }
 }

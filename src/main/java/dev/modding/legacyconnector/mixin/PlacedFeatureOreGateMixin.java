@@ -10,14 +10,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Vanilla ore features ask the legacy ore event first (see {@code VanillaOreGate}, {@code VanillaOreGate1122}). */
+/**
+ * Vanilla ore features ask the legacy ore event first (see {@code VanillaOreGate}, {@code VanillaOreGate1122}), monster rooms and the top layer freeze
+ * the population event of their kind ({@code DeniedKinds}).
+ */
 @Mixin(PlacedFeature.class)
 public abstract class PlacedFeatureOreGateMixin {
     @Inject(method = "placeWithBiomeCheck", at = @At("HEAD"), cancellable = true)
     private void legacyconnector$oreGate(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin,
             CallbackInfoReturnable<Boolean> cir) {
         if (!dev.modding.legacyconnector.v1_7_10.bridge.VanillaOreGate.allow((PlacedFeature) (Object) this, level, random, origin)
-                || !dev.modding.legacyconnector.v1_12_2.bridge.VanillaOreGate1122.allow((PlacedFeature) (Object) this, level, random, origin)) {
+                || !dev.modding.legacyconnector.v1_12_2.bridge.VanillaOreGate1122.allow((PlacedFeature) (Object) this, level, random, origin)
+                || !dev.modding.legacyconnector.core.worldgen.DeniedKinds.allow((PlacedFeature) (Object) this, level, origin)) {
             cir.setReturnValue(false);
         }
     }

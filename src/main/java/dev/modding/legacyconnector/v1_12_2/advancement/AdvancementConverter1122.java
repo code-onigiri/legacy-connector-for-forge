@@ -24,6 +24,14 @@ public final class AdvancementConverter1122 {
 
     private AdvancementConverter1122() {}
 
+    /**
+     * Whether a criterion of this trigger becomes {@link #LEGACY_TRIGGER} (the legacy trigger's own instances and listeners decide it): every trigger of a
+     * mod, and vanilla's inventory_changed (1.12 predicates of Forge and mods' items run their own deserializers).
+     */
+    public static boolean wrapsLegacy(String trigger) {
+        return trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:");
+    }
+
     /** Registry knowledge of the running game. Every method returns null (or an empty list) for what does not exist. */
     public interface Resolver {
         /** Modern item ids of a 1.12 item: the one subtype of {@code data}, or all subtypes when {@code data} is null or the wildcard. */
@@ -137,7 +145,7 @@ public final class AdvancementConverter1122 {
         }
 
         /**
-         * A tab background: a vanilla texture named the 1.12 way ({@code minecraft:textures/blocks/planks_oak.png}) as 1.21.1 names it
+         * A tab background: a vanilla texture named the 1.12 way ({@code minecraft:textures/blocks/planks_oak.png}) as 1.20.1 names it
          * ({@code minecraft:textures/block/oak_planks.png}); the tab otherwise showed the missing texture. A mod's own texture keeps its path.
          */
         static String background(String id) {
@@ -179,7 +187,7 @@ public final class AdvancementConverter1122 {
             JsonObject cond = c.has("conditions") ? c.getAsJsonObject("conditions") : new JsonObject();
             // Vanilla 1.12 inventory criteria can contain Forge/custom item predicates and NBT.
             // Run their original deserializers on native inventory changes instead of widening them.
-            if (trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:")) {
+            if (wrapsLegacy(trigger)) {
                 JsonObject wrapped = new JsonObject();
                 wrapped.addProperty("trigger", trigger);
                 wrapped.add("conditions", cond);
@@ -573,7 +581,7 @@ public final class AdvancementConverter1122 {
 
         JsonObject damage(JsonObject d) {
             JsonObject o = new JsonObject();
-            // 1.21's names: under 1.12's ("dealt", "taken") the limits were ignored and every hit met them
+            // 1.20.1's names: under 1.12's ("dealt", "taken") the limits were ignored and every hit met them
             if (d.has("blocked")) o.add("blocked", d.get("blocked"));
             if (d.has("dealt")) o.add("dealt_damage", d.get("dealt"));
             if (d.has("taken")) o.add("taken_damage", d.get("taken"));

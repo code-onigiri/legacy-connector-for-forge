@@ -48,4 +48,22 @@ public class PositionedSoundRecord extends PositionedSound {
         this.repeatDelay = repeatDelayIn;
         this.attenuationType = attenuationTypeIn;
     }
+
+    // ------------------------------------------------------------------ 1.8: sounds by the event name
+
+    public PositionedSoundRecord(ResourceLocation sound, float volume, float pitch, float x, float y, float z) {
+        this(sound, SoundCategory.BLOCKS, volume, pitch, false, 0, ISound.AttenuationType.LINEAR, x, y, z);
+    }
+
+    public static PositionedSoundRecord create(ResourceLocation sound, float pitch) {
+        return new PositionedSoundRecord(sound, SoundCategory.MASTER, 0.25F, pitch, false, 0, ISound.AttenuationType.NONE, 0.0F, 0.0F, 0.0F);
+    }
+
+    public static PositionedSoundRecord create(ResourceLocation sound) {
+        return new PositionedSoundRecord(sound, SoundCategory.MUSIC, 1.0F, 1.0F, false, 0, ISound.AttenuationType.NONE, 0.0F, 0.0F, 0.0F);
+    }
+
+    public static PositionedSoundRecord create(ResourceLocation sound, float x, float y, float z) {
+        return new PositionedSoundRecord(sound, SoundCategory.RECORDS, 4.0F, 1.0F, false, 0, ISound.AttenuationType.LINEAR, x, y, z);
+    }
 }

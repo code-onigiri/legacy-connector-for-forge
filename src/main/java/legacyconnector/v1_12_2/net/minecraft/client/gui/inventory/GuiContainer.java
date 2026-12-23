@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 import legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderHelper;
 import legacyconnector.v1_12_2.net.minecraft.inventory.ClickType;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Container;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Slot;
@@ -111,6 +113,15 @@ public abstract class GuiContainer extends GuiScreen {
         hoveredSlot = mcc$host == null ? null : mcc$host.mcc$hoveredSlot();
         if (mcc$host != null) mcc$host.mcc$renderContainer(mouseX, mouseY, partialTicks);
         else super.drawScreen(mouseX, mouseY, partialTicks);
+        // vanilla called this after the background and again between the slots and the foreground layer, at the container's corner: mods' mixins draw
+        // at the second one (here the container is complete by then)
+        boolean lighting = dev.modding.legacyconnector.v1_7_10.client.RenderContext.isLightingEnabled();
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) guiLeft, (float) guiTop, 0.0F);
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.popMatrix();
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.setLighting(lighting);
     }
 
     /** The tooltip of the stack under the mouse when nothing is carried. */
@@ -273,6 +284,33 @@ public abstract class GuiContainer extends GuiScreen {
     /** The GUI's drawSlot, for the hosting screen. */
     public final void mcc$drawSlot(Slot slot) {
         drawSlot(slot);
+    }
+
+    /** The hosting screen's drag, with its kind (see {@link #dragSplittingLimit}). */
+    public void mcc$setDragSplitting(boolean active, Iterable<Slot> slots, int kind) {
+        dragSplittingLimit = kind;
+        mcc$setDragSplitting(active, slots);
+        updateDragSplitting();
+    }
+
+    /** Works out what stays on the cursor when the carried stack is split over the dragged slots ({@link #dragSplittingRemnant}). */
+    public void updateDragSplitting() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (!dragSplitting || player == null || player.containerMenu.getCarried().isEmpty()) return;
+        dragSplittingRemnant = mcc$remnant(dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(player.containerMenu.getCarried()));
+    }
+
+    private int mcc$remnant(ItemStack carried) {
+        if (dragSplittingLimit == 2) return carried.getMaxStackSize(); // creative's middle button fills every slot from nothing
+        int left = carried.getCount();
+        for (Slot slot : dragSplittingSlots) {
+            ItemStack share = carried.copy();
+            int before = slot.getStack().isEmpty() ? 0 : slot.getStack().getCount();
+            Container.computeStackSize(dragSplittingSlots, dragSplittingLimit, share, before);
+            int after = Math.min(share.getCount(), Math.min(share.getMaxStackSize(), slot.getItemStackLimit(share)));
+            left -= after - before;
+        }
+        return left;
     }
 
     public void mcc$setDragSplitting(boolean active, Iterable<Slot> slots) {

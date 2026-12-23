@@ -29,6 +29,10 @@ import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidUtil;
  * Baked with no fluid, the item's stacks show the fluid they hold (each fluid's model baked once).
  */
 public final class ModelDynBucket implements IModel {
+    /** 1.11.2's model location of the dynamic bucket ("forge:dynbucket#inventory"), which mods gave their fluid buckets. */
+    public static final legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation LOCATION =
+            new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation(
+                    new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("forge", "dynbucket"), "inventory");
     public static final IModel MODEL = new ModelDynBucket();
 
     private static final float NORTH_Z_COVER = 7.496F / 16.0F;

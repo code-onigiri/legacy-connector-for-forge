@@ -54,7 +54,7 @@ final class LegacySpawnData {
 
     private static net.minecraft.world.entity.Entity ownerOf(Entity legacy) {
         Entity o = null;
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) o = a.shootingEntity;
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) o = legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$get$shootingEntity(a);
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball f) o = f.shootingEntity;
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) o = t.getThrower();
         else if (legacy instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.registry.IThrowableEntity t) o = t.getThrower(); // FML's spawn message named it too
@@ -66,7 +66,7 @@ final class LegacySpawnData {
         net.minecraft.world.entity.Entity modern = level.getEntity(id);
         if (modern == null) return;
         Entity owner = dev.modding.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern);
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) a.shootingEntity = owner;
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$set$shootingEntity(a, owner);
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball f) {
             if (owner instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase l) f.shootingEntity = l;
         } else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) {

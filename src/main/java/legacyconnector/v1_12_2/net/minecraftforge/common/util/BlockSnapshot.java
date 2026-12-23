@@ -73,6 +73,8 @@ public class BlockSnapshot {
         NBTTagCompound nbt = tag.getBoolean("hasTE") ? tag.getCompoundTag("tileEntity") : null;
         World world = legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.getWorld(tag.getInteger("dimension"));
         var block = legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromName(tag.getString("blockMod") + ":" + tag.getString("blockName"));
+        // a block that is gone is air, as the registry's default was
+        if (block == null) block = legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR;
         IBlockState state = block == null ? null : block.getStateFromMeta(tag.getInteger("metadata"));
         return new BlockSnapshot(world, new BlockPos(tag.getInteger("posX"), tag.getInteger("posY"), tag.getInteger("posZ")), state, nbt,
                 tag.getInteger("flag"));

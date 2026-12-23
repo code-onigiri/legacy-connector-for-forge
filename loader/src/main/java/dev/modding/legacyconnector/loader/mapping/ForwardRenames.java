@@ -62,6 +62,36 @@ public final class ForwardRenames {
         return Map.copyOf(out);
     }
 
+    /**
+     * The other way round: the name {@code source} had for a class of the hosting version. When several stages renamed it, the name of the table closest to the
+     * source counts ({@code BufferBuilder} was {@code VertexBuffer} in 1.10.2 and {@code WorldRenderer} in 1.8.9).
+     */
+    public static Map<String, String> oldNames(LegacyVersion source) {
+        Map<String, String> out = new HashMap<>();
+        java.util.List<String> ids = new java.util.ArrayList<>(source.forwardTableIds());
+        java.util.Collections.reverse(ids);
+        for (String id : ids) {
+            Map<String, String> inverse = new HashMap<>();
+            readTable("legacyconnector/forward/" + id + "/class-renames.tsv").forEach((old, now) -> {
+                // Minecraft's own classes only: Forge's IPerspectiveAwareModel became part of IBakedModel, which existed before
+                if (!old.startsWith("net/minecraft/") || !now.startsWith("net/minecraft/")) return;
+                inverse.merge(now, old, (a, b) -> now); // two old classes that became one: no single old name, 1.12.2's stays
+            });
+            inverse.forEach(out::putIfAbsent);
+        }
+        out.entrySet().removeIf(e -> e.getKey().equals(e.getValue()));
+        return out;
+    }
+
+    /** The methods 1.12 gave a new SRG id although nothing else about them changed: new id to old id ({@code forward/<stage>/coremod-methods.tsv}). */
+    public static Map<String, String> oldMethodIds(LegacyVersion source) {
+        Map<String, String> out = new HashMap<>();
+        for (String id : source.forwardTableIds()) {
+            readTable("legacyconnector/forward/" + id + "/coremod-methods.tsv").forEach((old, now) -> out.put(now, old));
+        }
+        return out;
+    }
+
     public static synchronized Map<String, String> forVersion(LegacyVersion version) {
         return CACHE.computeIfAbsent(version, v -> {
             Map<String, String> out = new HashMap<>();

@@ -31,23 +31,29 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem() : null;
         try {
             TileEntityRendererChestHelper.instance.renderChest(block, view.getItemDamage(), 0.0F);
         } catch (RuntimeException | LinkageError e) {
             // keep the inventory usable if a legacy renderer breaks
         } finally {
+            if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             RenderContext.end();
         }
     }
 
     /** A chest drawn by legacy code through {@code RenderBlocks.renderBlockAsItem}, in the unit cube of the current legacy matrix. */
     public static void renderInContext(Block block, int meta, float brightness) {
-        if (TileEntityRendererChestHelper.instance.getClass() != TileEntityRendererChestHelper.class) {
-            TileEntityRendererChestHelper.instance.renderChest(block, meta, brightness);
-            return;
-        }
+        TileEntityRendererChestHelper.instance.renderChest(block, meta, brightness);
+    }
+
+    /**
+     * 1.7.10's own chest helper ({@link TileEntityRendererChestHelper#renderChest}, 1.6.4's ChestItemRenderHelper): entity renderers call it
+     * for a falling or carried chest (an air-dropped crate), and a mod's helper hands it the blocks it does not know.
+     */
+    public static void renderDefault(Block block) {
         PoseStack pose = RenderContext.pose();
-        if (pose == null) return;
+        if (pose == null || block == null) return;
         pose.pushPose();
         // the legacy chest without a world faced south; the modern block state's default faces north
         pose.translate(0.5, 0.5, 0.5);

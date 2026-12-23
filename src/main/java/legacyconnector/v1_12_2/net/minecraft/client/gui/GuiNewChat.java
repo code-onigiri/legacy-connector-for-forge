@@ -89,8 +89,31 @@ public class GuiNewChat extends Gui {
         chat().scrollChat(amount);
     }
 
+    /** Whether a chat screen is open: the game's own, or a mod's chat screen (a {@link GuiChat} subclass shown as a legacy screen). */
     public boolean getChatOpen() {
-        return net.minecraft.client.Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.ChatScreen;
+        var screen = net.minecraft.client.Minecraft.getInstance().screen;
+        return screen instanceof net.minecraft.client.gui.screens.ChatScreen || mcc$legacyChatOpen();
+    }
+
+    /** Whether the open screen is a mod's own chat screen (the modern chat then shows its history and answers clicks, as for the game's). */
+    public static boolean mcc$legacyChatOpen() {
+        return net.minecraft.client.Minecraft.getInstance().screen instanceof dev.modding.legacyconnector.v1_12_2.client.LegacyScreen1122 ls
+                && ls.legacy() instanceof GuiChat;
+    }
+
+    /**
+     * The chat component under the mouse, in the window's pixels from the bottom left (1.12's {@code Mouse.getX()/getY()}), or null: only
+     * while the chat is open, as in 1.12.
+     */
+    public ITextComponent getChatComponent(int mouseX, int mouseY) {
+        if (!getChatOpen()) return null;
+        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        if (window.getWidth() <= 0 || window.getHeight() <= 0) return null;
+        double x = mouseX * (double) window.getGuiScaledWidth() / window.getWidth();
+        double y = (window.getHeight() - 1 - mouseY) * (double) window.getGuiScaledHeight() / window.getHeight();
+        var style = chat().getClickedComponentStyleAt(x, y);
+        if (style == null || style.isEmpty()) return null;
+        return dev.modding.legacyconnector.v1_12_2.client.Fields1122.legacy(net.minecraft.network.chat.Component.literal("").withStyle(style));
     }
 
     public int getChatWidth() {

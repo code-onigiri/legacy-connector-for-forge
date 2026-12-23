@@ -8,6 +8,12 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 public class BiomeForest extends Biome {
     protected final Type type;
 
+    /** 1.8's {@code BiomeGenForest(int id, int type)}: 0 forest, 1 flower forest, 2 birch, 3 roofed. */
+    public BiomeForest(int id, int type) {
+        this(type == 1 ? Type.FLOWER : type == 2 ? Type.BIRCH : type == 3 ? Type.ROOFED : Type.NORMAL, new BiomeProperties("Unnamed"));
+        mcc$claim(id);
+    }
+
     public BiomeForest(Type typeIn, BiomeProperties properties) {
         super(properties);
         this.type = typeIn == null ? Type.NORMAL : typeIn;

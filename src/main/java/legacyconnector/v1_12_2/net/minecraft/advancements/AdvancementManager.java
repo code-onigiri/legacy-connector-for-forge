@@ -5,6 +5,16 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 /** The server's advancements: a view over the modern server advancement manager. */
 public class AdvancementManager {
     public static final AdvancementManager INSTANCE = new AdvancementManager();
+    /** 1.12's Gson of advancement files: builders, text components and their styles, enums by lower-case name. */
+    public static final com.google.gson.Gson GSON = new com.google.gson.GsonBuilder()
+            .registerTypeHierarchyAdapter(Advancement.Builder.class, (com.google.gson.JsonDeserializer<Advancement.Builder>) (json, type, context) ->
+                    Advancement.Builder.deserialize(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getJsonObject(json, "advancement"), context))
+            .registerTypeHierarchyAdapter(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent.class,
+                    new legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent.Serializer())
+            .registerTypeHierarchyAdapter(legacyconnector.v1_12_2.net.minecraft.util.text.Style.class,
+                    new legacyconnector.v1_12_2.net.minecraft.util.text.Style.Serializer())
+            .registerTypeAdapterFactory(new legacyconnector.v1_12_2.net.minecraft.util.EnumTypeAdapterFactory())
+            .create();
 
     /**
      * What mods reach by reflection to reload the advancement list (Animania adds its own in WorldEvent.Load: it empties the list, reads

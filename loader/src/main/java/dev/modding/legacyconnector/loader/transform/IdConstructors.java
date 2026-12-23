@@ -30,8 +30,31 @@ import org.objectweb.asm.tree.VarInsnNode;
  * </ul>
  * Done by spilling the arguments to fresh locals inside one basic block, like {@code ShimLinker.adaptConstructor}.
  */
-final class IdConstructors {
+public final class IdConstructors {
     private IdConstructors() {}
+
+    /**
+     * The super call of a synthesized class's constructor: a vanilla class the shim lacks ({@code ItemFirework(int id)}) is extended by mods whose
+     * {@code super(id)} ends there, so the id has to be claimed there, like {@link #adapt} does in a mod class that extends a shim class directly. An item
+     * without its id was in no table and never registered: recipes for it gave a stand-in stack. The code expects the receiver on the stack and the
+     * arguments from local 1 on.
+     *
+     * @return the instructions, or null when {@code sup} has no id constructor of these arguments
+     */
+    public static InsnList superCall(String sup, String desc, Hierarchy h) {
+        if (h.version() == null || h.version().forward() == null) return null;
+        Type[] args = Type.getArgumentTypes(desc);
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", desc, null, null);
+        int slot = 1;
+        for (Type t : args) {
+            m.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
+            slot += t.getSize();
+        }
+        m.maxLocals = slot;
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESPECIAL, sup, "<init>", desc, false);
+        m.instructions.add(call);
+        return adapt(m, call, args, h, new LinkReport(), sup) == null ? null : m.instructions;
+    }
 
     /** One target parameter: the argument it takes (-1 = default value) and the facade call that converts it. */
     private record Param(int arg, MethodInsnNode convert, String cast) {

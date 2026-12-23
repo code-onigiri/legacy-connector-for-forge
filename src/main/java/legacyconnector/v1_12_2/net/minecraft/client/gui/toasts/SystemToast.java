@@ -21,6 +21,21 @@ public class SystemToast implements IToast {
     private long firstDrawTime;
     private boolean newDisplay;
 
+    /** A modern system toast this one stands for (it entered a mod's own toast stack, {@link GuiToast#mcc$install}), or null. */
+    private Object mcc$wrapped;
+
+    /** A modern system toast (a world or pack message) as this class, drawn as itself. */
+    public static SystemToast mcc$wrap(Object modern) {
+        SystemToast t = new SystemToast(Type.TUTORIAL_HINT, null, null);
+        t.mcc$wrapped = modern;
+        return t;
+    }
+
+    /** The modern toast a wrapped one stands for, or null. */
+    public Object mcc$wrapped() {
+        return mcc$wrapped;
+    }
+
     public SystemToast(Type typeIn, ITextComponent titleComponent, ITextComponent subtitleComponent) {
         this.type = typeIn;
         this.modern = new Framed(this, typeIn, title(titleComponent), subtitle(subtitleComponent));
@@ -57,6 +72,7 @@ public class SystemToast implements IToast {
 
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
+        if (mcc$wrapped != null) return dev.modding.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(mcc$wrapped, delta);
         var gui = RenderContext.gui();
         if (gui == null) return delta - modern.shownAt < Framed.DISPLAY_MS ? Visibility.SHOW : Visibility.HIDE;
         return modern.drawFrame(gui, delta) ? Visibility.SHOW : Visibility.HIDE;
@@ -70,7 +86,7 @@ public class SystemToast implements IToast {
 
     @Override
     public Type getType() {
-        return type;
+        return mcc$wrapped != null ? null : type;
     }
 
     /** Shows a system toast of this kind, or updates the one showing. */

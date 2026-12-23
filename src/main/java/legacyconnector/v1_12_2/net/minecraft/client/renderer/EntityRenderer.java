@@ -15,6 +15,8 @@ import dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122;
  */
 public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
     // 1.12's fog and boss-sky state (mods read and set them by reflection; the modern renderer keeps its own)
+    /** The third-person camera distance of the last frame: 4 blocks, which 1.12.2 never changed (the modern camera uses 4 too). */
+    private float thirdPersonDistancePrev = 4.0F;
     private float bossColorModifier;
     private float bossColorModifierPrev;
     private boolean cloudFog;
@@ -165,7 +167,12 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     public void updateCameraAndRender(float partialTicks, long nanoTime) {
     }
 
+    /**
+     * Draws the world from the render view entity into the bound framebuffer. The game draws its own view itself, so a mod calls this
+     * for a second view (a camera monitor, a mirror): {@code SecondWorldView.renderWorld}, which leaves the main view as it was.
+     */
     public void renderWorld(float partialTicks, long finishTimeNano) {
+        dev.modding.legacyconnector.v1_12_2.client.SecondView1122.renderWorld(partialTicks);
     }
 
     /** The totem-of-undying style item pop-up. */
@@ -185,8 +192,9 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
         GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
     }
 
-    /** The GUI projection: screens and HUD overlays already draw in the modern GUI pass. */
+    /** The GUI's matrices again: HUD code calls it after drawing with a scale or a projection of its own (screens and overlays start with them). */
     public void setupOverlayRendering() {
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.mcc$setupOverlay();
     }
 
     /** The fog colour {@link #setupFogColor} turned black, put back by {@code setupFogColor(false)}. */

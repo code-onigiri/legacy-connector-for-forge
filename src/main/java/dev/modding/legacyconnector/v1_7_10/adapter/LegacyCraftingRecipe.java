@@ -102,8 +102,8 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
         try {
             var extra = r.mcc$remainingItems(view(input));
             if (extra == null) return left;
-            for (int i = 0; i < Math.min(extra.length, left.size()); i++) {
-                if (extra[i] == null) continue;
+            for (int i = 0; i < left.size(); i++) {
+                if (i >= extra.length || extra[i] == null) continue;
                 ItemStack modern = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(extra[i]);
                 if (!modern.isEmpty()) left.set(i, modern.copy());
             }

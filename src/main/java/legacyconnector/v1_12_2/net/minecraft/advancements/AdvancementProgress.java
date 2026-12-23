@@ -16,6 +16,20 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
         return progress;
     }
 
+    /** 1.12's field {@code criteria}: the progress of each criterion by name (a view; the modern progress keeps them). */
+    public static java.util.Map<String, CriterionProgress> mcc$get$criteria(AdvancementProgress p) {
+        java.util.Map<String, CriterionProgress> out = new java.util.LinkedHashMap<>();
+        ((dev.modding.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$criteria()
+                .forEach((name, c) -> out.put(name, new CriterionProgress(c)));
+        return out;
+    }
+
+    /** 1.12's field {@code requirements}: groups of criterion names, one of each group needed. */
+    public static String[][] mcc$get$requirements(AdvancementProgress p) {
+        String[][] requirements = ((dev.modding.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$requirements();
+        return requirements == null ? new String[0][] : requirements;
+    }
+
     public boolean isDone() {
         return progress.isDone();
     }
@@ -53,6 +67,12 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
     public CriterionProgress getCriterionProgress(String criterionIn) {
         var c = progress.getCriterion(criterionIn);
         return c == null ? null : new CriterionProgress(c);
+    }
+
+    /** When the first criterion was met, or null while none is. */
+    public java.util.Date getFirstProgressDate() {
+        var first = progress.getFirstProgressDate();
+        return first;
     }
 
     @Override

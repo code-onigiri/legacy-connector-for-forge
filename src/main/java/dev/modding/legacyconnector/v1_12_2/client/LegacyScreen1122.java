@@ -32,10 +32,30 @@ public class LegacyScreen1122 extends Screen implements ScreenGuard.Host {
         if (!failed) failed = !ScreenGuard.run(this, code);
     }
 
+    /** initGui is not entered again from inside itself (a resize the init caused rebuilds the screen, #470). */
+    private final ReentryGuard initGuard = new ReentryGuard();
+
     @Override
     protected void init() {
+        if (initGuard.running()) return;
         failed = false;
-        guard(() -> legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height));
+        initGuard.run(() -> guard(() -> {
+            if (resizing) legacy.onResize(Minecraft.getMinecraft(), width, height);
+            else legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
+        }));
+    }
+
+    /** The window changed its size: 1.12 called {@code onResize} then, whose base sets the screen up again (a mod keeps its typed text or page there). */
+    private boolean resizing;
+
+    @Override
+    public void resize(net.minecraft.client.Minecraft minecraft, int width, int height) {
+        resizing = true;
+        try {
+            super.resize(minecraft, width, height);
+        } finally {
+            resizing = false;
+        }
     }
 
     @Override
@@ -62,25 +82,25 @@ public class LegacyScreen1122 extends Screen implements ScreenGuard.Host {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         keys.flush(legacy);
-        guard(() -> legacy.mcc$mouseClicked((int) x, (int) y, button));
+        guard(() -> legacy.mcc$input.event(() -> legacy.mcc$mouseClicked((int) x, (int) y, button)));
         return true;
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        guard(() -> legacy.mcc$mouseReleased((int) x, (int) y, button));
+        guard(() -> legacy.mcc$input.event(() -> legacy.mcc$mouseReleased((int) x, (int) y, button)));
         return true;
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        guard(() -> legacy.mcc$mouseMoved((int) x, (int) y));
+        guard(() -> legacy.mcc$input.event(() -> legacy.mcc$mouseMoved((int) x, (int) y)));
         super.mouseMoved(x, y);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        guard(() -> legacy.mcc$mouseDragged((int) x, (int) y));
+        guard(() -> legacy.mcc$input.event(() -> legacy.mcc$mouseDragged((int) x, (int) y)));
         return true;
     }
 
@@ -117,7 +137,7 @@ public class LegacyScreen1122 extends Screen implements ScreenGuard.Host {
     public void tick() {
         guard(() -> {
             keys.flush(legacy);
-            legacy.updateScreen();
+            legacy.mcc$tick(() -> net.minecraft.client.Minecraft.getInstance().screen);
         });
     }
 

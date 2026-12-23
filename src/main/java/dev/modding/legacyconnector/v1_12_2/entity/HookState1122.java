@@ -101,8 +101,13 @@ final class HookState1122 {
 
     /** Whether the legacy class places its passengers itself (updatePassenger or getMountedYOffset changed). */
     static boolean customRider(Entity legacy) {
-        Class<?> c = legacy.getClass();
-        return Hosts1122.overrides(c, "updatePassenger", Entity.class) || Hosts1122.overrides(c, "getMountedYOffset");
+        return customRider(legacy.getClass());
+    }
+
+    /** 1.8's vehicles override {@code updateRiderPosition}, the ones after it {@code updatePassenger}. */
+    static boolean customRider(Class<?> c) {
+        return Hosts1122.overrides(c, "updatePassenger", Entity.class) || Hosts1122.overrides(c, "updateRiderPosition")
+                || Hosts1122.overrides(c, "getMountedYOffset");
     }
 
     /** Whether the legacy class interpolates the server position itself (boats and carts do). */
@@ -142,6 +147,23 @@ final class HookState1122 {
     static boolean customFallState(Entity legacy) {
         return Hosts1122.overrides(legacy.getClass(), "updateFallState", double.class, boolean.class,
                 legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class);
+    }
+
+    /**
+     * The fire an entity stands in burns it through its own {@code dealFireDamage} (fire-proof items and vehicles leave it empty); true when the mod
+     * has one and it was asked. Fire damage of an entity that burns, and of campfires, is a hit like any other.
+     */
+    static boolean ownFireDamage(Entity legacy, DamageSource source, float amount) {
+        if (!source.is(net.minecraft.world.damagesource.DamageTypes.IN_FIRE) || !Hosts1122.overrides(legacy.getClass(), "dealFireDamage", int.class)) return false;
+        legacy.mcc$dealFireDamage(Math.max(1, Math.round(amount)));
+        return true;
+    }
+
+    /** The lava an entity touches burns it through its own {@code setOnFireFromLava}; true when the mod has one and it was asked. */
+    static boolean ownLavaDamage(Entity legacy) {
+        if (legacy == null || !Hosts1122.overrides(legacy.getClass(), "setOnFireFromLava")) return false;
+        legacy.mcc$setOnFireFromLava();
+        return true;
     }
 
     static boolean customStepSound(Entity legacy) {

@@ -67,6 +67,17 @@ public class ChunkPrimer {
         data[i] = c;
     }
 
+    /** 1.8: the state at an index of the buffer ({@code x << 12 | z << 8 | y}). */
+    public IBlockState getBlockState(int index) {
+        return index < 0 || index >= data.length ? air() : at(index);
+    }
+
+    /** 1.8: sets the state at an index of the buffer ({@code x << 12 | z << 8 | y}). */
+    public void setBlockState(int index, IBlockState state) {
+        if (index < 0 || index >= data.length) return;
+        setBlockState(index >> 12, index & 255, index >> 8 & 15, state);
+    }
+
     /** The y above the highest non-air block of a column (0 when it is empty). */
     public int findGroundBlockIdx(int x, int z) {
         int base = (x << 4 | z) << 8;

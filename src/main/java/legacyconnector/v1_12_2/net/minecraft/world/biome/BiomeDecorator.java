@@ -21,6 +21,9 @@ public class BiomeDecorator {
     public int waterlilyPerChunk;
 
     public java.util.Random decorationRandom;
+    /** 1.8: the world and the random of the running decoration. */
+    public legacyconnector.v1_12_2.net.minecraft.world.World currentWorld;
+    public java.util.Random randomGenerator;
     public legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos chunkPos;
     public float extraTreeChance = 0.1F;
     public legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenFlowers flowerGen = new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenFlowers(
@@ -159,9 +162,13 @@ public class BiomeDecorator {
         try {
             chunkPos = pos;
             decorationRandom = random;
+            currentWorld = worldIn;
+            randomGenerator = random;
             genDecorations(biome, worldIn, random);
         } finally {
             decorating = false;
+            currentWorld = null;
+            randomGenerator = null;
         }
     }
 
@@ -172,6 +179,15 @@ public class BiomeDecorator {
      * dimension got no trees or plants while this was empty). Mod decorators override it and usually call it.
      */
     protected void genDecorations(Biome biomeIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn, java.util.Random random) {
+        mcc$genDecorations(biomeIn, worldIn, random);
+    }
+
+    /** 1.8: the world and the random are {@link #currentWorld} and {@link #randomGenerator}. Not through the method above, which reaches a mod's override of this one. */
+    protected void genDecorations(Biome biomeIn) {
+        mcc$genDecorations(biomeIn, currentWorld, randomGenerator);
+    }
+
+    private void mcc$genDecorations(Biome biomeIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn, java.util.Random random) {
         if (chunkPos == null || worldIn == null || biomeIn == null) return;
         var pos = chunkPos;
         var cp = new legacyconnector.v1_12_2.net.minecraft.util.math.ChunkPos(pos);

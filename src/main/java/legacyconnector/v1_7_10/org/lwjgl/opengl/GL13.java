@@ -121,19 +121,19 @@ public class GL13 extends org.lwjgl.opengl.GL13 {
 
     public static void glMultiTexCoord2f(int p0, float p1, float p2) {
         if (dev.modding.legacyconnector.client.renderoracle.RenderTrace.on) dev.modding.legacyconnector.client.renderoracle.RenderTrace.op("GL13.glMultiTexCoord2f", p0, p1, p2);
-        // not in the core profile
+        if (p0 == GL_TEXTURE0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexCoord2f(p1, p2);
     }
 
     public static void glMultiTexCoord2s(int p0, short p1, short p2) {
-        // not in the core profile
+        if (p0 == GL_TEXTURE0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexCoord2s(p1, p2);
     }
 
     public static void glMultiTexCoord2i(int p0, int p1, int p2) {
-        // not in the core profile
+        if (p0 == GL_TEXTURE0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexCoord2i(p1, p2);
     }
 
     public static void glMultiTexCoord2d(int p0, double p1, double p2) {
-        // not in the core profile
+        if (p0 == GL_TEXTURE0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexCoord2d(p1, p2);
     }
 
     public static void glMultiTexCoord2fv(int p0, java.nio.FloatBuffer p1) {

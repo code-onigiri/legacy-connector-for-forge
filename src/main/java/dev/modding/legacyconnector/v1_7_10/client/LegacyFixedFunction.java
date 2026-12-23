@@ -120,7 +120,7 @@ final class LegacyFixedFunction {
 
     /** Whether projective texture coordinates are divided per fragment here (else RenderContext divides them per vertex). */
     static boolean projectiveAvailable(boolean world) {
-        return ENABLED && program(Kind.LIT) != null && program(Kind.TEX) != null && !(world && IrisState.compatPack());
+        return ENABLED && program(Kind.LIT) != null && program(Kind.TEX) != null && !(world && IrisState.overridingShaders());
     }
 
     /**
@@ -213,7 +213,7 @@ final class LegacyFixedFunction {
     }
 
     static RenderType applySky(RenderType type, boolean alphaTest, int alphaFunc, float alphaRef, boolean fog, TexProj tex, Clip clip) {
-        if (!ENABLED || program(Kind.TEX) == null || IrisState.compatPack()) return type;
+        if (!ENABLED || program(Kind.TEX) == null || IrisState.overridingShaders()) return type;
         LegacyFog.WorldFog own = fog ? LegacyFog.worldFog() : null;
         if (own != null && Float.isNaN(own.start()) && Float.isNaN(own.end()) && Float.isNaN(own.density())) own = null;
         if (own == null && tex == null && clip == null) return type;

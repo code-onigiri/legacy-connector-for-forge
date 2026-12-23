@@ -100,10 +100,15 @@ public final class EnergyBridge1122 {
             return Stacks1122.fromModern(stack);
         }
 
+        /** What the item changes has to reach the stack itself, not a copy. */
+        private legacyconnector.v1_12_2.net.minecraft.item.ItemStack view(boolean simulate) {
+            return simulate ? view() : Stacks1122.view(stack);
+        }
+
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
             if (amount <= 0) return 0;
-            int r = Math.max(0, item.receiveEnergy(view(), amount, simulate));
+            int r = Math.max(0, item.receiveEnergy(view(simulate), amount, simulate));
             if (!simulate && r > 0) Stacks1122.flushViews();
             return r;
         }
@@ -111,7 +116,7 @@ public final class EnergyBridge1122 {
         @Override
         public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0) return 0;
-            int r = Math.max(0, item.extractEnergy(view(), amount, simulate));
+            int r = Math.max(0, item.extractEnergy(view(simulate), amount, simulate));
             if (!simulate && r > 0) Stacks1122.flushViews();
             return r;
         }

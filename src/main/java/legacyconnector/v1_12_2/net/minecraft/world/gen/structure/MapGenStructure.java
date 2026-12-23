@@ -89,7 +89,46 @@ public abstract class MapGenStructure extends MapGenBase {
         return false;
     }
 
-    public abstract BlockPos getNearestStructurePos(World worldIn, BlockPos pos, boolean findUnexplored);
+    /** 1.8: fixed positions of the structure (the strongholds'), or null. */
+    protected java.util.List<BlockPos> getCoordList() {
+        return null;
+    }
+
+    /**
+     * The nearest structure. Abstract in 1.12; in 1.8 the base class answered it: the start at the position's own chunk is tried, then the nearest
+     * of the known starts, then of {@link #getCoordList}.
+     */
+    public synchronized BlockPos getNearestStructurePos(World worldIn, BlockPos pos, boolean findUnexplored) {
+        this.world = worldIn;
+        this.initializeStructureData(worldIn);
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        setupChunkSeed(worldIn.getSeed(), this.rand, cx, cz);
+        this.recursiveGenerate(worldIn, cx, cz, 0, 0, null);
+        BlockPos nearest = null;
+        double best = Double.MAX_VALUE;
+        for (StructureStart start : new java.util.ArrayList<>(this.structureMap.values())) {
+            if (!start.isSizeableStructure() || start.getComponents().isEmpty()) continue;
+            StructureBoundingBox box = start.getComponents().get(0).getBoundingBox();
+            BlockPos center = new BlockPos(box.minX + (box.maxX - box.minX + 1) / 2, box.minY + (box.maxY - box.minY + 1) / 2, box.minZ + (box.maxZ - box.minZ + 1) / 2);
+            double d = center.distanceSq(pos);
+            if (d < best) {
+                best = d;
+                nearest = center;
+            }
+        }
+        if (nearest != null) return nearest;
+        java.util.List<BlockPos> fixed = this.getCoordList();
+        if (fixed != null) {
+            for (BlockPos p : fixed) {
+                double d = p.distanceSq(pos);
+                if (d < best) {
+                    best = d;
+                    nearest = p;
+                }
+            }
+        }
+        return nearest;
+    }
 
     protected void initializeStructureData(World worldIn) {
         if (this.structureData != null || worldIn == null) return;

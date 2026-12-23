@@ -36,10 +36,13 @@ public class StructureVillagePieces {
 
     public abstract static class Village extends StructureComponent {
         protected int field_143015_k = -1;
+        /** Whether {@link #mcc$setGroundLevel} gave the ground (a street below y 0 has a negative height, which -1 as "unset" cannot tell). */
+        private boolean mcc$groundSet;
 
         /** The ground height the component builds from (set when the village generator already placed it on the street). */
         public void mcc$setGroundLevel(int y) {
             this.field_143015_k = y;
+            this.mcc$groundSet = true;
         }
         private int villagersSpawned;
         private boolean field_143014_b;
@@ -121,7 +124,7 @@ public class StructureVillagePieces {
             // that keep their own average-ground field (Forestry's apiarist house in 1.4.7 to 1.5.2) shift their box by (average minus
             // its top plus a constant) when they first build; an average measured from the terrain here moved the building away from
             // its plot (buried it).
-            if (this.field_143015_k >= 0) return this.field_143015_k + 1;
+            if (this.mcc$groundSet) return mcc$legacyLevel(this.field_143015_k + 1);
             int total = 0;
             int count = 0;
             for (int z = this.boundingBox.minZ; z <= this.boundingBox.maxZ; ++z) {
@@ -132,7 +135,21 @@ public class StructureVillagePieces {
                     }
                 }
             }
-            return count == 0 ? -1 : total / count;
+            return count == 0 ? -1 : mcc$legacyLevel(total / count);
+        }
+
+        /**
+         * 1.7.10 buildings read a negative average ground level as "no ground here" and build nothing. Ground below y 0 (a flat world, the lowered
+         * 1.18+ terrain) is a real level there, so it is answered as 0 and the piece's heights are shifted by the difference
+         * ({@code mcc$yBias}, taken off again by {@code getYWithOffset}): the building stands on the real ground.
+         */
+        private int mcc$legacyLevel(int level) {
+            if (level >= 0) {
+                this.mcc$yBias = 0;
+                return level;
+            }
+            this.mcc$yBias = -level;
+            return 0;
         }
 
         /** The plot of a vanilla building at a path (see VanillaVillageBuildings), or null where it does not fit. */

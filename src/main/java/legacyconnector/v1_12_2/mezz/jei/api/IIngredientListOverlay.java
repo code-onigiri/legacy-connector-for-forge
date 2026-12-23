@@ -6,4 +6,9 @@ public interface IIngredientListOverlay {
     default boolean isListDisplayed() {
         return true;
     }
+
+    /** Whether the search field has the keyboard (mods leave their own key handling to it then). */
+    default boolean hasKeyboardFocus() {
+        return false;
+    }
 }

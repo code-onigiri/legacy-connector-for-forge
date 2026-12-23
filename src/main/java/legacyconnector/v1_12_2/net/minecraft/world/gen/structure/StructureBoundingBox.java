@@ -131,4 +131,9 @@ public class StructureBoundingBox {
     public NBTTagIntArray toNBTTagIntArray() {
         return new NBTTagIntArray(new int[] {minX, minY, minZ, maxX, maxY, maxZ});
     }
+
+    /** 1.8: the middle of the box. */
+    public legacyconnector.v1_12_2.net.minecraft.util.math.Vec3i getCenter() {
+        return new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(minX + (maxX - minX + 1) / 2, minY + (maxY - minY + 1) / 2, minZ + (maxZ - minZ + 1) / 2);
+    }
 }

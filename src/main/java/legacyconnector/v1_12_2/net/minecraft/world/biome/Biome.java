@@ -13,14 +13,78 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Biome> REGISTRY =
             dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.view(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES, null);
 
-    private final String biomeName;
-    private final float baseHeight;
-    private final float heightVariation;
-    private final float temperature;
-    private final float rainfall;
-    private final int waterColor;
-    private final boolean enableSnow;
-    private final boolean enableRain;
+    /**
+     * 1.11.2: the biomes the "Adventuring Time" achievement asks a player to visit (1.12 turned it into the adventuring_time advancement,
+     * with the same 36 biomes); mods compared a player's explored biomes with it. Filled with the vanilla biomes on first use (they are
+     * wrapped when the registry is first read), mods may add their own.
+     */
+    public static final java.util.Set<Biome> EXPLORATION_BIOMES_LIST = new ExplorationBiomes();
+
+    /** {@link #EXPLORATION_BIOMES_LIST}: filled once every vanilla exploration biome resolves (a named class: anonymous ones are numbered). */
+    private static final class ExplorationBiomes extends java.util.AbstractSet<Biome> {
+        private final java.util.Set<Biome> set = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private volatile boolean filled;
+
+        private java.util.Set<Biome> set() {
+            if (!filled) {
+                synchronized (this) {
+                    if (!filled) {
+                        int found = 0;
+                        for (String name : EXPLORATION_NAMES) {
+                            Biome b = REGISTRY.getObject(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+                            if (b != null) {
+                                set.add(b);
+                                found++;
+                            }
+                        }
+                        filled = found == EXPLORATION_NAMES.length;
+                    }
+                }
+            }
+            return set;
+        }
+
+        @Override
+        public java.util.Iterator<Biome> iterator() {
+            return set().iterator();
+        }
+
+        @Override
+        public int size() {
+            return set().size();
+        }
+
+        @Override
+        public boolean add(Biome biome) {
+            return set().add(biome);
+        }
+
+        @Override
+        public boolean contains(Object o) {
+            return set().contains(o);
+        }
+
+        @Override
+        public boolean remove(Object o) {
+            return set().remove(o);
+        }
+    }
+
+    /** The 1.12 registry names of the exploration biomes (read from 1.11.2's Biome class; the 1.12.2 adventuring_time advancement lists the same). */
+    private static final String[] EXPLORATION_NAMES = {"ocean", "plains", "desert", "extreme_hills", "forest", "taiga", "swampland", "river",
+            "frozen_river", "ice_flats", "ice_mountains", "mushroom_island", "mushroom_island_shore", "beaches", "desert_hills", "forest_hills",
+            "taiga_hills", "jungle", "jungle_hills", "jungle_edge", "deep_ocean", "stone_beach", "cold_beach", "birch_forest", "birch_forest_hills",
+            "roofed_forest", "taiga_cold", "taiga_cold_hills", "redwood_taiga", "redwood_taiga_hills", "extreme_hills_with_trees", "savanna",
+            "savanna_rock", "mesa", "mesa_rock", "mesa_clear_rock"};
+
+    private String biomeName;
+    private float baseHeight;
+    private float heightVariation;
+    private float temperature;
+    private float rainfall;
+    private int waterColor;
+    private boolean enableSnow;
+    private boolean enableRain;
     public IBlockState topBlock;
     public IBlockState fillerBlock;
     public BiomeDecorator decorator;
@@ -60,6 +124,135 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
+    }
+
+    /** 1.8's {@code BiomeGenBase(int id)}: the biome starts unnamed and the mod's setters fill it in (the numeric id is not kept: registration is by name). */
+    public Biome(int id) {
+        this(id, true);
+    }
+
+    /** 1.8's constructor claimed the numeric id ({@code biomeList[id] = this}); getBiomeForId and getIdForBiome answer it. */
+    public Biome(int id, boolean register) {
+        this(new BiomeProperties("Unnamed"));
+        this.mcc$owner18 = legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId();
+        if (register) mcc$claim(id);
+    }
+
+    /** The mod whose code ran a 1.8-style constructor (the namespace of the name {@link #mcc$registerNumbered} makes), null for a 1.9+ biome. */
+    private String mcc$owner18;
+
+    /**
+     * 1.8 had no biome registry by name: a biome was registered once {@code biomeList[id]} held it. After every mod's postInit those biomes get a
+     * registry name made of the mod's id and their biome name, so they are generated, placed and looked up like any 1.12 biome. A biome that never
+     * got a number stays unregistered (its mod turned it off), one a mod named itself is left alone.
+     */
+    public static void mcc$registerNumbered() {
+        java.util.Map<Biome, Integer> numbered = new java.util.LinkedHashMap<>();
+        synchronized (MCC_BY_ID) {
+            mcc$syncArray();
+            for (int i = 0; i < 256; i++) {
+                Biome b = MCC_CLAIMED[i] != null ? MCC_CLAIMED[i] : mcc$arrayOut ? MCC_ARRAY[i] : null;
+                if (b != null && b.mcc$owner18 != null && b.getRegistryName() == null) numbered.putIfAbsent(b, i);
+            }
+        }
+        int done = 0;
+        for (var e : numbered.entrySet()) {
+            Biome b = e.getKey();
+            var registry = dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES;
+            var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(b.mcc$owner18.toLowerCase(java.util.Locale.ROOT), mcc$path18(b.biomeName, e.getValue()));
+            if (registry.containsKey(name)) name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name.getNamespace(), name.getPath() + "_" + e.getValue());
+            try {
+                b.setRegistryName(name);
+                registry.register(b);
+                getIdForBiome(b);
+                done++;
+            } catch (RuntimeException | LinkageError ex) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").warn("The 1.8 biome {} (id {}) could not be registered: {}", name, e.getValue(), ex.toString());
+            }
+        }
+        if (done > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").info("1.8 biomes registered by name: {}", done);
+    }
+
+    /** "Cherry Blossom Grove" as {@code cherry_blossom_grove}; a biome without a name goes by its number. */
+    static String mcc$path18(String biomeName, int id) {
+        String path = biomeName == null ? "" : biomeName.toLowerCase(java.util.Locale.ROOT).replace("'", "").replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        return path.isEmpty() || path.equals("unnamed") ? "biome_" + id : path;
+    }
+
+    /** The numeric id a 1.8-style constructor asked for. */
+    protected final void mcc$claim(int id) {
+        if (id >= 0 && id < 256) {
+            synchronized (MCC_BY_ID) {
+                MCC_CLAIMED[id] = this;
+            }
+        }
+    }
+
+    /**
+     * 1.8's {@code biome.biomeID = id} (a field write; 1.8 mods that build their biomes with id -1 set the id afterwards, Biomes O' Plenty): the
+     * id is claimed as the constructor would have, unless the biome has a number already.
+     */
+    public static void mcc$claimId(Biome biome, int id) {
+        if (biome == null || id < 0 || id >= 256) return;
+        synchronized (MCC_BY_ID) {
+            if (!MCC_IDS.containsKey(biome)) MCC_CLAIMED[id] = biome;
+        }
+    }
+
+    /**
+     * 1.8's {@code BiomeGenBase.getBiomeGenArray()}: ONE array, as 1.8's {@code biomeList} was, so a mod that registers by writing into it
+     * ({@code getBiomeGenArray()[id] = biome}) is heard: what was written claims that id when the ids are next asked for.
+     */
+    public static Biome[] mcc$biomeArray() {
+        synchronized (MCC_BY_ID) {
+            mcc$arrayOut = true;
+            mcc$syncArray();
+            mcc$vanillaIds();
+            for (Biome r : REGISTRY) getIdForBiome(r);
+            for (int i = 0; i < 256; i++) if (MCC_ARRAY[i] == null) MCC_ARRAY[i] = MCC_BY_ID[i] != null ? MCC_BY_ID[i] : MCC_CLAIMED[i];
+            return MCC_ARRAY;
+        }
+    }
+
+    /** Biomes a mod wrote into the array of {@link #mcc$biomeArray} claim their slots (the caller holds the lock). */
+    private static void mcc$syncArray() {
+        if (!mcc$arrayOut) return;
+        for (int i = 0; i < 256; i++) {
+            Biome b = MCC_ARRAY[i];
+            if (b != null && MCC_BY_ID[i] != b && MCC_CLAIMED[i] == null && !MCC_IDS.containsKey(b)) MCC_CLAIMED[i] = b;
+        }
+    }
+
+    /** 1.8's setters, chained by the mod's constructor. */
+    public Biome setBiomeName(String name) {
+        this.biomeName = name;
+        return this;
+    }
+
+    public Biome setHeight(BiomeProperties height) {
+        this.baseHeight = height.baseHeight;
+        this.heightVariation = height.heightVariation;
+        return this;
+    }
+
+    public Biome setTemperatureRainfall(float temperature, float rainfall) {
+        this.temperature = temperature;
+        this.rainfall = rainfall;
+        return this;
+    }
+
+    public Biome setColor(int color) {
+        return this;
+    }
+
+    public Biome setEnableSnow() {
+        this.enableSnow = true;
+        return this;
+    }
+
+    public Biome setDisableRain() {
+        this.enableRain = false;
+        return this;
     }
 
     public Biome(BiomeProperties properties) {
@@ -116,6 +309,27 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         if (!registry.containsKey(key)) registry.register(biome);
     }
 
+    /** A vanilla biome's climate as 1.12.2 made it (null for a mod's biome), to tell what a mod changed later. */
+    private dev.modding.legacyconnector.core.worldgen.LegacyClimate mcc$climateBase;
+
+    /** Gives a vanilla biome its 1.12.2 climate. */
+    public void mcc$vanillaClimate(dev.modding.legacyconnector.core.worldgen.LegacyClimate climate) {
+        this.temperature = climate.temperature();
+        this.rainfall = climate.rainfall();
+        this.enableSnow = climate.snow();
+        this.enableRain = climate.rain();
+        this.waterColor = climate.water();
+        this.mcc$climateBase = climate;
+    }
+
+    /**
+     * What mods wrote into the climate fields of this vanilla biome (1.8.9's public fields and setters; reflection or an access transformer later), or null.
+     */
+    public dev.modding.legacyconnector.core.worldgen.LegacyClimate.Change mcc$climateChange() {
+        return mcc$climateBase == null ? null : mcc$climateBase.changeTo(
+                new dev.modding.legacyconnector.core.worldgen.LegacyClimate(temperature, rainfall, enableSnow, enableRain, waterColor));
+    }
+
     public BiomeDecorator createBiomeDecorator() {
         return getModdedBiomeDecorator(new BiomeDecorator());
     }
@@ -146,8 +360,9 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return rainfall;
     }
 
+    /** As Forge patched it: through {@link #getWaterColorMultiplier}. */
     public int getWaterColor() {
-        return waterColor;
+        return getWaterColorMultiplier();
     }
 
     public boolean getEnableSnow() {
@@ -175,9 +390,12 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         if (id != null) return id;
         synchronized (MCC_BY_ID) {
             mcc$vanillaIds();
+            mcc$syncArray();
             id = MCC_IDS.get(biome);
             if (id != null) return id;
             int free = -1;
+            for (int i = 0; i < 256 && free < 0; i++) if (MCC_CLAIMED[i] == biome && MCC_BY_ID[i] == null) free = i;
+            for (int i = 40; i < 256 && free < 0; i++) if (MCC_BY_ID[i] == null && MCC_CLAIMED[i] == null) free = i;
             for (int i = 40; i < 256 && free < 0; i++) if (MCC_BY_ID[i] == null) free = i;
             if (free < 0) return REGISTRY.getIDForObject(biome);
             MCC_BY_ID[free] = biome;
@@ -197,9 +415,21 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
                 }
             }
             if (id >= 40) {
+                Biome claimed;
+                synchronized (MCC_BY_ID) {
+                    mcc$syncArray();
+                    claimed = MCC_CLAIMED[id];
+                }
+                if (claimed != null) {
+                    getIdForBiome(claimed);
+                    return MCC_BY_ID[id] != null ? MCC_BY_ID[id] : claimed;
+                }
                 // a mod biome nobody numbered yet: number the registered biomes in registration order
                 synchronized (MCC_BY_ID) {
                     for (Biome r : REGISTRY) getIdForBiome(r);
+                    if (MCC_BY_ID[id] == null && MCC_MISSING_LOGGED.add(id) && MCC_MISSING_LOGGED.size() <= 20) {
+                        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").info("No biome has the numeric id {} (asked for it; claimed ids: {})", id, java.util.Arrays.stream(MCC_CLAIMED).filter(java.util.Objects::nonNull).count());
+                    }
                     return MCC_BY_ID[id];
                 }
             }
@@ -209,6 +439,12 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     }
 
     private static final Biome[] MCC_BY_ID = new Biome[256];
+    /** The ids 1.8-style constructors claimed ({@code new BiomeGenBase(id)}). */
+    private static final Biome[] MCC_CLAIMED = new Biome[256];
+    /** The array {@link #mcc$biomeArray} hands out, once it has been asked for. */
+    private static final Biome[] MCC_ARRAY = new Biome[256];
+    private static boolean mcc$arrayOut;
+    private static final java.util.Set<Integer> MCC_MISSING_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Map<Biome, Integer> MCC_IDS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
     private static boolean mcc$numbered;
     private static final String[] MCC_VANILLA = {
@@ -366,16 +602,28 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return getModdedBiomeFoliageColor(legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(t, r));
     }
 
+    /** Forge: the grass colour after {@code BiomeEvent.GetGrassColor} handlers. */
     public int getModdedBiomeGrassColor(int original) {
-        return original;
+        if (dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor(this, original);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
+    /** Forge: the foliage colour after {@code BiomeEvent.GetFoliageColor} handlers. */
     public int getModdedBiomeFoliageColor(int original) {
-        return original;
+        if (dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor(this, original);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
+    /** Forge: the water tint after {@code BiomeEvent.GetWaterColor} handlers. */
     public int getWaterColorMultiplier() {
-        return getWaterColor();
+        if (dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return waterColor;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor(this, waterColor);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
     public BiomeDecorator getModdedBiomeDecorator(BiomeDecorator original) {
@@ -445,6 +693,13 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         private boolean enableSnow;
         private boolean enableRain = true;
         private String baseBiome;
+
+        /** 1.8's {@code BiomeGenBase.Height(rootHeight, variation)}. */
+        public BiomeProperties(float rootHeight, float variation) {
+            this.biomeName = "Unnamed";
+            this.baseHeight = rootHeight;
+            this.heightVariation = variation;
+        }
 
         public BiomeProperties(String name) {
             this.biomeName = name;

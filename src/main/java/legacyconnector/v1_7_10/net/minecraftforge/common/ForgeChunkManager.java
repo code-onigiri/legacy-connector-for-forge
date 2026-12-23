@@ -111,14 +111,7 @@ public class ForgeChunkManager {
                 continue;
             }
             try {
-                if (callback instanceof OrderedLoadingCallback ordered) {
-                    java.util.List<Ticket> kept = ordered.ticketsLoaded(tickets, world, getMaxTicketLengthFor(entry.getKey()));
-                    if (kept == null) kept = tickets;
-                    for (Ticket t : tickets) if (!kept.contains(t)) releaseTicket(t);
-                    callback.ticketsLoaded(kept, world); // Forge hands the kept tickets to the plain callback too
-                } else {
-                    callback.ticketsLoaded(tickets, world);
-                }
+                hand(callback, tickets, world, getMaxTicketLengthFor(entry.getKey()));
             } catch (RuntimeException | LinkageError ex) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/ChunkLoading").error("Chunk loading callback of {} failed on load", entry.getKey(), ex);
             }
@@ -147,6 +140,34 @@ public class ForgeChunkManager {
                 STORES.remove(s);
             }
         });
+    }
+
+    /**
+     * As Forge: the mod's own tickets, then those it asked for in a player's name, each kind sorted out by its ordered callback (what that leaves out is released) and
+     * what is kept given to the plain one.
+     */
+    static void hand(LoadingCallback callback, java.util.List<Ticket> tickets, World world, int max) {
+        java.util.List<Ticket> own = new java.util.ArrayList<>();
+        com.google.common.collect.ListMultimap<String, Ticket> players = com.google.common.collect.ArrayListMultimap.create();
+        for (Ticket t : tickets) {
+            if (t.isPlayerTicket()) players.put(t.getPlayerName(), t);
+            else own.add(t);
+        }
+        if (!own.isEmpty()) {
+            java.util.List<Ticket> kept = callback instanceof OrderedLoadingCallback ordered ? ordered.ticketsLoaded(own, world, max) : own;
+            give(callback, own, kept, world);
+        }
+        if (!players.isEmpty()) {
+            java.util.List<Ticket> all = new java.util.ArrayList<>(players.values());
+            var kept = callback instanceof PlayerOrderedLoadingCallback ordered ? ordered.playerTicketsLoaded(players, world) : players;
+            give(callback, all, kept == null ? null : new java.util.ArrayList<>(kept.values()), world);
+        }
+    }
+
+    private static void give(LoadingCallback callback, java.util.List<Ticket> all, java.util.List<Ticket> kept, World world) {
+        if (kept == null) kept = all;
+        for (Ticket t : all) if (!kept.contains(t)) releaseTicket(t);
+        callback.ticketsLoaded(kept, world);
     }
 
     public interface LoadingCallback {
@@ -332,7 +353,8 @@ public class ForgeChunkManager {
 
     public static void setForcedChunkLoadingCallback(Object mod, LoadingCallback callback) {
         String id = modId(mod);
-        if (id != null && callback != null) CALLBACKS.put(id, callback);
+        if (id == null || callback == null) return;
+        CALLBACKS.put(id, callback);
     }
 
     public static Ticket requestTicket(Object mod, World world, Type type) {

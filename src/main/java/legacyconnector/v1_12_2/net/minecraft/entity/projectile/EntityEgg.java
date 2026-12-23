@@ -45,4 +45,9 @@ public class EntityEgg extends EntityThrowable {
             setDead();
         }
     }
+
+    /** 1.8: made and thrown at once. */
+    public EntityEgg(World world, EntityLivingBase thrower, Void thrown) {
+        super(world, thrower, thrown);
+    }
 }

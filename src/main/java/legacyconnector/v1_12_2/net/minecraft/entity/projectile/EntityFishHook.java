@@ -74,6 +74,22 @@ public class EntityFishHook extends Entity {
         setPosition(x, y, z);
     }
 
+    /** 1.8 to 1.10: throws the hook along a vector, with a speed and a spread. */
+    public void handleHookCasting(double x, double y, double z, float velocity, float inaccuracy) {
+        var m = mcc$entity;
+        double length = Math.sqrt(x * x + y * y + z * z);
+        if (m == null || length == 0) return;
+        var random = m.level().getRandom();
+        double spread = 0.0075D * inaccuracy;
+        var v = new net.minecraft.world.phys.Vec3(x / length + random.nextGaussian() * spread, y / length + random.nextGaussian() * spread,
+                z / length + random.nextGaussian() * spread).scale(velocity);
+        m.setDeltaMovement(v);
+        m.setYRot((float) (net.minecraft.util.Mth.atan2(v.x, v.z) * (180.0D / Math.PI)));
+        m.setXRot((float) (net.minecraft.util.Mth.atan2(v.y, v.horizontalDistance()) * (180.0D / Math.PI)));
+        m.yRotO = m.getYRot();
+        m.xRotO = m.getXRot();
+    }
+
     protected EntityFishHook(net.minecraft.world.entity.Entity modern) {
         super(modern);
     }

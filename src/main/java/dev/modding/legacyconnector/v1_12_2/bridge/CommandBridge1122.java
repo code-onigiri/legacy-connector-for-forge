@@ -153,6 +153,7 @@ public final class CommandBridge1122 {
 
     private static boolean allowed(CommandSourceStack src, ICommand command) {
         try {
+            if (dev.modding.legacyconnector.core.permission.SourceRights.lessThanPlayer(src)) return command.checkPermission(MinecraftServer.mcc$instance(), new SourceSender(src));
             if (src.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
                 Boolean native_ = dev.modding.legacyconnector.core.permission.NativePermissions.query(player, nodeOf(command));
                 if (native_ != null) return native_;

@@ -63,7 +63,7 @@ public class SaveHandler implements ISaveHandler, IPlayerFileData {
 
     @Override
     public File getMapFileFromName(String name) {
-        return new File(mapDataDir, name + ".dat");
+        return dev.modding.legacyconnector.core.SafePaths.insideOrFlat(mapDataDir, name + ".dat");
     }
 
     private static final java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager> TEMPLATES =

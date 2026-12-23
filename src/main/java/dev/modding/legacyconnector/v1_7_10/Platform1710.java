@@ -169,17 +169,15 @@ public final class Platform1710 implements LegacyPlatform {
                 }
                 for (var e : classHolders.entrySet()) {
                     Class<?> owner = Class.forName(e.getKey(), false, loader);
-                    for (Field f : owner.getDeclaredFields()) {
-                        if (!Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
-                        var own = f.getAnnotation(legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.ObjectHolder.class);
-                        applyHolder(f, own != null ? own.value() : e.getValue() + ":" + f.getName(), e.getValue());
+                    for (Field f : dev.modding.legacyconnector.core.HolderFields.ofClass(owner,
+                            legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.ObjectHolder.class)) {
+                        if (!f.getType().isPrimitive()) applyHolder(f, e.getValue() + ":" + f.getName(), e.getValue());
                     }
                 }
                 for (var a : fieldHolders) {
                     Class<?> owner = Class.forName(a.clazz().getClassName(), false, loader);
                     Field f = owner.getDeclaredField(a.memberName());
-                    if (classHolders.containsKey(owner.getName())) continue;
-                    applyHolder(f, String.valueOf(a.annotationData().get("value")), mod.legacyId);
+                    applyHolder(f, String.valueOf(a.annotationData().get("value")), classHolders.getOrDefault(owner.getName(), mod.legacyId));
                 }
             } catch (Throwable t) {
                 LOG.warn("{}: could not inject @ObjectHolder fields: {}", mod.legacyId, t.toString());
@@ -325,18 +323,15 @@ public final class Platform1710 implements LegacyPlatform {
                 || m.isAnnotationPresent(Mod.ServerStopping.class) || m.isAnnotationPresent(Mod.ServerStopped.class);
     }
 
-    private static List<Method> handlers(Class<?> cls) {
-        List<Method> out = new ArrayList<>();
-        // An override of an annotated superclass method is the same handler: invoking both would run it twice.
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                // Forge 1.5/1.6 only looked at the mod class's own methods for @PreInit/@Init/...: Immibis' ModBase annotates its
-                // base _preinit too and every mod calls it from its own handler, so inheriting it would run it twice.
-                if (isLifecycleHandler(m) && m.getParameterCount() == 1
-                        && (c == cls || m.isAnnotationPresent(Mod.EventHandler.class))
-                        && seen.add(m.getName() + ":" + m.getParameterTypes()[0].getName())) out.add(m);
-            }
+    /**
+     * The mod's own handlers ({@link dev.modding.legacyconnector.core.LifecycleHandlers}), not those of its superclasses. The layer's own base
+     * classes are the exception: {@code BaseMod} runs ModLoader's phases through annotated methods no mod calls.
+     */
+    static List<Method> handlers(Class<?> cls) {
+        List<Method> out = dev.modding.legacyconnector.core.LifecycleHandlers.of(cls, Platform1710::isLifecycleHandler);
+        for (Class<?> c = cls.getSuperclass(); c != null; c = c.getSuperclass()) {
+            if (!c.getName().startsWith("legacyconnector.")) continue;
+            for (Method m : c.getDeclaredMethods()) if (isLifecycleHandler(m) && m.getParameterCount() == 1) out.add(m);
         }
         return out;
     }
@@ -347,12 +342,21 @@ public final class Platform1710 implements LegacyPlatform {
         for (LegacyModRecord mod : LegacyMods.ordered()) {
             if (!LegacyMods.family(mod.version).equals("1.7.10") || mod.instance == null || dev.modding.legacyconnector.core.LegacyLifecycle.hasFailed(mod)) continue;
             try {
-                dispatch(mod, factory.get());
+                FMLEvent event = factory.get();
+                if (event instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLMissingMappingsEvent missing) {
+                    missing.applyModContainer((LegacyModContainer1710) mod.platformData);
+                }
+                dispatch(mod, event);
             } catch (Exception | LinkageError e) {
                 // A mod that failed to link (a missing optional API such as ComputerCraft's turtle API) must not end the server.
                 LOG.error("{} failed handling a server lifecycle event", mod.legacyId, e);
             }
         }
+    }
+
+    @Override
+    public dev.modding.legacyconnector.core.MissingContent.Lane missingContent() {
+        return new dev.modding.legacyconnector.v1_7_10.bridge.MissingContent1710(event -> dispatchAll(() -> event));
     }
 
     @Override
@@ -476,6 +480,7 @@ public final class Platform1710 implements LegacyPlatform {
         dev.modding.legacyconnector.v1_7_10.bridge.LegacyContentSummary.register();
         dev.modding.legacyconnector.core.RecipeSyncGuard.register();
         dev.modding.legacyconnector.core.ArrivalUnstick.register();
+        dev.modding.legacyconnector.core.FarChunks.install();
         dev.modding.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
         dev.modding.legacyconnector.v1_7_10.bridge.ExtraUtilitiesSigil1710.register();
         dev.modding.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();

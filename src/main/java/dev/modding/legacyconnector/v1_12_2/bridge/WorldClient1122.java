@@ -57,6 +57,17 @@ public final class WorldClient1122 {
         return EntityBridge1122.wrap(modern);
     }
 
+    /** Starts a record at the position (null stops the one playing there), as 1.12's client renderer did. */
+    public static void playRecord(legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null) return;
+        if (!mc.isSameThread()) {
+            mc.execute(() -> playRecord(sound, pos));
+            return;
+        }
+        legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal.mcc$instance().playRecord(sound, pos);
+    }
+
     /** Rebuilds the render sections of a block range. */
     public static void markRenderRange(int x1, int y1, int z1, int x2, int y2, int z2) {
         var mc = net.minecraft.client.Minecraft.getInstance();

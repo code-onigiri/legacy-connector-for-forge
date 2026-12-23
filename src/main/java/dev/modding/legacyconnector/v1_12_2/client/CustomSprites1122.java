@@ -29,7 +29,9 @@ public final class CustomSprites1122 {
     static void generate(Map<String, Supplier<byte[]>> out) {
         TextureMap map = TextureMap.mcc$blocks();
         IResourceManager manager = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+        map.mcc$registerDependencies();
         Set<String> done = new HashSet<>();
+        Set<String> read = new HashSet<>();
         int generated = 0;
         long start = System.nanoTime();
         for (TextureAtlasSprite sprite : map.mcc$registeredSprites()) {
@@ -38,7 +40,7 @@ public final class CustomSprites1122 {
             } catch (RuntimeException | LinkageError e) {
                 continue;
             }
-            if (generateOne(map, manager, sprite, done, out, 0)) generated++;
+            if (generateOne(map, manager, sprite, done, read, out, 0)) generated++;
         }
         if (generated > 0) LOG.info("Generated {} 1.12.2 sprite(s) that make their own pixels in {} ms", generated, (System.nanoTime() - start) / 1_000_000L);
     }
@@ -53,7 +55,7 @@ public final class CustomSprites1122 {
         return new ResourceLocation(id.getNamespace(), "textures/" + id.getPath() + ".png");
     }
 
-    private static boolean generateOne(TextureMap map, IResourceManager manager, TextureAtlasSprite sprite, Set<String> done,
+    private static boolean generateOne(TextureMap map, IResourceManager manager, TextureAtlasSprite sprite, Set<String> done, Set<String> read,
             Map<String, Supplier<byte[]>> out, int depth) {
         String name = sprite.getIconName();
         if (!done.add(name)) return false;
@@ -73,8 +75,9 @@ public final class CustomSprites1122 {
                 } catch (RuntimeException | LinkageError e) {
                     custom = false;
                 }
-                if (custom && !done.contains(sourceName)) generateOne(map, manager, found, done, out, depth + 1);
-                else if (!custom && found.getFrameCount() == 0) found.mcc$loadFromFile(manager);
+                if (custom && !done.contains(sourceName)) generateOne(map, manager, found, done, read, out, depth + 1);
+                // once per build from the file: the frames it may hold are those of the previous atlas
+                else if (!custom && read.add(sourceName)) found.mcc$loadFromFile(manager);
             }
             return found;
         };

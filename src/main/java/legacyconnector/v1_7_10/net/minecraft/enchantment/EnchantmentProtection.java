@@ -66,8 +66,11 @@ public class EnchantmentProtection extends Enchantment {
         return super.canApplyTogether(other);
     }
 
-    /** Reduces explosion knockback by the blast protection of the entity's armour (no armour enchantments are read: unchanged). */
+    /** Explosion knockback cut by 15 percent per level of Blast Protection on the entity's worn armour. */
     public static double func_92092_a(Entity entity, double knockback) {
+        if (!(entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living)) return knockback;
+        int level = EnchantmentHelper.getMaxEnchantmentLevel(Enchantment.blastProtection.effectId, living.getLastActiveItems());
+        if (level > 0) knockback -= legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_double(knockback * (double) (level * 0.15F));
         return knockback;
     }
 

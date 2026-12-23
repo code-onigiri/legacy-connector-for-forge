@@ -160,6 +160,12 @@ public final class LiveStacks1122 {
     private static void flush(Entry e) {
         if (!e.legacyChanged()) return;
         var current = e.slot.get();
+        if (e.legacy.mcc$backing() == current && !current.isEmpty() && e.legacy.getItem() == e.item) {
+            // live meanwhile (its capabilities were asked for): the count and damage are written already
+            e.legacy.mcc$commit();
+            e.snapshot(current);
+            return;
+        }
         boolean untouched = current == e.modern && net.minecraft.world.item.ItemStack.matches(current, e.modernSnapshot);
         try {
             if (e.onlyCountChanged() && !current.isEmpty()) {

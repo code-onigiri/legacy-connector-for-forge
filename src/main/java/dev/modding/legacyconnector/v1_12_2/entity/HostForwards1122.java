@@ -113,7 +113,9 @@ public final class HostForwards1122 {
 
     /** {@code shouldDismountInWater(rider)}: whether the rider is thrown off under water. */
     public static Boolean dismountsUnderwater(Entity legacy, net.minecraft.world.entity.Entity passenger) {
-        if (!declares(legacy, "shouldDismountInWater", Entity.class)) return null;
+        if (legacy == null) return null;
+        // the default: living mounts let the rider go
+        if (!declares(legacy, "shouldDismountInWater", Entity.class)) return legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
         Entity rider = passenger == null ? null : EntityBridge1122.wrap(passenger);
         return (Boolean) run(legacy, "shouldDismountInWater", () -> legacy.mcc$shouldDismountInWater(rider));
     }
@@ -185,6 +187,11 @@ public final class HostForwards1122 {
         var view = legacyconnector.v1_12_2.net.minecraft.world.Explosion.mcc$of(legacy.getEntityWorld(), legacy, explosion);
         return (Float) guarded(legacy, "getExplosionResistance",
                 () -> legacy.getExplosionResistance(view, legacy.getEntityWorld(), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos), old));
+    }
+
+    /** Whether the legacy class answers {@code canPassengerSteer} itself (1.12.2's travel ran on the server whatever it answered). */
+    public static boolean ownSteering(Entity legacy) {
+        return declares(legacy, "canPassengerSteer");
     }
 
     /** {@code canPassengerSteer}: this side moves the entity (its rider steers it here); the modern {@code isControlledByLocalInstance}. */

@@ -65,6 +65,7 @@ public final class CoremodClientSites {
         } catch (RuntimeException | LinkageError ex) {
             if (handFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Coremods").warn("A coremod hook failed (first person arm)", ex);
         } finally {
+            RenderContext.endModernSkin();
             RenderContext.end();
         }
     }
@@ -218,18 +219,12 @@ public final class CoremodClientSites {
      * Rz(roll) Rx(pitch) Ry(yaw + 180); {@code turn x} that is split again into the same three factors. Scale in the hook's matrix is dropped.
      */
     static float[] turnView(org.joml.Matrix3f turn, float roll, float pitch, float yaw) {
-        org.joml.Matrix3f rotation = new org.joml.Matrix3f().set(turn.getNormalizedRotation(new org.joml.Quaternionf()));
-        org.joml.Matrix3f view = new org.joml.Matrix3f().rotationZ((float) Math.toRadians(roll)).rotateX((float) Math.toRadians(pitch))
-                .rotateY((float) Math.toRadians(yaw + 180.0F));
-        org.joml.Matrix3f m = rotation.mul(view);
-        // m = Rz(a) Rx(b) Ry(c): row 2 is (-cos b sin c, sin b, cos b cos c), column 1 of rows 0 and 1 is (-sin a cos b, cos a cos b) (JOML's mCR is column C, row R)
-        double b = Math.asin(Math.max(-1.0, Math.min(1.0, m.m12())));
-        double c = Math.atan2(-m.m02(), m.m22());
-        double a = Math.atan2(-m.m10(), m.m11());
-        float newYaw = (float) Math.toDegrees(c) - 180.0F;
+        org.joml.Matrix3d rotation = new org.joml.Matrix3d().set(turn.getNormalizedRotation(new org.joml.Quaterniond()));
+        // the camera's own roll is part of orientCamera, so it comes after the hook's turn (fold's roll would come before it)
+        float[] angles = LegacyCameraAngles.fold(rotation.rotateZ(Math.toRadians(roll)), 0.0F, pitch, yaw);
         // keep the yaw next to the camera's (the camera interpolates it; a jump of 360 is no turn)
-        newYaw = yaw + net.minecraft.util.Mth.wrapDegrees(newYaw - yaw);
-        return new float[] {(float) Math.toDegrees(a), (float) Math.toDegrees(b), newYaw};
+        angles[2] = yaw + net.minecraft.util.Mth.wrapDegrees(angles[2] - yaw);
+        return angles;
     }
 
     /** EntityPlayerSP.onLivingUpdate right after the keyboard was read: hooks see (and may change) the player's movement input. */

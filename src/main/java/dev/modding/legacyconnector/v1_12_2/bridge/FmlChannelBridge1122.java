@@ -142,7 +142,7 @@ public final class FmlChannelBridge1122 {
         EnumMap<Side, FMLEmbeddedChannel> channels = CHANNELS.get(channelName);
         FMLEmbeddedChannel channel = channels == null ? null : channels.get(side);
         if (channel == null) {
-            LOG.debug("Message for unknown legacy channel {}", channelName);
+            LOG.debug("Message for unknown legacy channel {}", dev.modding.legacyconnector.core.network.PeerNames.shown(channelName));
             return;
         }
         try {

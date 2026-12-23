@@ -130,4 +130,18 @@ public class BlockFence extends Block {
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         return face != EnumFacing.UP && face != EnumFacing.DOWN ? BlockFaceShape.MIDDLE_POLE : BlockFaceShape.CENTER;
     }
+
+    /** 1.8: a one-material fence. */
+    public BlockFence(Material materialIn) {
+        this(materialIn, materialIn.getMaterialMapColor());
+    }
+
+    /** 1.8: whether the fence joins the block there, whatever the side. */
+    public boolean canConnectTo(IBlockAccess worldIn, BlockPos pos) {
+        IBlockState state = worldIn.getBlockState(pos);
+        Block block = state.getBlock();
+        if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.BARRIER) return false;
+        if (block instanceof BlockFence && state.getMaterial() == getMaterialLegacy() || block instanceof BlockFenceGate) return true;
+        return state.getMaterial().isOpaque() && state.isFullCube() && state.getMaterial() != Material.GOURD;
+    }
 }

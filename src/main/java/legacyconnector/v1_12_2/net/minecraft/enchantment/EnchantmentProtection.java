@@ -60,11 +60,16 @@ public class EnchantmentProtection extends Enchantment {
         return ticks;
     }
 
-    /** Explosion knockback left after the entity's Blast Protection (15% less per level). */
+    /** Explosion knockback left after the entity's Blast Protection (15% less per level). Before the overload: mods' mixins name it without a descriptor. */
     public static double getBlastDamageReduction(EntityLivingBase entity, double damage) {
         int level = EnchantmentHelper.getMaxEnchantmentLevel(Enchantment.getEnchantmentByLocation("blast_protection"), entity);
         if (level > 0) damage -= (double) legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(damage * (double) ((float) level * 0.15F));
         return damage;
+    }
+
+    /** 1.8 took any entity (only living ones wear armour). */
+    public static double getBlastDamageReduction(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, double damage) {
+        return entity instanceof EntityLivingBase living ? getBlastDamageReduction(living, damage) : damage;
     }
 
     public enum Type {

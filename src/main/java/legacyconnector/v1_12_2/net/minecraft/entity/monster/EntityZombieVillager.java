@@ -30,7 +30,8 @@ public class EntityZombieVillager extends EntityZombie {
     public java.util.UUID converstionStarter;
     private java.util.UUID mcc$local_converstionStarter;
     private static final java.lang.reflect.Field MCC$STARTER = mcc$starterField();
-    private static final java.lang.reflect.Method MCC$START_CONVERTING = mcc$startConvertingMethod();
+    private static final java.lang.reflect.Method MCC$START_CONVERTING = mcc$conversionMethod("startConverting", java.util.UUID.class, int.class);
+    private static final java.lang.reflect.Method MCC$FINISH_CONVERSION = mcc$conversionMethod("finishConversion", net.minecraft.server.level.ServerLevel.class);
     private static final java.util.concurrent.atomic.AtomicBoolean MCC$CURE_WARNING = new java.util.concurrent.atomic.AtomicBoolean();
 
     private static void mcc$warnCure(String reason, Throwable error) {
@@ -39,7 +40,7 @@ public class EntityZombieVillager extends EntityZombie {
         }
     }
 
-    private static java.lang.reflect.Method mcc$startConvertingMethod() {
+    private static java.lang.reflect.Method mcc$conversionMethod(String name, Class<?>... arguments) {
         try {
             return net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
                     net.minecraft.world.entity.monster.ZombieVillager.class, "startConverting", java.util.UUID.class, int.class);
@@ -115,7 +116,7 @@ public class EntityZombieVillager extends EntityZombie {
         var m = mcc$self();
         if (m != null) return legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager.mcc$legacyProfession(m.getVillagerData().getProfession());
         Integer p = dataManager.get(PROFESSION);
-        return p == null ? 0 : Math.max(p % 6, 0);
+        return p == null ? 0 : Math.max(p, 0);
     }
 
     public boolean isConverting() {
@@ -138,6 +139,25 @@ public class EntityZombieVillager extends EntityZombie {
             MCC$START_CONVERTING.invoke(modern, starter, ticks);
         } catch (ReflectiveOperationException | RuntimeException e) {
             mcc$warnCure("Could not start zombie-villager conversion; skipping cure", e);
+        }
+    }
+
+    /** The end of a cure: the villager takes the zombie's place at once. */
+    protected void finishConversion() {
+        var modern = mcc$self();
+        if (modern == null || mcc$hosted()) {
+            mcc$warnCure("Curing hosted legacy zombie villagers is not supported; skipping cure", null);
+            return;
+        }
+        if (!(modern.level() instanceof net.minecraft.server.level.ServerLevel level) || modern.isRemoved()) return;
+        if (MCC$FINISH_CONVERSION == null) {
+            mcc$warnCure("Modern zombie-villager conversion method unavailable; skipping cure", null);
+            return;
+        }
+        try {
+            MCC$FINISH_CONVERSION.invoke(modern, level);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            mcc$warnCure("Could not finish zombie-villager conversion; skipping cure", e);
         }
     }
 

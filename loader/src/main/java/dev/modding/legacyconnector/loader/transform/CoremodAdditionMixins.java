@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import dev.modding.legacyconnector.loader.LegacyJar;
+import dev.modding.legacyconnector.loader.LegacyVersion;
 import dev.modding.legacyconnector.loader.mapping.McpMappings;
 import dev.modding.legacyconnector.loader.shim.ShimIndex;
 import org.objectweb.asm.ClassWriter;
@@ -47,11 +48,55 @@ public final class CoremodAdditionMixins {
     private CoremodAdditionMixins() {}
 
     static void record(String mc, List<CoremodHookScan.Change> changes) {
+        INTERFACE_ADDED.clear();
         CHANGES.put(mc, List.copyOf(changes));
+    }
+
+    /** Linked owner -> the methods (name + linked descriptor) coremods added to it beside an added interface; built on first ask, dropped by clear(). */
+    private static final Map<String, Set<String>> INTERFACE_ADDED = new ConcurrentHashMap<>();
+
+    /**
+     * Whether a coremod of this start added this public instance method to the Minecraft class {@code owner} (linked names) together with an interface:
+     * the mixin of the jar that owns the interface ({@link #addTo}) adds it to the shim class, so a call from any jar of the set links to it (Smart Moving
+     * 1.6.4 calls Player API's {@code getMcField} accessor on the client player class itself, not through Player API's interface).
+     */
+    static boolean addedThroughInterface(String owner, String nameAndDesc) {
+        if (CHANGES.isEmpty()) return false;
+        return INTERFACE_ADDED.computeIfAbsent(owner, CoremodAdditionMixins::interfaceAdded).contains(nameAndDesc);
+    }
+
+    private static Set<String> interfaceAdded(String owner) {
+        Set<String> out = new HashSet<>();
+        for (var e : CHANGES.entrySet()) {
+            LegacyVersion version = null;
+            for (LegacyVersion v : LegacyVersion.values()) if (v.id().equals(e.getKey())) version = v;
+            if (version == null) continue;
+            List<String> prefixes = version.linkPrefix().equals(version.shimPrefix()) ? List.of(version.shimPrefix()) : List.of(version.shimPrefix(), version.linkPrefix());
+            String legacy = null;
+            for (String prefix : prefixes) if (owner.startsWith(prefix)) legacy = owner.substring(prefix.length());
+            if (legacy == null) continue;
+            for (CoremodHookScan.Change c : e.getValue()) {
+                if (!c.before().name.equals(legacy) || c.before().interfaces.containsAll(c.after().interfaces)) continue;
+                Set<String> old = new HashSet<>();
+                for (MethodNode m : c.before().methods) old.add(m.name + m.desc);
+                for (MethodNode m : c.after().methods) {
+                    if (old.contains(m.name + m.desc) || m.name.startsWith("<") || (m.access & Opcodes.ACC_PUBLIC) == 0
+                            || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) continue;
+                    out.add(m.name + linked(m.desc, prefixes.get(prefixes.size() - 1)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A descriptor in Minecraft's legacy names as the linked code spells it: its Minecraft classes under the shim prefix. */
+    static String linked(String desc, String prefix) {
+        return desc.replace("Lnet/minecraft/", "L" + prefix + "net/minecraft/");
     }
 
     /** Drops the recorded changes once every jar of the start is translated (they hold two ClassNodes per changed class). */
     public static void clear() {
+        INTERFACE_ADDED.clear();
         CHANGES.clear();
         CoremodAddedFields.clear();
     }
@@ -164,6 +209,17 @@ public final class CoremodAdditionMixins {
         }
         if (methodsOnly && mixin.methods.isEmpty()) return null;
         return mixin;
+    }
+
+    /** A method of the transformed class as a public method of the mixin (added fields read through the per-object state). */
+    private static MethodNode copy(MethodNode m, String owner, Set<String> added, ClassNode mixin) {
+        MethodNode copy = new MethodNode((m.access & ~(Opcodes.ACC_FINAL | Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC, m.name, m.desc, m.signature,
+                m.exceptions == null ? null : m.exceptions.toArray(new String[0]));
+        m.accept(copy);
+        state(copy.instructions, owner, added);
+        copy.maxStack += 2;
+        for (AbstractInsnNode insn : copy.instructions) if (insn instanceof InvokeDynamicInsnNode && mixin.version < Opcodes.V1_8) mixin.version = Opcodes.V1_8;
+        return copy;
     }
 
     /** Reads and writes of an added instance field become calls of the per-object state (the same calls as direct accesses elsewhere: {@link CoremodAddedFields}). */

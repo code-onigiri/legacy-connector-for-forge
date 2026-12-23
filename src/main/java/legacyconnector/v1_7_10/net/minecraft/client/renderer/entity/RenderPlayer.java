@@ -30,6 +30,11 @@ public class RenderPlayer extends RendererLivingEntity {
      */
     public static boolean mcc$additionsOnly;
 
+    public static boolean mcc$hatReplaced(ModelBiped model) {
+        return model != null && model.bipedHeadwear != null
+                && model.bipedHeadwear.getClass() != legacyconnector.v1_7_10.net.minecraft.client.model.ModelRenderer.class;
+    }
+
     /** Whether this renderer still draws the stock player model it was built with (a mod's subclass that only adds to the player). */
     public boolean mcc$stockModel() {
         return mainModel == modelBipedMain && modelBipedMain != null && modelBipedMain.getClass() == ModelBiped.class;

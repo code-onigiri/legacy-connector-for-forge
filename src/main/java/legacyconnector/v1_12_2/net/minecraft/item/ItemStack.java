@@ -52,6 +52,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         this.itemDamage = meta;
     }
 
+
     public ItemStack(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
         this(block, 1);
     }
@@ -128,8 +129,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             mcc$seenTag = merged == null || merged.isEmpty() ? null : merged.copy();
             mcc$seenStored = stored;
         }
-        if (markTouched) dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
     }
+
 
     /** Writes the tag of a view back into its modern stack. */
     public void mcc$commit() {
@@ -184,13 +185,22 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 now.put(enchKey, new net.minecraft.nbt.ListTag());
             }
             mcc$storedPending = !dev.modding.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.anyToModern(now, b);
+
         }
         mcc$seenStored = dev.modding.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.snapshot(b);
         mcc$seenData = b.getTag() == null ? null : b.getTag().copy();
     }
 
+
     private void mcc$writeCount() {
         if (mcc$backing != null) mcc$backing.setCount(Math.max(0, stackSize));
+    }
+
+    /** Minecraft 1.9 to 1.10: replaces the stack's item. */
+    public void setItem(Item item) {
+        this.item = item;
+        if (mcc$backing != null && item != null) dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.followItem(this, mcc$backing);
+        mcc$changed();
     }
 
     /** The item of the stack; an empty stack has the air item (mods read the registry name of any stack's item). */
@@ -254,16 +264,34 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The stored damage/metadata value (read through to a view's modern stack for damageable items). */
     public int mcc$rawDamage() {
+        if (item != null && item.mcc$stackView != null && getTagCompound() != null) {
+            int shown = item.mcc$stackView.damage(stackTagCompound.mcc$modern());
+            if (shown >= 0) return shown;
+        }
         var b = mcc$backing;
-        if (b != null && b.isDamageableItem()) itemDamage = b.getDamageValue();
+        if (b != null && (mcc$worn(b) || mcc$stackDurability())) itemDamage = b.getDamageValue();
         return itemDamage;
     }
 
+    private static boolean mcc$worn(net.minecraft.world.item.ItemStack b) {
+        return b.isDamageableItem();
+    }
+
+    /** The item's durability depends on the stack: its damage lives in the modern stack's damage value although that item has no durability. */
+    private boolean mcc$stackDurability() {
+        return item != null && dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(item);
+    }
+
     public void mcc$setRawDamage(int damage) {
+        if (item != null && item.mcc$stackView != null && getTagCompound() != null
+                && item.mcc$stackView.setDamage(stackTagCompound.mcc$modern(), Math.max(0, damage))) {
+            mcc$changed();
+            return;
+        }
         this.itemDamage = damage;
         mcc$changed();
         var b = mcc$backing;
-        if (b != null && b.isDamageableItem()) b.setDamageValue(Math.max(0, damage));
+        if (b != null && (mcc$worn(b) || mcc$stackDurability())) b.setDamageValue(Math.max(0, damage));
         else if (b != null && !b.isEmpty() && item != null) dev.modding.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
     }
 
@@ -276,7 +304,9 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public boolean isItemStackDamageable() {
-        return item != null && item.getMaxDamage(this) > 0;
+        if (item == null || item.getMaxDamage(this) <= 0) return false;
+        NBTTagCompound tag = getTagCompound();
+        return tag == null || !tag.getBoolean("Unbreakable");
     }
 
     public boolean isStackable() {
@@ -284,7 +314,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public boolean isItemDamaged() {
-        return isItemStackDamageable() && getItemDamage() > 0;
+        return isItemStackDamageable() && item.isDamaged(this); // Forge asks the item (default: its damage is above 0)
     }
 
     public boolean hasTagCompound() {
@@ -586,8 +616,33 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         this.mcc$capKey = modern == null || modern.isEmpty() ? null : new java.lang.ref.WeakReference<>(modern);
     }
 
+    /** The legacy stack {@link #mcc$capabilities} was made for, when that is another one. */
+    private java.lang.ref.WeakReference<ItemStack> mcc$capMaker;
+
+    /**
+     * Many providers keep their state (energy, a tank) in the tag of the stack they were made for. That stack may have been a throw-away copy, or the view of a modern
+     * stack that was replaced since: it stands for {@code key} from now on, so what the provider reads and writes is the stack in the game. Two copies stay copies.
+     */
+    private void mcc$follow(net.minecraft.world.item.ItemStack key) {
+        ItemStack maker = mcc$capMaker == null ? null : mcc$capMaker.get();
+        if (maker == null || maker == this || key == null || key.isEmpty() || maker.item != item) return;
+        if (mcc$backing == key) mcc$commit(); // what this view changed is what the provider reads
+        if (maker.mcc$backing == key) return;
+        if (maker.mcc$backing != null || mcc$backing != null) maker.mcc$rebind(key);
+    }
+
+    /** Makes this stack, whatever it says, the live view of a modern stack. What it still had to write goes to the stack it was the view of. */
+    public void mcc$rebind(net.minecraft.world.item.ItemStack modern) {
+        if (mcc$backing != modern) mcc$commit();
+        mcc$bind(modern);
+        mcc$seenData = this; // nothing the stack holds: it is read again before the next use
+
+    }
+
     /** The provider {@code Item.initCapabilities} and {@code AttachCapabilitiesEvent<ItemStack>} attach to the stack, made once per stack as Forge did. */
+    @SuppressWarnings("unchecked")
     private legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider mcc$capabilities() {
+        if (mcc$capabilitiesMade && mcc$capabilities != null && mcc$backing != null) mcc$follow(mcc$backing);
         if (!mcc$capabilitiesMade && !isEmpty()) {
             mcc$capabilitiesMade = true;
             net.minecraft.world.item.ItemStack key = mcc$backing != null && !mcc$backing.isEmpty() ? mcc$backing : mcc$capKey == null ? null : mcc$capKey.get();
@@ -658,6 +713,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The {@code ench} list: compounds of a numeric enchantment id and a level. */
     public legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList getEnchantmentTagList() {
+        mcc$refreshTag();
         return stackTagCompound != null ? stackTagCompound.getTagList("ench", 10) : new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
     }
 
@@ -906,5 +962,31 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             if (name != null) list.add("\u00a78" + name);
         }
         return list;
+    }
+
+    /**
+     * 1.8: uses the stack on a block. 1.12 items read the stack from the player's hand, so it is put there for the call when it is another one (mods use
+     * stacks of their own through a fake player); what the hand holds after the call is what is left of it.
+     */
+    public boolean onItemUse(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side, float hitX, float hitY, float hitZ) {
+        if (isEmpty() || player == null) return false;
+        var hand = legacyconnector.v1_12_2.net.minecraft.util.EnumHand.MAIN_HAND;
+        ItemStack held = player.getHeldItem(hand);
+        boolean swap = held != this;
+        if (swap) player.setHeldItem(hand, this);
+        try {
+            return onItemUse(player, world, pos, hand, side, hitX, hitY, hitZ) == legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.SUCCESS;
+        } finally {
+            if (swap) {
+                ItemStack left = player.getHeldItem(hand);
+                if (left != this) setCount(left.isEmpty() ? 0 : left.getItem() == getItem() ? left.getCount() : getCount());
+                player.setHeldItem(hand, held);
+            }
+        }
+    }
+
+    /** 1.8 had one list for every slot: here the one of the slot the item is made for. */
+    public com.google.common.collect.Multimap<String, legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AttributeModifier> getAttributeModifiers() {
+        return getAttributeModifiers(legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.getSlotForItemStack(this));
     }
 }

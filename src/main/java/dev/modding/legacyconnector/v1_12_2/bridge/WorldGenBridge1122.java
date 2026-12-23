@@ -3,7 +3,6 @@ package dev.modding.legacyconnector.v1_12_2.bridge;
 import dev.modding.legacyconnector.core.flags.Flags;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicInteger;
 import legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
@@ -23,7 +22,6 @@ import dev.modding.legacyconnector.core.worldgen.LegacyWorldGenFeature;
  */
 public final class WorldGenBridge1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen");
-    private static final AtomicInteger FAILURES = new AtomicInteger();
     private static final java.util.Map<IWorldGenerator, java.util.concurrent.locks.ReentrantLock> LOCKS =
             java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
     private static boolean hooked;
@@ -68,6 +66,7 @@ public final class WorldGenBridge1122 {
         hooked = true;
         if (TIMING) Runtime.getRuntime().addShutdownHook(new Thread(WorldGenBridge1122::logTimes));
         LegacyWorldGenFeature.addDecorator((level, chunkX, chunkZ, seed) -> decorate(level, chunkX, chunkZ, seed, false));
+        dev.modding.legacyconnector.core.worldgen.DeniedKinds.addSource(TerrainEvents1122.KINDS);
         dev.modding.legacyconnector.core.worldgen.LegacyGenerators.addObservableSource(WorldGenBridge1122::features);
     }
 
@@ -188,11 +187,7 @@ public final class WorldGenBridge1122 {
             });
             if (TIMING) time(g.getClass().getName(), System.nanoTime() - g0);
         } catch (RuntimeException | LinkageError e) {
-            dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 world generator", g, e);
-            int n = FAILURES.incrementAndGet();
-            if (n <= 3 || n % 500 == 0) {
-                LOG.error("1.12.2 world generator {} failed in chunk {},{} ({} failures so far)", g.getClass().getName(), chunkX, chunkZ, n, e);
-            }
+            dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.12.2 world generator", g, "chunk " + chunkX + "," + chunkZ, e);
         } finally {
             dev.modding.legacyconnector.core.worldgen.GenAudit.end(audit);
         }
@@ -207,19 +202,21 @@ public final class WorldGenBridge1122 {
         List<IWorldGenerator> gens = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$worldGenerators();
         // in ordinary dimensions the generators with a placed feature of their own run from it (after this one, in legacy order)
         if (!modDimension) gens.removeIf(g -> dev.modding.legacyconnector.core.worldgen.LegacyGenerators.covered(level, g));
-        boolean events = TerrainEvents1122.wanted();
+        // a mod dimension's own generator posts its events; posting the overworld's as well ran every handler twice there
+        boolean events = !modDimension && TerrainEvents1122.wanted();
         if (gens.isEmpty() && !events) return;
         World world = WorldBridge1122.wrap(level);
         try {
             WorldEvents1122.earlyLoad(level, chunkX, chunkZ);
         } catch (RuntimeException | LinkageError e) {
-            LOG.warn("1.12.2 chunk load events failed before decorating chunk {},{}: {}", chunkX, chunkZ, e.toString());
+            dev.modding.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.12.2 chunk load events", null, "chunk " + chunkX + "," + chunkZ, e);
         }
         legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$beginPopulating(chunkX, chunkZ);
         try {
             // 1.12 populated the chunk (with its terrain events) before GameRegistry ran the mods' generators
             long t0 = TIMING ? System.nanoTime() : 0;
-            if (events) TerrainEvents1122.populate(world, worldSeed, chunkX, chunkZ, GeneratorProviders1122.forWorld(world, DUMMY));
+            if (events) TerrainEvents1122.populate(world, worldSeed, chunkX, chunkZ, GeneratorProviders1122.forWorld(world, DUMMY),
+                    !LegacyBiomes1122.isLegacyChunk(level, chunkX, chunkZ));
             if (TIMING) time("terrain events (populate)", System.nanoTime() - t0);
             Random fmlRandom = new Random(worldSeed);
             long chunkSeed = chunkSeed(worldSeed, chunkX, chunkZ);

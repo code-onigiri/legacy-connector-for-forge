@@ -203,8 +203,8 @@ public final class LegacyResourcePacks {
         private net.minecraft.server.packs.resources.IoSupplier<InputStream> rawEntry(String n) {
             java.io.File file = packFile(pack);
             if (file.isDirectory()) {
-                java.io.File f = new java.io.File(file, n);
-                return f.isFile() ? () -> new java.io.FileInputStream(f) : null;
+                java.io.File f = dev.modding.legacyconnector.core.SafePaths.inside(file, n);
+                return f != null && f.isFile() ? () -> new java.io.FileInputStream(f) : null;
             }
             if (!file.isFile()) return null;
             try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {

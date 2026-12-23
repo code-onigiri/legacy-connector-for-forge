@@ -13,6 +13,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.WorldType;
  */
 public class WorldInfo {
     private final net.minecraft.world.level.Level level;
+    /** True for the info of a level itself, false for one that was read, copied or made by a mod. */
+    private boolean ownView;
 
     private long randomSeed;
     private WorldType terrainType = WorldType.DEFAULT;
@@ -67,6 +69,15 @@ public class WorldInfo {
         initialized = !nbt.hasKey("initialized") || nbt.getBoolean("initialized");
         if (nbt.hasKey("Difficulty")) difficulty = EnumDifficulty.byId(nbt.getByte("Difficulty"));
         difficultyLocked = nbt.getBoolean("DifficultyLocked");
+        if (nbt.hasKey("BorderCenterX")) mcc$borderCenterX = nbt.getDouble("BorderCenterX");
+        if (nbt.hasKey("BorderCenterZ")) mcc$borderCenterZ = nbt.getDouble("BorderCenterZ");
+        if (nbt.hasKey("BorderSize")) mcc$borderSize = nbt.getDouble("BorderSize");
+        if (nbt.hasKey("BorderSizeLerpTime")) mcc$borderLerpTime = nbt.getLong("BorderSizeLerpTime");
+        if (nbt.hasKey("BorderSizeLerpTarget")) mcc$borderLerpTarget = nbt.getDouble("BorderSizeLerpTarget");
+        if (nbt.hasKey("BorderSafeZone")) mcc$borderSafeZone = nbt.getDouble("BorderSafeZone");
+        if (nbt.hasKey("BorderDamagePerBlock")) mcc$borderDamagePerBlock = nbt.getDouble("BorderDamagePerBlock");
+        if (nbt.hasKey("BorderWarningBlocks")) mcc$borderWarningDistance = nbt.getInteger("BorderWarningBlocks");
+        if (nbt.hasKey("BorderWarningTime")) mcc$borderWarningTime = nbt.getInteger("BorderWarningTime");
     }
 
     public WorldInfo(WorldInfo other) {
@@ -82,6 +93,7 @@ public class WorldInfo {
 
     private WorldInfo(net.minecraft.world.level.Level level) {
         this.level = level;
+        this.ownView = true;
     }
 
     private static final java.util.Map<net.minecraft.world.level.Level, WorldInfo> VIEWS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -115,6 +127,15 @@ public class WorldInfo {
         gameType = o.getGameType();
         hardcore = o.isHardcoreModeEnabled();
         difficulty = o.getDifficulty();
+        mcc$borderCenterX = o.mcc$borderCenterX;
+        mcc$borderCenterZ = o.mcc$borderCenterZ;
+        mcc$borderSize = o.mcc$borderSize;
+        mcc$borderLerpTime = o.mcc$borderLerpTime;
+        mcc$borderLerpTarget = o.mcc$borderLerpTarget;
+        mcc$borderSafeZone = o.mcc$borderSafeZone;
+        mcc$borderDamagePerBlock = o.mcc$borderDamagePerBlock;
+        mcc$borderWarningDistance = o.mcc$borderWarningDistance;
+        mcc$borderWarningTime = o.mcc$borderWarningTime;
     }
 
     private net.minecraft.world.level.storage.ServerLevelData server() {
@@ -357,40 +378,135 @@ public class WorldInfo {
         difficultyLocked = locked;
     }
 
+    /*
+     * The border settings. The info of a running server level is a view of that level's border; any other info (read from a tag, a copy, a mod's
+     * own subclass for its dimension) keeps what was set on it, null until then.
+     */
+    private Double mcc$borderCenterX;
+    private Double mcc$borderCenterZ;
+    private Double mcc$borderSize;
+    private Double mcc$borderSafeZone;
+    private Double mcc$borderDamagePerBlock;
+    private Integer mcc$borderWarningDistance;
+    private Integer mcc$borderWarningTime;
+    private Double mcc$borderLerpTarget;
+    private Long mcc$borderLerpTime;
+
+    private net.minecraft.world.level.border.WorldBorder liveBorder() {
+        return ownView && level instanceof net.minecraft.server.level.ServerLevel ? level.getWorldBorder() : null;
+    }
+
     public double getBorderCenterX() {
+        if (mcc$borderCenterX != null) return mcc$borderCenterX;
         return level != null ? level.getWorldBorder().getCenterX() : 0.0D;
     }
 
     public double getBorderCenterZ() {
+        if (mcc$borderCenterZ != null) return mcc$borderCenterZ;
         return level != null ? level.getWorldBorder().getCenterZ() : 0.0D;
     }
 
     public double getBorderSize() {
+        if (mcc$borderSize != null) return mcc$borderSize;
         return level != null ? level.getWorldBorder().getSize() : 6.0E7D;
     }
 
     public double getBorderSafeZone() {
+        if (mcc$borderSafeZone != null) return mcc$borderSafeZone;
         return level != null ? level.getWorldBorder().getDamageSafeZone() : 5.0D;
     }
 
     public double getBorderDamagePerBlock() {
+        if (mcc$borderDamagePerBlock != null) return mcc$borderDamagePerBlock;
         return level != null ? level.getWorldBorder().getDamagePerBlock() : 0.2D;
     }
 
     public int getBorderWarningDistance() {
+        if (mcc$borderWarningDistance != null) return mcc$borderWarningDistance;
         return level != null ? level.getWorldBorder().getWarningBlocks() : 5;
     }
 
     public int getBorderWarningTime() {
+        if (mcc$borderWarningTime != null) return mcc$borderWarningTime;
         return level != null ? level.getWorldBorder().getWarningTime() : 15;
     }
 
     public double getBorderLerpTarget() {
+        if (mcc$borderLerpTarget != null) return mcc$borderLerpTarget;
         return level != null ? level.getWorldBorder().getLerpTarget() : getBorderSize();
     }
 
     public long getBorderLerpTime() {
+        if (mcc$borderLerpTime != null) return mcc$borderLerpTime;
         return level != null ? level.getWorldBorder().getLerpRemainingTime() : 0L;
+    }
+
+    /** 1.12's setter of the border's centre; its MCP name is get, with a value. */
+    public void getBorderCenterX(double value) {
+        var border = liveBorder();
+        if (border != null) border.setCenter(value, border.getCenterZ());
+        else mcc$borderCenterX = value;
+    }
+
+    /** 1.12's setter of the border's centre; its MCP name is get, with a value. */
+    public void getBorderCenterZ(double value) {
+        var border = liveBorder();
+        if (border != null) border.setCenter(border.getCenterX(), value);
+        else mcc$borderCenterZ = value;
+    }
+
+    /** The border's width now; a border on its way to another width carries on from here. */
+    public void setBorderSize(double value) {
+        var border = liveBorder();
+        if (border == null) mcc$borderSize = value;
+        else if (border.getLerpRemainingTime() > 0L) border.lerpSizeBetween(value, border.getLerpTarget(), border.getLerpRemainingTime());
+        else border.setSize(value);
+    }
+
+    /** The width the border moves to, over {@link #setBorderLerpTime}: both are needed, in either order, before a live border starts to move. */
+    public void setBorderLerpTarget(double value) {
+        mcc$borderLerpTarget = value;
+        startLerp();
+    }
+
+    public void setBorderLerpTime(long value) {
+        mcc$borderLerpTime = value;
+        startLerp();
+    }
+
+    private void startLerp() {
+        var border = liveBorder();
+        if (border == null) return;
+        double target = mcc$borderLerpTarget != null ? mcc$borderLerpTarget : border.getLerpTarget();
+        long time = mcc$borderLerpTime != null ? mcc$borderLerpTime : border.getLerpRemainingTime();
+        if (time > 0L && target != border.getSize()) border.lerpSizeBetween(border.getSize(), target, time);
+        else if (mcc$borderLerpTarget == null || mcc$borderLerpTime == null) return; // the other half is still to come
+        mcc$borderLerpTarget = null;
+        mcc$borderLerpTime = null;
+    }
+
+    public void setBorderSafeZone(double value) {
+        var border = liveBorder();
+        if (border != null) border.setDamageSafeZone(value);
+        else mcc$borderSafeZone = value;
+    }
+
+    public void setBorderDamagePerBlock(double value) {
+        var border = liveBorder();
+        if (border != null) border.setDamagePerBlock(value);
+        else mcc$borderDamagePerBlock = value;
+    }
+
+    public void setBorderWarningDistance(int value) {
+        var border = liveBorder();
+        if (border != null) border.setWarningBlocks(value);
+        else mcc$borderWarningDistance = value;
+    }
+
+    public void setBorderWarningTime(int value) {
+        var border = liveBorder();
+        if (border != null) border.setWarningTime(value);
+        else mcc$borderWarningTime = value;
     }
 
     /** Per-dimension data Forge kept in level.dat (by dimension id); kept for the session. */
@@ -435,6 +551,15 @@ public class WorldInfo {
         tag.setBoolean("allowCommands", areCommandsAllowed());
         tag.setString("generatorName", getTerrainType() == null ? "default" : getTerrainType().getName());
         tag.setString("generatorOptions", getGeneratorOptions() == null ? "" : getGeneratorOptions());
+        tag.setDouble("BorderCenterX", getBorderCenterX());
+        tag.setDouble("BorderCenterZ", getBorderCenterZ());
+        tag.setDouble("BorderSize", getBorderSize());
+        tag.setLong("BorderSizeLerpTime", getBorderLerpTime());
+        tag.setDouble("BorderSizeLerpTarget", getBorderLerpTarget());
+        tag.setDouble("BorderSafeZone", getBorderSafeZone());
+        tag.setDouble("BorderDamagePerBlock", getBorderDamagePerBlock());
+        tag.setInteger("BorderWarningBlocks", getBorderWarningDistance());
+        tag.setInteger("BorderWarningTime", getBorderWarningTime());
         if (playerNbt != null) tag.setTag("Player", playerNbt);
         return tag;
     }

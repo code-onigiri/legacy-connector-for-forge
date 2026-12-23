@@ -69,7 +69,7 @@ final class ItemProperties1122 {
         ItemProperties.register(modern, key, (stack, level, entity, seed) -> {
             try {
                 EntityLivingBase living = entity != null && EntityBridge1122.wrap(entity) instanceof EntityLivingBase l ? l : null;
-                return getter.apply(Stacks1122.fromModern(stack), level == null ? null : WorldBridge1122.wrap(level), living);
+                return getter.apply(stackFor(stack, entity, living), level == null ? null : WorldBridge1122.wrap(level), living);
             } catch (RuntimeException | LinkageError e) {
                 RenderErrors1122.report("an item model property of " + legacy.getClass().getName(), e);
                 return 0.0F;
@@ -80,9 +80,10 @@ final class ItemProperties1122 {
     /**
      * The legacy stack a property getter is asked about. 1.12 handed it the very object in the entity's hand, and getters compare it by
      * identity ({@code entity.getActiveItemStack() == stack ? 1 : 0}, how every bow model knows it is being drawn), so a stack that is in a
-     * hand is that hand's legacy stack; with a fresh conversion bows kept their standby model and pose while drawn.
+     * hand is that hand's legacy stack; with a fresh conversion bows kept their standby model and pose while drawn. A model's own
+     * {@code ItemOverrideList} gets the same stack ({@code Models1122}): its overrides ask the same getters (Wizardry's wands point while casting).
      */
-    private static legacyconnector.v1_12_2.net.minecraft.item.ItemStack stackFor(net.minecraft.world.item.ItemStack stack, LivingEntity entity,
+    static legacyconnector.v1_12_2.net.minecraft.item.ItemStack stackFor(net.minecraft.world.item.ItemStack stack, LivingEntity entity,
             EntityLivingBase living) {
         if (living != null) {
             for (var hand : net.minecraft.world.InteractionHand.values()) {
@@ -121,9 +122,8 @@ final class ItemProperties1122 {
     }
 
     private static int registerMesh(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
-        var mesh = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item);
-        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$variantList(item);
-        if (mesh == null || variants.isEmpty()) return 0;
+        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackModels(item);
+        if (variants.isEmpty()) return 0;
         java.util.Map<String, Integer> index = new java.util.HashMap<>();
         for (int i = 0; i < variants.size(); i++) {
             var v = variants.get(i);
@@ -134,6 +134,8 @@ final class ItemProperties1122 {
         for (var entry : ItemBridge1122.variants(item).entrySet()) {
             var modern = entry.getValue();
             if (modern == null || !done.add(modern)) continue;
+            var mesh = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackMesh(item, modern);
+            if (mesh == null) continue;
             ClampedItemPropertyFunction function = new ClampedItemPropertyFunction() {
                 /** The position is the value (the clamped default call would cut it to 1). */
                 @Override

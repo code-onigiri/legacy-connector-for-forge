@@ -35,6 +35,13 @@ public final class LegacySprites {
     private static int reportedMissing;
 
     public static final class ModResources extends legacyconnector.v1_7_10.net.minecraft.client.resources.SimpleReloadableResourceManager {
+        public ModResources() {
+            var vanilla = new legacyconnector.v1_7_10.net.minecraft.client.resources.FallbackResourceManager(
+                    legacyconnector.v1_7_10.net.minecraft.client.resources.ResourcePackRepository.INSTANCE.rprMetadataSerializer);
+            vanilla.addResourcePack(legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE);
+            domainResourceManagers.put("minecraft", vanilla);
+        }
+
         @Override
         public Set getResourceDomains() {
             return Set.of();
@@ -219,7 +226,7 @@ public final class LegacySprites {
          * FontRenderer (Thaumcraft's Thaumonomicon) measure glyphs by the blue channel, so every glyph measured 9 pixels and
          * book text wrapped after a few words and ran off the page. Vanilla font textures are handed out the 1.7.10 way.
          */
-        static byte[] legacyFontPixels(String ns, String path, byte[] png) {
+        public static byte[] legacyFontPixels(String ns, String path, byte[] png) {
             if (!ns.equals("minecraft") || !path.startsWith("textures/font/") || !path.endsWith(".png")) return png;
             return LEGACY_FONTS.computeIfAbsent(path + "#" + png.length, k -> {
                 try {
@@ -262,6 +269,12 @@ public final class LegacySprites {
                 // not available this early, or not a valid location
             }
             return null;
+        }
+
+        /** The game's own file at its 1.7.10 place under {@code assets/minecraft/}, as that version had it; null when there is none (or not this early). */
+        public static byte[] vanilla(String path) {
+            byte[] found = modernResource("minecraft", path);
+            return found == null ? null : legacyFontPixels("minecraft", path, found);
         }
 
         /** Assets of the running game (vanilla textures and the like); 1.7.10's glyph widths, which 1.21 no longer ships. */

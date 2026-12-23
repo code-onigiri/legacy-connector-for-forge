@@ -277,7 +277,12 @@ public final class Dimensions1122 {
                             }
 
                             @Override public void visitVarInsn(int opcode, int var) { lastConst = -1; }
-                            @Override public void visitMethodInsn(int opcode, String owner, String n, String d, boolean itf) { lastConst = -1; }
+                            @Override
+                            public void visitMethodInsn(int opcode, String owner, String n, String d, boolean itf) {
+                                // before 1.11 the field said the opposite (hasNoSky): its write is a call of Redirects1102.setNoSky
+                                if ("setNoSky".equals(n) && lastConst >= 0) cleared[0] = lastConst == 1;
+                                lastConst = -1;
+                            }
                             @Override public void visitLdcInsn(Object value) { lastConst = -1; }
                             @Override public void visitIntInsn(int opcode, int operand) { lastConst = -1; }
                             @Override public void visitTypeInsn(int opcode, String type) { lastConst = -1; }

@@ -38,6 +38,7 @@ public final class RenderEvents1710 {
 
     private static void onStage(RenderLevelStageEvent e) {
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            LegacyDimensionEffects.lowerSky(e);
             legacyconnector.v1_7_10.net.minecraft.client.renderer.ActiveRenderInfo.mcc$update(e.getCamera().getYRot(), e.getCamera().getXRot());
             var window = Minecraft.getInstance().getWindow();
             legacyconnector.v1_7_10.net.minecraft.client.renderer.ActiveRenderInfo.mcc$updateMatrices(

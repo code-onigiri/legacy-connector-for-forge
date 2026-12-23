@@ -60,6 +60,7 @@ public final class VanillaEntities1122 {
         put("item.EntityMinecartCommandBlock", () -> EntityType.COMMAND_BLOCK_MINECART);
         put("EntityLeashKnot", () -> EntityType.LEASH_KNOT);
         put("EntityAreaEffectCloud", () -> EntityType.AREA_EFFECT_CLOUD);
+        put("projectile.EntityArrow", () -> EntityType.ARROW); // 1.8: new EntityArrow(world, shooter, velocity)
         put("projectile.EntityTippedArrow", () -> EntityType.ARROW);
         put("projectile.EntitySpectralArrow", () -> EntityType.SPECTRAL_ARROW);
         put("projectile.EntitySnowball", () -> EntityType.SNOWBALL);
@@ -161,6 +162,7 @@ public final class VanillaEntities1122 {
         if (m == null) {
             Map<EntityType<?>, String> made = new IdentityHashMap<>();
             TYPES.forEach((legacy, type) -> {
+                if (legacy.equals("projectile.EntityArrow")) return; // a modern arrow is viewed as 1.12's EntityTippedArrow
                 try {
                     made.putIfAbsent(type.get(), legacy);
                 } catch (RuntimeException | LinkageError e) {

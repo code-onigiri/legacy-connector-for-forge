@@ -47,6 +47,15 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
         return layerRenderers.add(cast);
     }
 
+    /** 1.8.9 (gone in 1.9): takes a layer off the renderer. */
+    public <V extends EntityLivingBase, U extends LayerRenderer<V>> boolean removeLayer(U layer) {
+        int at = layerRenderers.indexOf(layer);
+        if (at < 0) return false;
+        layerRenderers.remove(at);
+        if (at < mcc$builtInLayers) mcc$builtInLayers--;
+        return true;
+    }
+
     public ModelBase getMainModel() {
         return mainModel;
     }
@@ -211,24 +220,16 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
 
     /**
      * 1.12 tinted the model red while hurt and by {@link #getColorMultiplier} with a texture combiner. The hurt tint is the modern
-     * overlay texture (set for the whole legacy draw); a colour multiplier is applied as the current colour.
+     * overlay texture (set for the whole legacy draw); a colour multiplier is mixed in as white of the same texture and the current colour.
      */
     protected boolean setBrightness(T entitylivingbaseIn, float partialTicks, boolean combineTextures) {
         float brightness = entitylivingbaseIn.getBrightness();
         int color = getColorMultiplier(entitylivingbaseIn, brightness, partialTicks);
-        int alpha = color >> 24 & 255;
-        if (alpha <= 0) return false;
-        float a = alpha / 255.0F;
-        // blend toward the multiplier's colour, as the combiner's interpolation did
-        float r = 1.0F - a + a * (color >> 16 & 255) / 255.0F;
-        float g = 1.0F - a + a * (color >> 8 & 255) / 255.0F;
-        float b = 1.0F - a + a * (color & 255) / 255.0F;
-        GlStateManager.color(r, g, b, 1.0F);
-        return true;
+        return dev.modding.legacyconnector.v1_7_10.client.RenderContext.beginTint(color);
     }
 
     protected void unsetBrightness() {
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        dev.modding.legacyconnector.v1_7_10.client.RenderContext.endTint();
     }
 
     protected void renderLivingAt(T entityLivingBaseIn, double x, double y, double z) {
@@ -293,6 +294,21 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
 
     @Override
     public void renderName(T entity, double x, double y, double z) {
+        mcc$betweenSpecials(this, entity, x, y, z, () -> mcc$drawName(entity, x, y, z));
+    }
+
+    /** Forge posted RenderLivingEvent.Specials around the name tag, whether or not there was one to show; cancelling Pre leaves tag and Post out. */
+    static void mcc$betweenSpecials(RenderLivingBase<?> renderer, EntityLivingBase entity, double x, double y, double z, Runnable tag) {
+        var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class)
+                && bus.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre<>(entity, renderer, x, y, z))) return;
+        tag.run();
+        if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) {
+            bus.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post<>(entity, renderer, x, y, z));
+        }
+    }
+
+    private void mcc$drawName(T entity, double x, double y, double z) {
         if (!canRenderName(entity)) return;
         double distance = renderManager.renderViewEntity == null ? 0.0D : entity.getDistanceSq(renderManager.renderViewEntity);
         float range = entity.isSneaking() ? NAME_TAG_RANGE_SNEAK : NAME_TAG_RANGE;

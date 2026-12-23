@@ -413,7 +413,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
         private List<ClientTooltipComponent> tooltip(TemplateRecipeHandler h, int mouseX, int mouseY) {
             try {
                 int my = mouseY + NeiBridge.pageShift(recipe);
-                List<String> tips = new RecipeScreen(h, mouseX, my).getTooltip(h, recipe.index());
+                List<String> tips = new RecipeScreen(h, recipe.index(), mouseX, my).getTooltip(h, recipe.index());
                 if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mouseX, my);
                 if (tips.isEmpty()) return List.of();
                 List<ClientTooltipComponent> out = new ArrayList<>(tips.size());

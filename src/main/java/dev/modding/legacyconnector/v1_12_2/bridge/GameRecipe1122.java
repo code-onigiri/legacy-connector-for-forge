@@ -1,0 +1,111 @@
+package dev.modding.legacyconnector.v1_12_2.bridge;
+
+import java.util.Map;
+import legacyconnector.v1_12_2.net.minecraft.inventory.InventoryCrafting;
+import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe;
+import legacyconnector.v1_12_2.net.minecraft.item.crafting.Ingredient;
+import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
+import legacyconnector.v1_12_2.net.minecraft.world.World;
+import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeManager;
+import dev.modding.legacyconnector.core.ReloadRecipes;
+
+/**
+ * A recipe of the game (vanilla's, a data pack's or a modern mod's) as 1.12's recipe registry held it: the registry's lookups by name
+ * ({@code CraftingManager.getRecipe}, {@code ForgeRegistries.RECIPES}) find {@code minecraft:ender_eye} as 1.12 did ({@code Registries1122.Reg.find}), and the recipe answers its name, result, ingredients and grid size. Crafting stays the game's own (the crafting
+ * table asks the modern recipes), so {@link #matches} is false.
+ */
+public final class GameRecipe1122 extends IForgeRegistryEntry.Impl<IRecipe> implements IRecipe {
+    private static final Map<Recipe<?>, GameRecipe1122> VIEWS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private final Recipe<?> holder;
+
+    private GameRecipe1122(Recipe<?> holder) {
+        this.holder = holder;
+        setRegistryName(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(holder.getId().getNamespace(), holder.getId().getPath()));
+    }
+
+    /** The view of the game's recipe of this id, or null when there is none. One view per recipe of a reload. */
+    static IRecipe byName(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
+        if (name == null) return null;
+        RecipeManager manager = ReloadRecipes.manager();
+        var id = net.minecraft.resources.ResourceLocation.tryBuild(name.getNamespace(), name.getPath());
+        if (manager == null || id == null) return null;
+        var holder = manager.byKey(id).orElse(null);
+        if (holder == null && "minecraft".equals(name.getNamespace())) {
+            String renamed = renamedVanilla(name.getPath());
+            var other = renamed == null ? null : net.minecraft.resources.ResourceLocation.tryParse(renamed);
+            if (other != null) holder = manager.byKey(other).orElse(null);
+        }
+        return holder == null ? null : VIEWS.computeIfAbsent(holder, GameRecipe1122::new);
+    }
+
+    /**
+     * The modern id of a vanilla 1.12 recipe that 1.21 names otherwise: 1.12 named its recipes after the item they make, so a recipe named after an item
+     * 1.21 renamed ({@code speckled_melon}, now {@code glistering_melon_slice}) is the recipe named after the modern item. Null when the name is no
+     * renamed vanilla item.
+     */
+    public static String renamedVanilla(String path) {
+        try {
+            var item = Registries1122.ITEMS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", path));
+            var modern = item == null ? null : ItemBridge1122.modern(item, 0);
+            if (modern == null) return null;
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(modern);
+            return id.getNamespace().equals("minecraft") && !id.getPath().equals(path) ? id.toString() : null;
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    public Recipe<?> mcc$holder() {
+        return holder;
+    }
+
+    @Override
+    public boolean matches(InventoryCrafting inv, World worldIn) {
+        return false;
+    }
+
+    @Override
+    public ItemStack getCraftingResult(InventoryCrafting inv) {
+        return getRecipeOutput().copy();
+    }
+
+    @Override
+    public boolean canFit(int width, int height) {
+        return holder.canCraftInDimensions(width, height);
+    }
+
+    @Override
+    public ItemStack getRecipeOutput() {
+        var registries = ReloadRecipes.registries();
+        try {
+            return Stacks1122.fromModern(holder.getResultItem(registries != null ? registries : net.minecraft.core.RegistryAccess.EMPTY));
+        } catch (RuntimeException e) {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    @Override
+    public NonNullList<Ingredient> getIngredients() {
+        NonNullList<Ingredient> out = NonNullList.create();
+        for (var ingredient : holder.getIngredients()) {
+            var stacks = ingredient.getItems();
+            ItemStack[] legacy = new ItemStack[stacks.length];
+            for (int i = 0; i < stacks.length; i++) legacy[i] = Stacks1122.fromModern(stacks[i]);
+            out.add(Ingredient.fromStacks(legacy));
+        }
+        return out;
+    }
+
+    @Override
+    public boolean isDynamic() {
+        return holder.isSpecial();
+    }
+
+    @Override
+    public String getGroup() {
+        return holder.getGroup();
+    }
+}

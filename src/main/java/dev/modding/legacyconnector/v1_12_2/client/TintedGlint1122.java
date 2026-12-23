@@ -65,7 +65,7 @@ public final class TintedGlint1122 extends RenderType {
         if (copy == null) return null;
         var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers();
         if (source != buffers.bufferSource() && source != buffers.outlineBufferSource()) return null;
-        if (Boolean.TRUE.equals(dev.modding.legacyconnector.compat.IrisState.shaderPackInUse())) return null;
+        if (dev.modding.legacyconnector.compat.IrisState.overridingShaders()) return null;
         return copy;
     }
 

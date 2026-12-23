@@ -37,6 +37,116 @@ public class PlayerAdvancements {
         this.player = player;
     }
 
+    private dev.modding.legacyconnector.mixin.PlayerAdvancementsPlayerAccess mcc$access() {
+        var modern = mcc$modern();
+        return modern == null ? null : (dev.modding.legacyconnector.mixin.PlayerAdvancementsPlayerAccess) (Object) modern;
+    }
+
+    /** 1.12's field {@code progress}: the progress of every advancement the player has started (a snapshot of the modern progress, as views). */
+    public static java.util.Map<Advancement, AdvancementProgress> mcc$get$progress(PlayerAdvancements p) {
+        java.util.Map<Advancement, AdvancementProgress> out = new java.util.LinkedHashMap<>();
+        var access = p.mcc$access();
+        if (access != null) access.legacyconnector$progress().forEach((holder, progress) -> out.put(Advancement.mcc$of(holder), new AdvancementProgress(progress)));
+        return out;
+    }
+
+    /**
+     * 1.12's field {@code visible}: the advancements the player is shown. Reads the modern set; adding or removing changes nothing by itself, as in 1.12
+     * where only the packet built from {@code visibilityChanged} told the client: 1.20.1 decides visibility when it updates a tree.
+     */
+    public static java.util.Set<Advancement> mcc$get$visible(PlayerAdvancements p) {
+        var access = p.mcc$access();
+        java.util.Set<net.minecraft.advancements.Advancement> modern = access == null ? java.util.Set.of() : access.legacyconnector$visible();
+        return new java.util.AbstractSet<>() {
+            @Override
+            public java.util.Iterator<Advancement> iterator() {
+                var it = java.util.List.copyOf(modern).iterator();
+                return new java.util.Iterator<>() {
+                    public boolean hasNext() {
+                        return it.hasNext();
+                    }
+
+                    public Advancement next() {
+                        return Advancement.mcc$of(it.next());
+                    }
+                };
+            }
+
+            @Override
+            public int size() {
+                return modern.size();
+            }
+
+            @Override
+            public boolean contains(Object o) {
+                return o instanceof Advancement a && a.mcc$modern() != null && modern.contains(a.mcc$modern());
+            }
+
+            @Override
+            public boolean add(Advancement a) {
+                return a != null && !contains(a);
+            }
+
+            @Override
+            public boolean remove(Object o) {
+                return contains(o);
+            }
+        };
+    }
+
+    /**
+     * 1.12's field {@code visibilityChanged}: an advancement added here has its visibility sent to the player with the next update. 1.20.1 updates
+     * whole trees: adding marks the advancement's tree, and the update asks {@link #shouldBeVisible} (with the coremod hooks) of each advancement in it.
+     */
+    public static java.util.Set<Advancement> mcc$get$visibilityChanged(PlayerAdvancements p) {
+        var access = p.mcc$access();
+        return new java.util.AbstractSet<>() {
+            @Override
+            public java.util.Iterator<Advancement> iterator() {
+                return java.util.Collections.emptyIterator();
+            }
+
+            @Override
+            public int size() {
+                return 0;
+            }
+
+            @Override
+            public boolean add(Advancement a) {
+                if (access == null || a == null || a.mcc$modern() == null) return false;
+                access.legacyconnector$markForVisibilityUpdate(a.mcc$modern());
+                return true;
+            }
+        };
+    }
+
+    /**
+     * Whether the advancement is shown to the player: the coremod hooks' answer, else 1.12's rule (it, or one of its children, is done, or it and up to
+     * two ancestors are neither hidden nor without display until a done one).
+     */
+    public boolean shouldBeVisible(Advancement advancement) {
+        if (dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.active()) {
+            Object[] a = dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.answer(advancement, this);
+            if (a != null && a[0] instanceof Boolean b) return b;
+        }
+        Advancement current = advancement;
+        for (int i = 0; current != null && i <= 2; i++) {
+            if (i == 0 && mcc$doneSelfOrChild(current)) return true;
+            DisplayInfo display = current.getDisplay();
+            if (display == null) return false;
+            if (getProgress(current).isDone()) return true;
+            if (display.isHidden()) return false;
+            current = current.getParent();
+        }
+        return false;
+    }
+
+    private boolean mcc$doneSelfOrChild(Advancement advancement) {
+        if (getProgress(advancement).isDone()) return true;
+        for (Advancement child : advancement.getChildren()) if (mcc$doneSelfOrChild(child)) return true;
+        return false;
+    }
+
     public boolean grantCriterion(Advancement advancement, String criterionName) {
         var modern = mcc$modern();
         return modern != null && advancement != null && modern.award(advancement.mcc$modern(), criterionName);

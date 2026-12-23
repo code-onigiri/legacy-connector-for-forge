@@ -139,10 +139,19 @@ public abstract class MobSpawnerBaseLogic {
         return id == null || id.isEmpty() ? null : new ResourceLocation(id);
     }
 
+    /** 1.8 to 1.10: the old name of the entity ("Pig"). */
+    public String getEntityNameToSpawn() {
+        ResourceLocation id = getEntityId();
+        if (id == null) return "Pig";
+        var type = legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getClassFromName(id.toString());
+        return type == null ? id.getPath() : type.getSimpleName().replaceFirst("^Entity", "");
+    }
+
     public void setEntityId(ResourceLocation id) {
         if (id == null) return;
         spawnData.getNbt().setString("id", id.toString());
-        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id.mcc$modern());
+        var modernId = net.minecraft.resources.ResourceLocation.tryParse(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.modernEntityId(id.toString()));
+        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(modernId);
         if (type.isPresent()) {
             // off the server thread (a structure placed during generation) the level's random is not used: it throws when two threads share it
             var level = mcc$spawnerLevel();
@@ -231,7 +240,64 @@ public abstract class MobSpawnerBaseLogic {
         if (p_184993_1_ == null) return;
         spawnData = p_184993_1_;
         String id = p_184993_1_.getNbt().getString("id");
-        if (id != null && !id.isEmpty()) setEntityId(new ResourceLocation(id));
+        if (id == null || id.isEmpty()) return;
+        setEntityId(new ResourceLocation(id));
+        // the entry is the whole entity (equipment, name, a mod's own keys), not only its id
+        var next = mcc$spawner.nextSpawnData;
+        if (next == null) return;
+        var target = next.getEntityToSpawn();
+        for (String key : java.util.List.copyOf(target.getAllKeys())) if (!"id".equals(key)) target.remove(key);
+        var data = dev.modding.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.entity(p_184993_1_.getNbt().mcc$modern());
+        for (String key : data.getAllKeys()) if (!"id".equals(key)) target.put(key, data.get(key).copy());
+    }
+
+    /** 1.8's entry of a spawner's list: the entity's old name and its data ({@link WeightedSpawnerEntity} since 1.9). */
+    public class WeightedRandomMinecart extends legacyconnector.v1_12_2.net.minecraft.util.WeightedRandom.Item {
+        private final NBTTagCompound nbtData;
+        private final String entityType;
+
+        public WeightedRandomMinecart(NBTTagCompound tagCompoundIn) {
+            this(tagCompoundIn.getCompoundTag("Properties"), tagCompoundIn.getString("Type"), tagCompoundIn.getInteger("Weight"));
+        }
+
+        public WeightedRandomMinecart(NBTTagCompound tagCompoundIn, String type) {
+            this(tagCompoundIn, type, 1);
+        }
+
+        private WeightedRandomMinecart(NBTTagCompound data, String type, int weight) {
+            super(weight);
+            this.nbtData = data;
+            this.entityType = type;
+        }
+
+        public NBTTagCompound toNBT() {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setTag("Properties", nbtData);
+            tag.setString("Type", entityType);
+            tag.setInteger("Weight", itemWeight);
+            return tag;
+        }
+
+        private WeightedSpawnerEntity mcc$entry() {
+            var data = nbtData == null ? new NBTTagCompound() : nbtData.copy();
+            var type = legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getClassFromName(entityType);
+            ResourceLocation id = type == null ? new ResourceLocation(entityType) : legacyconnector.v1_12_2.net.minecraft.entity.EntityList.getKey(type);
+            data.setString("id", id != null ? id.toString() : entityType);
+            return new WeightedSpawnerEntity(itemWeight, data);
+        }
+    }
+
+    private WeightedRandomMinecart mcc$randomEntity;
+
+    /** 1.8: the entry the spawner spawns next, null when it only has a name. */
+    private WeightedRandomMinecart getRandomEntity() {
+        return mcc$randomEntity;
+    }
+
+    /** 1.8: what the spawner spawns next, with its data. */
+    public void setRandomEntity(WeightedRandomMinecart entry) {
+        mcc$randomEntity = entry;
+        if (entry != null) setNextSpawnData(entry.mcc$entry());
     }
 
     public abstract void broadcastEvent(int id);

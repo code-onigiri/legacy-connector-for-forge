@@ -1,8 +1,6 @@
 package dev.modding.legacyconnector.core.crossversion;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -31,12 +29,23 @@ public final class CrossFills {
 
     private CrossFills() {}
 
+    /** The table's lines, {@code include} rows replaced by the lines of the resources they name (as the loader reads it); none when it is absent. */
+    static List<String> lines(String resource) throws java.io.IOException {
+        List<String> out = new ArrayList<>();
+        try (InputStream in = CrossFills.class.getResourceAsStream(resource)) {
+            if (in == null) return out;
+            for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                if (l.startsWith("include\t")) out.addAll(lines("/" + l.substring("include\t".length()).strip()));
+                else out.add(l);
+            }
+        }
+        return out;
+    }
+
     private static Map<String, Map<String, String>> read() {
         Map<String, Map<String, String>> out = new HashMap<>();
-        try (InputStream in = CrossFills.class.getResourceAsStream(TABLE)) {
-            if (in == null) return out;
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            for (String l; (l = r.readLine()) != null; ) {
+        try {
+            for (String l : lines(TABLE)) {
                 String[] c = l.split("\t");
                 if (c.length < 4 || !c[0].equals("members")) continue;
                 var members = out.computeIfAbsent(c[1], k -> new HashMap<>());
@@ -53,11 +62,9 @@ public final class CrossFills {
      * loader counted the mod as fitting). Called once, before the newer family's mods are set up.
      */
     public static void install(String family) {
-        try (InputStream in = CrossFills.class.getResourceAsStream(TABLE)) {
-            if (in == null) return;
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        try {
             boolean active = false;
-            for (String l; (l = r.readLine()) != null; ) {
+            for (String l : lines(TABLE)) {
                 String[] c = l.split("\t");
                 if (c[0].equals("api")) {
                     active = c[1].equals(family) && c.length > 3 && dev.modding.legacyconnector.core.flags.Flags.CROSS_VERSION_MODS.get("").contains(c[3]);

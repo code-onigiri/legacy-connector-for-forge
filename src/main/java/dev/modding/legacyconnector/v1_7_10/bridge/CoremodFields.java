@@ -268,11 +268,44 @@ public final class CoremodFields {
         return null;
     }
 
+    /** Holder of the value of a static stand-in ({@link #standIn}), per field. */
+    private static final Map<String, Object> STATIC_HOLDERS = new ConcurrentHashMap<>();
+
+    /**
+     * A stand-in for a field the legacy game class declared and its shim {@code owner} does not, so a mod that takes fields by their position
+     * still finds the later ones where they were ({@code LegacyFieldOrder}). It holds what is written to it per object (on its class when
+     * static), as the fields coremods added; it reads as its type's default until then.
+     */
+    public static Field standIn(Class<?> owner, String name, String desc, boolean isStatic) {
+        String legacy = legacyName(owner);
+        String internal = legacy != null ? legacy : owner.getName().replace('.', '/');
+        int access = java.lang.reflect.Modifier.PUBLIC | (isStatic ? java.lang.reflect.Modifier.STATIC : 0);
+        Spec spec = new Spec(internal, name, desc, access, null, null);
+        return PLACEHOLDER_OF.computeIfAbsent("absent:" + internal + "." + name + ":" + desc, k -> {
+            try {
+                Field f = Slot.class.getDeclaredField(slot(desc));
+                PLACEHOLDERS.put(f, spec);
+                return f;
+            } catch (NoSuchFieldException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /** The object a stand-in's value is kept on: the target, or for a static stand-in one holder per field. */
+    private static Object holderOf(Spec spec, Object target, String verb) {
+        if (target != null) return target;
+        if ((spec.access() & java.lang.reflect.Modifier.STATIC) == 0) {
+            throw new NullPointerException("Cannot " + verb + " the instance field " + spec.key() + " of null");
+        }
+        return STATIC_HOLDERS.computeIfAbsent(spec.owner() + "." + spec.name(), k -> new Object());
+    }
+
     /** {@code field.get(target)} for a stand-in field: the value boxed as the field's own type. */
     public static Object reflectGet(Field field, Object target) throws IllegalAccessException {
         Spec spec = PLACEHOLDERS.get(field);
         if (spec == null) return field.get(target);
-        if (target == null) throw new NullPointerException("Cannot read the instance field " + spec.key() + " of null");
+        target = holderOf(spec, target, "read");
         String key = spec.key();
         return switch (spec.sort()) {
             case 'Z' -> Boolean.valueOf(getInt(target, key) != 0);
@@ -295,7 +328,7 @@ public final class CoremodFields {
             field.set(target, value);
             return;
         }
-        if (target == null) throw new NullPointerException("Cannot write the instance field " + spec.key() + " of null");
+        target = holderOf(spec, target, "write");
         String key = spec.key();
         char sort = spec.sort();
         if (sort == 'L' || sort == '[') {

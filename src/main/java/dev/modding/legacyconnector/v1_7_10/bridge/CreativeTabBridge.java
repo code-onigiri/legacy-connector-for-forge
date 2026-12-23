@@ -44,6 +44,15 @@ public final class CreativeTabBridge {
         return out;
     }
 
+    /**
+     * The parameters to build a tab's contents again with. A mod may remember the parameters a tab was built with and skip a build whose parameters say
+     * nothing changed ({@code ItemDisplayParameters.needsUpdate}; a performance mod does), but a legacy listing also follows the mod's own state. That
+     * check compares the registries by identity, so each call gets the game's registries in a new registry access.
+     */
+    static CreativeModeTab.ItemDisplayParameters relistParameters(net.minecraft.world.flag.FeatureFlagSet features, boolean op, net.minecraft.core.RegistryAccess registries) {
+        return new CreativeModeTab.ItemDisplayParameters(features, op, new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(registries.registries()));
+    }
+
     public static synchronized void onTabCreated(CreativeTabs tab) {
         CUSTOM.add(tab);
         dev.modding.legacyconnector.v1_7_10.LegacyModContainer1710 owner = dev.modding.legacyconnector.v1_7_10.LegacyModContainer1710.active();
@@ -64,14 +73,45 @@ public final class CreativeTabBridge {
                 TAB_IDS.put(tab, id);
             }
             if (BuiltInRegistries.CREATIVE_MODE_TAB.containsKey(id)) continue;
-            CreativeModeTab modern = CreativeModeTab.builder()
+            CreativeModeTab.Builder builder = CreativeModeTab.builder()
                     .title(tabTitle(tab))
                     .icon(() -> icon(tab).copy())
                     .displayItems((params, output) -> {
-                        for (net.minecraft.world.item.ItemStack s : contents(tab)) acceptWithTwin(output, s);
+                        List<net.minecraft.world.item.ItemStack> listing = new ArrayList<>();
+                        for (net.minecraft.world.item.ItemStack s : contents(tab, listing)) acceptWithTwin(output, s);
+                        dev.modding.legacyconnector.core.CreativeGaps.listed(modernTabId(tab), listing);
                     })
-                    .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
-                    .build();
+                    .withTabsBefore(CreativeModeTabs.SPAWN_EGGS);
+            try {
+                if (tab.hasSearchBar()) builder.withSearchBar(tab.getSearchbarWidth());
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Could not check whether tab {} has a search bar", tab.getTabLabel(), e);
+            }
+            dev.modding.legacyconnector.core.LegacyModRecord owner = dev.modding.legacyconnector.core.LegacyMods.find(OWNER.get(tab));
+            boolean flatImages = owner != null && ("1.5.2".equals(owner.version) || "1.4.7".equals(owner.version));
+            dev.modding.legacyconnector.core.CreativeTabLook.apply(builder, tab.getTabLabel(), new dev.modding.legacyconnector.core.CreativeTabLook.Look() {
+                @Override
+                public String background() {
+                    // 1.5.2 and older kept the panels elsewhere under other names (/gui/creative_inv/list_items.png)
+                    return flatImages ? null : dev.modding.legacyconnector.core.CreativeTabLook.image(tab.getBackgroundImageName());
+                }
+
+                @Override
+                public boolean title() {
+                    return tab.drawInForegroundOfTab();
+                }
+
+                @Override
+                public boolean scrollBar() {
+                    return tab.shouldHidePlayerInventory();
+                }
+
+                @Override
+                public int titleColor() {
+                    return 0x404040;
+                }
+            });
+            CreativeModeTab modern = builder.build();
             LegacyRegistrar.register(BuiltInRegistries.CREATIVE_MODE_TAB, id, modern);
         }
         registerUnlistedTabs();
@@ -122,11 +162,9 @@ public final class CreativeTabBridge {
                 if (variant == null) continue;
                 String ns = BuiltInRegistries.ITEM.getKey(variant).getNamespace();
                 dev.modding.legacyconnector.core.LegacyModRecord rec = dev.modding.legacyconnector.core.LegacyMods.find(ns);
-                boolean pre13 = rec != null && rec.metadata != null && rec.metadata.has("sourceVersion") && "1.2.5".equals(rec.metadata.get("sourceVersion").getAsString());
-                if (rec == null || !(numericIdVersion(rec.version) || pre13)) continue;
+                if (rec == null || !numericIdVersion(rec.version)) continue;
                 Class<?> listing = item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block() != null ? ib.mcc$block().getClass() : item.getClass();
-                // Minecraft 1.2.5 had no creative tabs for mods at all (NEI listed what the mod registered): every item of such a mod is findable
-                if (!pre13 && !modListsSubtypes(listing) && !modListsSubtypes(item.getClass())) continue;
+                if (!modListsSubtypes(listing) && !modListsSubtypes(item.getClass())) continue;
                 groups.computeIfAbsent(ns, k -> new ArrayList<>()).add(item);
             } catch (RuntimeException | LinkageError e) {
                 // an item whose tab or listing throws stays hidden
@@ -205,6 +243,12 @@ public final class CreativeTabBridge {
     private static Component tabTitle(CreativeTabs tab) {
         String label = tab.getTabLabel();
         String key = null;
+        try {
+            // the creative screen asked this first; a mod may answer the plain key only right after it (as in CreativeTabBridge1122.titleKey)
+            tab.drawInForegroundOfTab();
+        } catch (RuntimeException | LinkageError e) {
+            // the label alone
+        }
         try {
             key = tab.getTranslatedTabLabel();
         } catch (RuntimeException | LinkageError e) {
@@ -335,6 +379,12 @@ public final class CreativeTabBridge {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     static List<net.minecraft.world.item.ItemStack> contents(CreativeTabs tab) {
+        return contents(tab, null);
+    }
+
+    /** {@code listing} (or null) receives the same stacks with an empty one for each null the mod listed (a blank slot, see CreativeGaps). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static List<net.minecraft.world.item.ItemStack> contents(CreativeTabs tab, List<net.minecraft.world.item.ItemStack> listing) {
         List raw = new ArrayList();
         try {
             tab.displayAllReleventItems(raw);
@@ -347,7 +397,9 @@ public final class CreativeTabBridge {
             if (o instanceof ItemStack s && safeNonEmpty(s)) {
                 net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();
                 m.setCount(1);
-                out.add(m);
+                if (out.add(m) && listing != null) listing.add(m);
+            } else if (o == null && listing != null) {
+                listing.add(net.minecraft.world.item.ItemStack.EMPTY);
             }
         }
         return new ArrayList<>(out);

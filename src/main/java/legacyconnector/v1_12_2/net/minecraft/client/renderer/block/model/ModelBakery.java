@@ -36,6 +36,11 @@ public class ModelBakery {
         return model;
     }
 
+    /** 1.8's form, by name. */
+    public static void addVariantName(Item item, String... names) {
+        for (String name : names) if (name != null) registerItemVariants(item, new ResourceLocation(name));
+    }
+
     public static void registerItemVariants(Item item, ResourceLocation... names) {
         legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.registerItemVariants(item, names);
     }

@@ -265,6 +265,8 @@ public abstract class EntityLivingBase extends Entity {
 
     /** A totem of undying in either hand saves the entity from this death (and is used up). */
     protected boolean checkTotemDeathProtection(DamageSource source) {
+        var asked = dev.modding.legacyconnector.v1_12_2.entity.LivingSteps1122.takeTotem(this);
+        if (asked != null) return asked.getAsBoolean();
         var l = mcc$living();
         if (l == null || MCC$TOTEM == null || source == null) return false;
         try {
@@ -272,6 +274,25 @@ public abstract class EntityLivingBase extends Entity {
         } catch (ReflectiveOperationException e) {
             return false;
         }
+    }
+
+    public final boolean mcc$checkTotemDeathProtection(DamageSource source) {
+        return checkTotemDeathProtection(source);
+    }
+
+    /**
+     * The entity stepped on another block: Frost Walker freezes the water around it. The modern game does that itself; it runs this method (server) for
+     * the mods whose mixins hook it, see {@code LivingSteps1122}.
+     */
+    protected void frostWalk(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        boolean frozen = dev.modding.legacyconnector.core.EnchantmentCalls.take(this);
+        int level = frozen ? 0 : legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getMaxEnchantmentLevel(
+                legacyconnector.v1_12_2.net.minecraft.init.Enchantments.FROST_WALKER, this);
+        if (level > 0) legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentFrostWalker.freezeNearby(this, mcc$get$world(this), pos, level);
+    }
+
+    public final void mcc$frostWalk(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        frostWalk(pos);
     }
 
     public static float mcc$get$rotationYawHead(EntityLivingBase e) {
@@ -510,7 +531,11 @@ public abstract class EntityLivingBase extends Entity {
 
     public static void mcc$set$maxHurtResistantTime(EntityLivingBase e, int v) {
         LivingEntity l = e.mcc$living();
-        if (l == null) return;
+        if (l != null) mcc$setHurtWindow(l, v);
+    }
+
+    /** Also the 1.7.10 shim's: one hurt test of the game serves both. */
+    public static void mcc$setHurtWindow(LivingEntity l, int v) {
         if (v == 20) MAX_HURT_RESISTANT.remove(l);
         else MAX_HURT_RESISTANT.put(l, Math.max(0, v));
     }
@@ -646,6 +671,12 @@ public abstract class EntityLivingBase extends Entity {
      * actuallyHurt, which hosts route here so mods' overrides apply). Without a host only absorption is applied.
      */
     protected void damageEntity(DamageSource source, float amount) {
+        // the game is inside this entity's hit and asks for the armour's share only (mods' mixins hook the call below)
+        var step = dev.modding.legacyconnector.v1_12_2.entity.LivingSteps1122.takeArmour(this);
+        if (step != null) {
+            step.left = applyArmorCalculations(source, amount);
+            return;
+        }
         LivingEntity l = mcc$living();
         if (l == null || source == null) return;
         var modern = source.mcc$modern(l.level());
@@ -674,6 +705,28 @@ public abstract class EntityLivingBase extends Entity {
         if (rest > 0.0F) {
             l.getCombatTracker().recordDamage(modern, rest);
             l.setHealth(l.getHealth() - rest);
+        }
+    }
+
+    private static final java.lang.invoke.MethodHandle MCC$BASE_DAMAGE = mcc$baseDamage();
+
+    private static java.lang.invoke.MethodHandle mcc$baseDamage() {
+        try {
+            return java.lang.invoke.MethodHandles.lookup().findSpecial(EntityLivingBase.class, "damageEntity",
+                    java.lang.invoke.MethodType.methodType(void.class, DamageSource.class, float.class), EntityLivingBase.class);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** This class's own {@link #damageEntity} (not a subclass's, which has already run when it calls super) for the armour step of a hit. */
+    public final void mcc$armourStep(DamageSource source, float amount) {
+        try {
+            MCC$BASE_DAMAGE.invokeExact(this, source, amount);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -746,6 +799,8 @@ public abstract class EntityLivingBase extends Entity {
 
     /** Damage after armour (the modern getDamageAfterArmorAbsorb). */
     protected float applyArmorCalculations(DamageSource source, float amount) {
+        float known = dev.modding.legacyconnector.v1_12_2.entity.LivingSteps1122.knownArmour(this, amount);
+        if (!Float.isNaN(known)) return known;
         LivingEntity l = mcc$living();
         if (l == null || source == null) return amount;
         var modern = source.mcc$modern(l.level());
@@ -1273,6 +1328,10 @@ public abstract class EntityLivingBase extends Entity {
         return getHurtSound(source);
     }
 
+    public final legacyconnector.v1_12_2.net.minecraft.util.SoundEvent mcc$fallSound(int height) {
+        return getFallSound(height);
+    }
+
     public final legacyconnector.v1_12_2.net.minecraft.util.SoundEvent mcc$deathSound() {
         return getDeathSound();
     }
@@ -1431,6 +1490,11 @@ public abstract class EntityLivingBase extends Entity {
     @Override
     public Iterable<ItemStack> getHeldEquipment() {
         return mcc$get$handInventory(this);
+    }
+
+    /** 1.8: the stack in use for a duration (a bow drawn): the main hand's use. */
+    public void setItemInUse(ItemStack stack, int duration) {
+        setActiveHand(EnumHand.MAIN_HAND);
     }
 
     public void setActiveHand(EnumHand hand) {
@@ -1735,5 +1799,64 @@ public abstract class EntityLivingBase extends Entity {
     protected void blockUsingShield(EntityLivingBase attacker) {
         dev.modding.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.shieldBlocked(this, attacker); // coremod hook site (no-op unless listed)
         if (attacker != null) attacker.knockBack(this, 0.5F, mcc$x() - attacker.mcc$x(), mcc$z() - attacker.mcc$z());
+    }
+
+    // ------------------------------------------------------------------ 1.8 forms
+
+    /** 1.8: potions by numeric id. */
+    public boolean isPotionActive(int id) {
+        Potion potion = Potion.getPotionById(id);
+        return potion != null && isPotionActive(potion);
+    }
+
+    /** 1.8: potions by numeric id. */
+    public void removePotionEffect(int id) {
+        Potion potion = Potion.getPotionById(id);
+        if (potion != null) removePotionEffect(potion);
+    }
+
+    /** 1.8: the worn armour, feet first. */
+    public ItemStack[] getInventory() {
+        return new ItemStack[] {getItemStackFromSlot(EntityEquipmentSlot.FEET), getItemStackFromSlot(EntityEquipmentSlot.LEGS),
+                getItemStackFromSlot(EntityEquipmentSlot.CHEST), getItemStackFromSlot(EntityEquipmentSlot.HEAD)};
+    }
+
+    /** 1.8: 0 is the held item, 1 to 4 boots to helmet. */
+    public ItemStack getEquipmentInSlot(int slot) {
+        return switch (slot) {
+            case 0 -> getHeldItemMainhand();
+            case 1 -> getItemStackFromSlot(EntityEquipmentSlot.FEET);
+            case 2 -> getItemStackFromSlot(EntityEquipmentSlot.LEGS);
+            case 3 -> getItemStackFromSlot(EntityEquipmentSlot.CHEST);
+            case 4 -> getItemStackFromSlot(EntityEquipmentSlot.HEAD);
+            default -> null;
+        };
+    }
+
+    /** 1.8: 0 is the boots. */
+    public ItemStack getCurrentArmor(int slot) {
+        return switch (slot) {
+            case 0 -> getItemStackFromSlot(EntityEquipmentSlot.FEET);
+            case 1 -> getItemStackFromSlot(EntityEquipmentSlot.LEGS);
+            case 2 -> getItemStackFromSlot(EntityEquipmentSlot.CHEST);
+            case 3 -> getItemStackFromSlot(EntityEquipmentSlot.HEAD);
+            default -> null;
+        };
+    }
+
+    /** 1.8: 0 is the held item, 1 to 4 boots to helmet. */
+    public void setCurrentItemOrArmor(int slot, ItemStack stack) {
+        switch (slot) {
+            case 0 -> setItemStackToSlot(EntityEquipmentSlot.MAINHAND, stack);
+            case 1 -> setItemStackToSlot(EntityEquipmentSlot.FEET, stack);
+            case 2 -> setItemStackToSlot(EntityEquipmentSlot.LEGS, stack);
+            case 3 -> setItemStackToSlot(EntityEquipmentSlot.CHEST, stack);
+            case 4 -> setItemStackToSlot(EntityEquipmentSlot.HEAD, stack);
+        }
+    }
+
+    /** 1.8: there was one hand. */
+    public ItemStack getHeldItem() {
+        return getHeldItemMainhand();
     }
 }

@@ -125,7 +125,7 @@ public class ModelRenderer {
 
     private void transform(PoseStack pose, float scale) {
         // a legacy armor part takes the pose of the wearer's modern model (LegacyArmorPose)
-        if (dev.modding.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
+        if (dev.modding.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale, rotationPointX)) return;
         pose.translate(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
         if (rotateAngleX != 0 || rotateAngleY != 0 || rotateAngleZ != 0) {
             pose.mulPose(new Quaternionf().rotationZYX(rotateAngleZ, rotateAngleY, rotateAngleX));

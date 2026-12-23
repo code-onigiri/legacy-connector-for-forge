@@ -133,6 +133,7 @@ public final class Legacy1122BlockCore {
     private final boolean sustainsPlants;
     private final boolean customExplosion;
     private final boolean redstoneConnect;
+    private final boolean weakPowerCheck;
     private final boolean explosionDrops;
     private final boolean rainFill;
     private final boolean enchantBonus;
@@ -201,16 +202,19 @@ public final class Legacy1122BlockCore {
         this.relativeHardness = overrides(legacy, "getPlayerRelativeBlockHardness", S, EntityPlayer.class, W, P);
         this.positionHardness = overrides(legacy, "getBlockHardness", S, W, P);
         Class<?> A = legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class;
-        this.bounds = overrides(legacy, "getBoundingBox", S, A, P);
-        this.collisionBox = overrides(legacy, "getCollisionBoundingBox", S, A, P);
+        // a 1.8 block that sets its bounds per position (setBlockBoundsBasedOnState) has world-dependent bounds like a 1.12 getBoundingBox override
+        boolean byState = legacyconnector.v1_12_2.net.minecraft.block.Block.MCC_BOUNDS_BY_STATE.get(legacy.getClass());
+        this.bounds = byState || overrides(legacy, "getBoundingBox", S, A, P);
+        this.collisionBox = byState || legacyconnector.v1_12_2.net.minecraft.block.Block.MCC_COLLISION18.get(legacy.getClass()) || overrides(legacy, "getCollisionBoundingBox", S, A, P);
         this.fireSource = overrides(legacy, "isFireSource", W, P, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.class);
         this.harvestRule = overrides(legacy, "canHarvestBlock", A, P, EntityPlayer.class);
         Class<?> V = legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.class;
         this.tracedBoxes = collisionList && !bounds && overrides(legacy, "collisionRayTrace", S, W, P, V, V);
         this.rayTraced = !tracedBoxes && overrides(legacy, "collisionRayTrace", S, W, P, V, V);
         this.replaceable = overrides(legacy, "isReplaceable", A, P);
-        this.lightValue = overrides(legacy, "getLightValue", S, A, P);
-        this.renderType = overrides(legacy, "getRenderType", S);
+        this.lightValue = positionalLight(legacy);
+        // (a 1.8 block states its render type as a number: also without a tile entity base class, -1 or -2 is a block no model draws)
+        this.renderType = overrides(legacy, "getRenderType", S) || overrides(legacy, "getRenderType") && Block.MCC_RENDER18.get(legacy.getClass());
         this.lightOpacity = overrides(legacy, "getLightOpacity", S, A, P);
         this.slipperiness = overrides(legacy, "getSlipperiness", S, A, P, legacyconnector.v1_12_2.net.minecraft.entity.Entity.class);
         this.dropWithChance = overrides(legacy, "dropBlockAsItemWithChance", W, P, S, float.class, int.class);
@@ -230,6 +234,7 @@ public final class Legacy1122BlockCore {
         this.sustainsPlants = overrides(legacy, "canSustainPlant", S, A, P, EnumFacing.class, legacyconnector.v1_12_2.net.minecraftforge.common.IPlantable.class);
         this.customExplosion = overrides(legacy, "onBlockExploded", W, P, legacyconnector.v1_12_2.net.minecraft.world.Explosion.class);
         this.redstoneConnect = overrides(legacy, "canConnectRedstone", S, A, P, EnumFacing.class);
+        this.weakPowerCheck = overrides(legacy, "shouldCheckWeakPower", S, A, P, EnumFacing.class);
         this.explosionDrops = overrides(legacy, "canDropFromExplosion", legacyconnector.v1_12_2.net.minecraft.world.Explosion.class);
         this.validRotations = overrides(legacy, "getValidRotations", W, P);
         this.localizedName = overrides(legacy, "getLocalizedName");
@@ -294,7 +299,7 @@ public final class Legacy1122BlockCore {
             Legacy1122BlockCore core = host.mcc$core();
             try {
                 core.refreshProperties();
-                if (cachesBuilt) for (BlockState state : core.block.getStateDefinition().getPossibleStates()) state.initCache();
+                if (cachesBuilt) dev.modding.legacyconnector.util.StateCaches.rebuild(core.block);
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Blocks").warn("Registry override of {}: its properties could not be read",
                         core.legacy.getClass().getName(), e);
@@ -349,6 +354,23 @@ public final class Legacy1122BlockCore {
         return OWN_RAYS.computeIfAbsent(block.getClass(), c -> overrides(block, "collisionRayTrace", IBlockState.class, World.class,
                 legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.class,
                 legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.class));
+    }
+
+    private static final java.util.Map<Class<?>, Boolean> OWN_LEAVES_ANSWER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether a tree may grow into the hosted block at {@code pos}, when its class overrides {@code canBeReplacedByLeaves}; null: the modern tags decide. */
+    public static Boolean mcc$leavesReplaceable(net.minecraft.world.level.LevelSimulatedReader reader, BlockPos pos) {
+        if (!(reader instanceof net.minecraft.world.level.BlockGetter level)) return null;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof Legacy1122Block host)) return null;
+        Block block = host.legacy();
+        if (block == null || !OWN_LEAVES_ANSWER.computeIfAbsent(block.getClass(), c -> overrides(block, "canBeReplacedByLeaves", IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class))) return null;
+        try {
+            return block.canBeReplacedByLeaves(state(state), WorldBridge1122.access(level), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
+        } catch (RuntimeException | LinkageError e) {
+            return null; // asked for every leaf of every tree: no log line, the tags decide
+        }
     }
 
     /** The states of every host: the metadata (a rail host adds its shape). Runs inside the Block constructor, before the core exists. */
@@ -1077,14 +1099,35 @@ public final class Legacy1122BlockCore {
         }
         if (rayTraced && level != null && !IN_LEGACY_SHAPE.get()[0] && level.getBlockState(pos).is(block)) {
             var b = sampledShape(state, level, pos);
-            if (b != null && !b.isEmpty()) return b;
+            if (b != null) return b;
         }
         if (bounds && !IN_LEGACY_SHAPE.get()[0]) {
             var b = legacyBox(state, getter, pos, false);
-            if (b != null) return b;
+            if (b != null) return level == null ? b : targeted(b, level, pos, context);
         }
         var s = staticShape(state);
         return s != null ? s : host.mcc$super$getShape(state, getter, pos, context);
+    }
+
+    /**
+     * A box larger than the block's cell (each block of a multi-block answers the whole one) for a player's look: the click names the cell the look meets
+     * the box in, see {@link dev.modding.legacyconnector.core.WholeBox}.
+     */
+    private net.minecraft.world.phys.shapes.VoxelShape targeted(net.minecraft.world.phys.shapes.VoxelShape shape, Level level, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (shape.isEmpty() || !(context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext ec)
+                || !(ec.getEntity() instanceof net.minecraft.world.entity.player.Player player)) return shape;
+        var box = shape.bounds().move(pos);
+        if (!dev.modding.legacyconnector.core.WholeBox.leaves(box, pos)) return shape;
+        var eye = player.getEyePosition();
+        var end = eye.add(player.getViewVector(1.0F).scale(player.getBlockReach() + 1.0));
+        return dev.modding.legacyconnector.core.WholeBox.target(box, pos, dev.modding.legacyconnector.core.WorldPositions.toFrame(level, pos, eye),
+                dev.modding.legacyconnector.core.WorldPositions.toFrame(level, pos, end), met -> {
+                    var other = level.getBlockState(met);
+                    if (!other.is(block)) return false;
+                    var its = legacyBox(other, level, met, false);
+                    return its != null && !its.isEmpty() && dev.modding.legacyconnector.core.WholeBox.same(its.bounds().move(met), box);
+                });
     }
 
     /**
@@ -1106,6 +1149,11 @@ public final class Legacy1122BlockCore {
     // dimensions need not have the same tile-dependent ray shape. A weak reference avoids retaining a closed world.
     private record Sampled(java.lang.ref.WeakReference<Level> level, long tick, BlockState state, net.minecraft.world.phys.shapes.VoxelShape shape) {}
 
+    /** Whether a line's hits lie wholly in the next cell (the sampling rays start a quarter block outside): when the same block stands there, a part of a multiblock's box that cell answers for. */
+    static boolean besideCell(double lo, double hi) {
+        return hi <= 0.0005 && lo < -0.0005 || lo >= 0.9995 && hi > 1.0005;
+    }
+
     /**
      * The shape a block that is selected by its own collisionRayTrace has: rays along the three axes from both sides, a 16 x 16 grid each, give the
      * voxels it hits between the entry and the exit of each line. The shape is kept for ten ticks. Null when the block never answers.
@@ -1122,7 +1170,7 @@ public final class Legacy1122BlockCore {
         try {
             int n = SAMPLES;
             boolean[][][] grid = new boolean[n][n][n];
-            boolean any = false;
+            boolean any = false, beside = false;
             var w = world(level);
             var lp = pos(pos);
             var ls = state(state);
@@ -1153,6 +1201,10 @@ public final class Legacy1122BlockCore {
                             double t = lo;
                             lo = hi;
                             hi = t;
+                        }
+                        if (besideCell(lo, hi) && level.getBlockState(pos.relative(net.minecraft.core.Direction.Axis.VALUES[axis], lo < 0 ? -1 : 1)).is(block)) {
+                            beside = true;
+                            continue;
                         }
                         int i0 = Math.max(0, Math.min(n - 1, (int) Math.floor((lo + 0.0005) * n))), i1 = Math.max(0, Math.min(n - 1, (int) Math.floor((hi - 0.0005) * n)));
                         if (i1 < i0) i1 = i0;
@@ -1186,6 +1238,8 @@ public final class Legacy1122BlockCore {
                 }
                 shape = net.minecraft.world.phys.shapes.Shapes.empty();
                 shape = net.minecraft.world.phys.shapes.Shapes.or(shape, boxes.toArray(new net.minecraft.world.phys.shapes.VoxelShape[0])).optimize();
+            } else if (beside) {
+                shape = net.minecraft.world.phys.shapes.Shapes.empty(); // answered, but only next door
             }
         } catch (RuntimeException | LinkageError e) {
             failure("collisionRayTrace", e);
@@ -1488,6 +1542,22 @@ public final class Legacy1122BlockCore {
             LegacyCall.failed("canConnectRedstone", legacy, e, null);
             failure("canConnectRedstone", e);
             return host.mcc$super$canConnectRedstone(state, level, pos, direction);
+        }
+    }
+
+    /**
+     * Forge's {@code shouldCheckWeakPower}: whether the strong power of the block's neighbours passes through it (a solid block does; a mod's
+     * full-looking machine, glass or cable may say no, a part block yes).
+     */
+    @HostOverride
+    public boolean shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        if (!weakPowerCheck) return host.mcc$super$shouldCheckWeakPower(state, level, pos, side);
+        try {
+            return legacy.shouldCheckWeakPower(state(state), WorldBridge1122.access(level), pos(pos), facing(side));
+        } catch (RuntimeException | LinkageError e) {
+            LegacyCall.failed("shouldCheckWeakPower", legacy, e, null);
+            failure("shouldCheckWeakPower", e);
+            return host.mcc$super$shouldCheckWeakPower(state, level, pos, side);
         }
     }
 
@@ -1858,13 +1928,30 @@ public final class Legacy1122BlockCore {
     @HostOverride
     public int getLightEmission(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         if (!lightValue) return host.mcc$super$getLightEmission(state, level, pos);
+        var view = dev.modding.legacyconnector.core.LightViews.forQuery(state, level, pos);
+        if (view == null) return host.mcc$super$getLightEmission(state, level, pos);
         try {
-            return Math.max(0, Math.min(15, legacy.getLightValue(state(state), WorldBridge1122.access(level), pos(pos))));
-        } catch (RuntimeException | LinkageError e) {
+            return Math.max(0, Math.min(15, legacy.getLightValue(state(state), WorldBridge1122.access(view), pos(pos))));
+        } catch (RuntimeException | LinkageError | StackOverflowError e) {
             LegacyCall.failed("getLightEmission", legacy, e, null);
             failure("getLightValue", e);
             return host.mcc$super$getLightEmission(state, level, pos);
         }
+    }
+
+    /** A chunk being lit is searched for light sources by block state: one whose light the legacy code works out must say so. */
+    @HostOverride
+
+    /**
+     * Whether the block works out its light itself, so the declared value ({@code setLightLevel}) does not say what it gives: it overrides
+     * Forge's {@code getLightValue(state, world, pos)}, the 1.9+ {@code getLightValue(state)}, or 1.8.9's {@code getLightValue(world, pos)} or
+     * {@code getLightValue()}.
+     */
+    static boolean positionalLight(Object block) {
+        Class<?> S = IBlockState.class, A = legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class,
+                P = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class;
+        return overrides(block, "getLightValue", S, A, P) || overrides(block, "getLightValue", S)
+                || overrides(block, "getLightValue", A, P) || overrides(block, "getLightValue");
     }
 
     @HostOverride

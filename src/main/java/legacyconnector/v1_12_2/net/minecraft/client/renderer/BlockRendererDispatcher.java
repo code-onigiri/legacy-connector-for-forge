@@ -89,6 +89,11 @@ public class BlockRendererDispatcher {
         return blockModelRenderer;
     }
 
+    /** 1.8: the model of a state at a position (the 1.8 blocks' state is already the actual one). */
+    public IBakedModel getModelFromBlockState(IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, BlockPos pos) {
+        return getModelForState(state);
+    }
+
     public IBakedModel getModelForState(IBlockState state) {
         return blockModelShapes.getModelForState(state);
     }
@@ -117,6 +122,19 @@ public class BlockRendererDispatcher {
                 dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
             }
             return;
+        }
+        if (state != null && state.getRenderType() == legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) {
+            // a state the metadata does not hold (IC2's ITNT and Nuke are ic2:te states by type, all meta 0) has no modern state of its own:
+            // the modern renderer would draw meta 0's model, so draw the state's own model the 1.12 way
+            IBakedModel own = dev.modding.legacyconnector.v1_12_2.client.Models1122.stateModel(state);
+            if (own != null) {
+                try {
+                    blockModelRenderer.renderModelBrightness(own, state, brightness, true);
+                } catch (RuntimeException e) {
+                    dev.modding.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+                }
+                return;
+            }
         }
         var pose = RenderContext.pose();
         if (pose == null || state == null) return;

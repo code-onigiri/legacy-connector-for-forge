@@ -222,4 +222,19 @@ public interface IBlockState extends IBlockProperties {
             legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d end) {
         return getBlock().collisionRayTrace(this, worldIn, pos, start, end);
     }
+
+    // ------------------------------------------------------------------ the shapes of 1.9 to 1.11
+
+    default legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getCollisionBoundingBox((legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess) world, pos);
+    }
+
+    default void neighborChanged(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, Block block) {
+        neighborChanged(world, pos, block, pos);
+    }
+
+    default void addCollisionBoxToList(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB entityBox,
+            java.util.List<legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB> boxes, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
+        addCollisionBoxToList(world, pos, entityBox, boxes, entity, false);
+    }
 }

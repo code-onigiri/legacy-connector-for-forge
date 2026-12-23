@@ -34,13 +34,15 @@ public final class DimensionPhysics1710 {
     private DimensionPhysics1710() {}
 
     public static void register(IEventBus gameBus) {
-        gameBus.addListener((EntityJoinLevelEvent e) -> {
-            if (e.getEntity() instanceof LivingEntity living) applyGravity(living, e.getLevel());
-        });
+        gameBus.addListener((EntityJoinLevelEvent e) -> joined(e.getEntity(), e.getLevel()));
         gameBus.addListener((LivingFallEvent e) -> {
             Float modifier = number(e.getEntity().level(), Methods::fall);
             if (modifier != null && modifier >= 0) e.setDamageMultiplier(e.getDamageMultiplier() * modifier);
         });
+    }
+
+    static void joined(net.minecraft.world.entity.Entity entity, Level level) {
+        if (entity instanceof LivingEntity living) applyGravity(living, level);
     }
 
     private static void applyGravity(LivingEntity living, Level level) {

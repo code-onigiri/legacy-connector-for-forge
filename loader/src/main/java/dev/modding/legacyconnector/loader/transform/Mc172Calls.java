@@ -25,6 +25,7 @@ public final class Mc172Calls {
     public static int apply(ClassNode node) {
         int n = 0;
         for (MethodNode method : node.methods) {
+            int before = n;
             for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m) || m.getOpcode() != Opcodes.INVOKESPECIAL) continue;
                 if (!m.owner.equals(PROFILE) || !m.name.equals("<init>") || !m.desc.equals(OLD_CTOR)) continue;
@@ -39,6 +40,7 @@ public final class Mc172Calls {
                 m.desc = NEW_CTOR;
                 n++;
             }
+            if (n > before) method.maxStack += 2; // the duplicated pair on top of whatever is below the constructor's arguments
         }
         return n;
     }

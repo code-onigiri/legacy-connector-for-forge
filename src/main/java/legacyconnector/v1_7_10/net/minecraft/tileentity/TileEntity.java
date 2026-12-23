@@ -29,6 +29,8 @@ public class TileEntity {
 
     /** A mod put this tile entity into {@code World.loadedTileEntityList} (the world ticks it whatever {@code canUpdate()} says). */
     public boolean mcc$modTicked;
+    /** A mod took this tile entity out of that list: the world no longer ticks it, until it is added or set into the world again. */
+    public boolean mcc$unlisted;
 
     /** Legacy id <-> class registry (mods read these maps by reflection). */
     private static java.util.Map<String, Class<?>> nameToClassMap = new java.util.HashMap<>();

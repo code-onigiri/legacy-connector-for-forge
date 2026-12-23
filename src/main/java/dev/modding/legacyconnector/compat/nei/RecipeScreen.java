@@ -17,21 +17,29 @@ import legacyconnector.v1_7_10.codechicken.nei.recipe.TemplateRecipeHandler;
  * frame while the handler runs.
  */
 public final class RecipeScreen extends GuiRecipe {
-    private static final Point ORIGIN = new Point(5, 16);
+    private final int perPage;
 
-    public RecipeScreen(TemplateRecipeHandler handler, int recipeX, int recipeY) {
+    public RecipeScreen(TemplateRecipeHandler handler, int recipe, int recipeX, int recipeY) {
         super();
         this.xSize = 176;
         this.ySize = 166;
         this.width = 176;
         this.height = 166;
-        this.mcc$manager = GuiContainerManager.withMouse(this, new Point(recipeX + ORIGIN.x, recipeY + ORIGIN.y));
+        int count;
+        try {
+            count = Math.max(1, handler.recipiesPerPage());
+        } catch (RuntimeException | LinkageError e) {
+            count = 1;
+        }
+        this.perPage = count;
+        Point origin = getRecipePosition(recipe);
+        this.mcc$manager = GuiContainerManager.withMouse(this, new Point(recipeX + origin.x, recipeY + origin.y));
         this.currenthandlers.add(handler);
     }
 
     @Override
     public Point getRecipePosition(int recipe) {
-        return new Point(ORIGIN);
+        return new Point(5, 16 + (recipe < 0 ? 0 : recipe % perPage) * 65);
     }
 
     public List<String> getTooltip(TemplateRecipeHandler handler, int recipe) {

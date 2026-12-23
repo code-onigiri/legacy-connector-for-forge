@@ -4,6 +4,12 @@ package legacyconnector.v1_12_2.net.minecraft.world.biome;
 public class BiomeSnow extends Biome {
     private final boolean superIcy;
 
+    /** 1.8's {@code BiomeGenSnow(int id, boolean superIcy)}. */
+    public BiomeSnow(int id, boolean superIcyIn) {
+        this(superIcyIn, new BiomeProperties("Unnamed"));
+        mcc$claim(id);
+    }
+
     public BiomeSnow(boolean superIcyIn, BiomeProperties properties) {
         super(properties);
         this.superIcy = superIcyIn;

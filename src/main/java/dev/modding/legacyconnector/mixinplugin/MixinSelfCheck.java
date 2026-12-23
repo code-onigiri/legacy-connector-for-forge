@@ -38,6 +38,7 @@ public final class MixinSelfCheck {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Mixins");
     static final List<String> CONFIGS = List.of("legacyconnector.mixins.json", "legacyconnector.compat.mixins.json", "legacyconnector.mixinextras.mixins.json");
     private static final String HOOK_DESC = Type.getDescriptor(CoremodHook.class);
+    private static final String REPORT_DESC = Type.getDescriptor(ReportUnapplied.class);
     private static final Set<String> INJECTORS = Set.of("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyConstant", "ModifyVariable", "WrapOperation", "WrapMethod",
             "ModifyExpressionValue", "ModifyReturnValue", "WrapWithCondition", "ModifyReceiver");
     /** {@code inject$zzz000$name}, {@code wrapOperation$zzz001$legacyconnector$name}: prefix, 3 letters of the class id, 3 hex digits of the method id. */
@@ -50,14 +51,18 @@ public final class MixinSelfCheck {
 
     private MixinSelfCheck() {}
 
-    /** {@code methods} and {@code owners}: the target's method names and every class its code references (null when unknown). */
+    /**
+     * {@code methods}: the target's method names, each also as name + descriptor; {@code owners}: every class its code references, each member it calls
+     * or reads ({@code Lowner;name(desc)}, {@code Lowner;name:desc}, also without the descriptor) and the same keyed by the method that does it
+     * ({@code method#Lowner;name(desc)}); null when unknown.
+     */
     record TargetRecord(Set<String> mixins, Map<String, Integer> handlerRefs, Set<String> methods, Set<String> owners) {
         TargetRecord(Set<String> mixins, Map<String, Integer> handlerRefs) {
             this(mixins, handlerRefs, null, null);
         }
     }
 
-    /** {@code optional}: {@code require = 0}; {@code atOwners}: the classes its {@code @At} targets name. */
+    /** {@code optional}: {@code require = 0}; {@code atOwners}: the classes its {@code @At} targets name, and each full member target ({@code Lowner;...}). */
     record Injector(String handler, String kind, List<String> methods, boolean optional, Set<String> atOwners) {
         Injector(String handler, String kind, List<String> methods) {
             this(handler, kind, methods, false, Set.of());
@@ -110,7 +115,11 @@ public final class MixinSelfCheck {
 
     static Set<String> methodNames(ClassNode node) {
         Set<String> names = new java.util.HashSet<>();
-        for (MethodNode m : node.methods) if (!HANDLER.matcher(m.name).matches()) names.add(m.name);
+        for (MethodNode m : node.methods) {
+            if (HANDLER.matcher(m.name).matches()) continue;
+            names.add(m.name);
+            names.add(m.name + m.desc);
+        }
         return names;
     }
 
@@ -120,8 +129,25 @@ public final class MixinSelfCheck {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || HANDLER.matcher(m.name).matches()) continue;
             for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                if (insn instanceof MethodInsnNode mi) owners.add(mi.owner);
-                else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode fi) owners.add(fi.owner);
+                String owner;
+                String member;
+                String bare;
+                if (insn instanceof MethodInsnNode mi) {
+                    owner = mi.owner;
+                    bare = "L" + mi.owner + ";" + mi.name;
+                    member = bare + mi.desc;
+                } else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode fi) {
+                    owner = fi.owner;
+                    bare = "L" + fi.owner + ";" + fi.name;
+                    member = bare + ":" + fi.desc;
+                } else {
+                    continue;
+                }
+                owners.add(owner);
+                owners.add(member);
+                owners.add(bare);
+                owners.add(m.name + "#" + member);
+                owners.add(m.name + "#" + bare);
             }
         }
         return owners;
@@ -137,16 +163,30 @@ public final class MixinSelfCheck {
         if (!inj.methods().isEmpty()) {
             boolean any = false;
             for (String m : inj.methods()) {
-                int paren = m.indexOf('(');
-                String name = paren < 0 ? m : m.substring(0, paren);
-                if (rec.methods().contains(name)) any = true;
+                // a selector with a descriptor names one overload: another version's method of the same name and another shape is not it
+                if (rec.methods().contains(m)) any = true;
             }
             if (!any) return true;
         }
         if (!inj.atOwners().isEmpty() && rec.owners() != null) {
             boolean any = false;
-            for (String o : inj.atOwners()) if (rec.owners().contains(o)) any = true;
-            return !any;
+            for (String o : inj.atOwners()) if (!o.startsWith("L") && rec.owners().contains(o)) any = true;
+            if (!any) return true;
+            // a full @At target: the selected methods (or, with none named, the class) must call or read exactly that member; a mod that replaced the
+            // method's body, or another version's code calling another overload, leaves nothing to hook
+            List<String> names = new ArrayList<>();
+            for (String m : inj.methods()) {
+                int paren = m.indexOf('(');
+                names.add(paren < 0 ? m : m.substring(0, paren));
+            }
+            boolean members = false;
+            boolean found = false;
+            for (String o : inj.atOwners()) {
+                if (!o.startsWith("L")) continue;
+                members = true;
+                if (names.isEmpty() ? rec.owners().contains(o) : names.stream().anyMatch(n -> rec.owners().contains(n + "#" + o))) found = true;
+            }
+            return members && !found;
         }
         return false;
     }
@@ -156,8 +196,10 @@ public final class MixinSelfCheck {
     static MixinDesc describe(ClassNode mixin, boolean clientOnly, boolean serverOnly) {
         List<String> targets = new ArrayList<>();
         boolean hook = false;
+        boolean report = false;
         for (AnnotationNode a : annotations(mixin)) {
             if (HOOK_DESC.equals(a.desc)) hook = true;
+            if (REPORT_DESC.equals(a.desc)) report = true;
             if (!"Lorg/spongepowered/asm/mixin/Mixin;".equals(a.desc) || a.values == null) continue;
             for (int i = 0; i + 1 < a.values.size(); i += 2) {
                 String key = (String) a.values.get(i);
@@ -184,7 +226,7 @@ public final class MixinSelfCheck {
                     for (int i = 0; i + 1 < a.values.size(); i += 2) {
                         Object key = a.values.get(i), val = a.values.get(i + 1);
                         if ("method".equals(key) && val instanceof List<?> l) for (Object o : l) methods.add(String.valueOf(o));
-                        if ("require".equals(key) && val instanceof Integer r && r == 0) optional = true;
+                        if ("require".equals(key) && val instanceof Integer r && r == 0) optional = !report;
                         if ("at".equals(key)) atOwners(val, atOwners);
                     }
                 }
@@ -192,6 +234,8 @@ public final class MixinSelfCheck {
                 break;
             }
         }
+        // a mixin its @OnlyWithMod turned off (its mod is not installed) was skipped on purpose: nothing of it is expected to apply
+        if (LegacyMixinPlugin.gatedOff(mixin)) injectors = List.of();
         return new MixinDesc(mixin.name, targets, injectors, hook, clientOnly, serverOnly);
     }
 
@@ -206,6 +250,7 @@ public final class MixinSelfCheck {
             if ("target".equals(an.values.get(i)) && an.values.get(i + 1) instanceof String t && t.startsWith("L")) {
                 int semi = t.indexOf(';');
                 if (semi > 1) out.add(t.substring(1, semi));
+                if (semi > 1 && semi + 1 < t.length()) out.add(t);
             }
         }
     }

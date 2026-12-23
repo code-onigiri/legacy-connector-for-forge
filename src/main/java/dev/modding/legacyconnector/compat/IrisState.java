@@ -13,9 +13,15 @@ import java.lang.invoke.MethodType;
 public final class IrisState {
     private static volatile boolean resolved;
     private static MethodHandle inUse, shadowPass, currentPack;
+    /** {@code Iris.getPipelineManager()}, {@code getPipelineNullable()}, {@code ShaderRenderingPipeline.shouldOverrideShaders()}; null when unreachable. */
+    private static MethodHandle pipelineManager, pipelineNullable, overridesShaders;
+    private static Class<?> shaderPipeline;
     private static ThreadLocal<Boolean> skipExtension;
     private static Class<?> blendingHolder;
     private static MethodHandle getTransparency, setTransparency, transparencyValueOf;
+    private static volatile boolean groupsResolved;
+    private static Class<?> groupable, wrapper;
+    private static MethodHandle maybeStartGroup, endGroup, original;
     /** {@code render.irisCompat}: the adaptations of legacy rendering to a shader pack (see docs/wiki/Rendering.md). */
     private static final boolean COMPAT = dev.modding.legacyconnector.core.LegacyConfig.renderIrisCompat();
 
@@ -80,11 +86,32 @@ public final class IrisState {
     }
 
     /**
+     * A shader pack is in use, Iris replaces the core shaders right now and legacy rendering adapts to it ({@code render.irisCompat}): Iris's
+     * {@code ShaderRenderingPipeline.shouldOverrideShaders()}, true while it renders the level into its own targets. Outside that (a screen, the HUD)
+     * Iris draws with the game's core shaders, and any other program draws as without a pack. When that answer cannot be read, {@link #compatPack}.
+     */
+    public static boolean overridingShaders() {
+        if (!compatPack()) return false;
+        MethodHandle manager = pipelineManager, nullable = pipelineNullable, overrides = overridesShaders;
+        if (manager == null || nullable == null || overrides == null) return true;
+        try {
+            Object pipeline = nullable.invoke(manager.invoke());
+            return shaderPipeline.isInstance(pipeline) && (boolean) overrides.invoke(pipeline);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /**
      * Iris draws its shadow map right now (entities and block entities, legacy renderers included, are drawn a second time
      * from the sun) and legacy rendering adapts to it ({@code render.irisCompat}). Only meaningful on the render thread.
      */
     public static boolean compatShadowPass() {
-        if (!COMPAT) return false;
+        return COMPAT && shadowPass();
+    }
+
+    /** Iris draws its shadow map right now. */
+    public static boolean shadowPass() {
         if (!resolved) resolve();
         if (shadowPass == null) return false;
         try {
@@ -120,6 +147,74 @@ public final class IrisState {
         }
     }
 
+    /** Put an opaque render type in Iris's blended class to retain request order. */
+    public static void liftToBlended(Object renderType) {
+        if (!resolved) resolve();
+        if (getTransparency == null || !blendingHolder.isInstance(renderType)) return;
+        try {
+            Object now = getTransparency.invoke(renderType);
+            if (now instanceof Enum<?> e && e.name().startsWith("OPAQUE")) setBatchingClass(renderType, "GENERAL_TRANSPARENT");
+        } catch (Throwable t) {
+            // keep Iris's own classification
+        }
+    }
+
+    /** Whether this buffer source is Iris's ordered batching source. */
+    public static boolean batches(Object source) {
+        if (!groupsResolved) resolveGroups();
+        return groupable != null && groupable.isInstance(source);
+    }
+
+    /** Starts an Iris batch group, where render types retain request order. */
+    public static boolean startGroup(Object source) {
+        try {
+            return batches(source) && (boolean) maybeStartGroup.invoke(source);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void endGroup(Object source) {
+        try {
+            if (batches(source)) endGroup.invoke(source);
+        } catch (Throwable t) {
+            // group already ended
+        }
+    }
+
+    private static synchronized void resolveGroups() {
+        if (groupsResolved) return;
+        try {
+            Class<?> c = Class.forName("net.irisshaders.batchedentityrendering.impl.Groupable");
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+            maybeStartGroup = lookup.findVirtual(c, "maybeStartGroup", MethodType.methodType(boolean.class));
+            endGroup = lookup.findVirtual(c, "endGroup", MethodType.methodType(void.class));
+            groupable = c;
+        } catch (Throwable t) {
+            groupable = null;
+        }
+        try {
+            Class<?> c = Class.forName("net.irisshaders.iris.layer.BufferSourceWrapper");
+            original = MethodHandles.publicLookup().findVirtual(c, "getOriginal",
+                    MethodType.methodType(net.minecraft.client.renderer.MultiBufferSource.class));
+            wrapper = c;
+        } catch (Throwable t) {
+            wrapper = null;
+        }
+        groupsResolved = true;
+    }
+
+    public static net.minecraft.client.renderer.MultiBufferSource unwrapped(net.minecraft.client.renderer.MultiBufferSource buffers) {
+        if (!groupsResolved) resolveGroups();
+        try {
+            for (int i = 0; i < 4 && wrapper != null && wrapper.isInstance(buffers); i++)
+                buffers = (net.minecraft.client.renderer.MultiBufferSource) original.invoke(buffers);
+        } catch (Throwable t) {
+            // keep the current source
+        }
+        return buffers;
+    }
+
     private static synchronized void resolve() {
         if (resolved) return;
         try {
@@ -136,6 +231,23 @@ public final class IrisState {
                 currentPack = lookup.findStatic(Class.forName("net.irisshaders.iris.Iris"), "getCurrentPack", MethodType.methodType(java.util.Optional.class));
             } catch (Throwable e) {
                 currentPack = null;
+            }
+            try {
+                Class<?> managerClass = Class.forName("net.irisshaders.iris.pipeline.PipelineManager");
+                Class<?> pipeline = Class.forName("net.irisshaders.iris.pipeline.ShaderRenderingPipeline");
+                MethodHandle manager = lookup.findStatic(Class.forName("net.irisshaders.iris.Iris"), "getPipelineManager", MethodType.methodType(managerClass))
+                        .asType(MethodType.methodType(Object.class));
+                MethodHandle nullable = lookup.findVirtual(managerClass, "getPipelineNullable",
+                        MethodType.methodType(Class.forName("net.irisshaders.iris.pipeline.WorldRenderingPipeline")))
+                        .asType(MethodType.methodType(Object.class, Object.class));
+                MethodHandle overrides = lookup.findVirtual(pipeline, "shouldOverrideShaders", MethodType.methodType(boolean.class))
+                        .asType(MethodType.methodType(boolean.class, Object.class));
+                shaderPipeline = pipeline;
+                pipelineManager = manager;
+                pipelineNullable = nullable;
+                overridesShaders = overrides;
+            } catch (Throwable e) {
+                pipelineManager = null; // another Iris: overridingShaders() answers as compatPack()
             }
         } catch (Throwable t) {
             inUse = null; // no Iris

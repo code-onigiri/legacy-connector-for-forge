@@ -46,4 +46,20 @@ public class ItemStackHelper {
             if (j < list.size()) list.set(j, new ItemStack(c));
         }
     }
+
+    // 1.9 and 1.10 kept inventories in arrays, null for an empty slot
+
+    public static ItemStack getAndSplit(ItemStack[] stacks, int index, int amount) {
+        if (index < 0 || index >= stacks.length || stacks[index] == null || stacks[index].isEmpty() || amount <= 0) return ItemStack.EMPTY;
+        ItemStack out = stacks[index].splitStack(amount);
+        if (stacks[index].isEmpty()) stacks[index] = null;
+        return out;
+    }
+
+    public static ItemStack getAndRemove(ItemStack[] stacks, int index) {
+        if (index < 0 || index >= stacks.length || stacks[index] == null) return ItemStack.EMPTY;
+        ItemStack out = stacks[index];
+        stacks[index] = null;
+        return out;
+    }
 }

@@ -118,6 +118,7 @@ public final class PlayerSwaps1122 extends AbstractPlayerSwaps {
             case BRIGHTNESS -> "getBrightnessForRender";
             case CLONE -> "copyFrom";
             case PORTAL -> "setPortal";
+            case TRAVEL, JUMP, LADDER, ACTION_STATE, EXHAUSTION, MOVEMENT_STAT, SPRINTING, WALKING, PUSH_OUT -> null; // not forwarded for 1.12.2 yet (added for 1.7.10's in-place swaps)
         };
     }
 

@@ -71,6 +71,46 @@ public final class LegacyJarInspector {
                 && (zip.getEntry("cpw/mods/fml/common/Loader.class") != null || zip.getEntry("net/minecraftforge/fml/common/Loader.class") != null);
     }
 
+    /**
+     * A jar nested in a Forge 1.20.1 jar. One whose {@code mods.toml} names no Minecraft version, no Forge version and no data pack format
+     * ({@code loaderVersion = "*"}, no dependencies: Dynamic Crosshair's API) says nothing about its version by itself, but it was built with the jar
+     * around it. Left as it was, FML took it for a library below the game's layer, and its first use of a Minecraft class failed with an
+     * IllegalAccessError. A jar that names an {@code FMLModType} of its own (MixinSquared) keeps it.
+     */
+    public static LegacyJar inspectNested(Path path) throws IOException {
+        LegacyJar jar = inspect(path);
+        if (jar != null) return jar;
+        try (ZipFile zip = new ZipFile(path.toFile())) {
+            ZipEntry toml = zip.getEntry("META-INF/mods.toml");
+            if (toml == null || zip.getEntry("META-INF/neoforge.mods.toml") != null) return null;
+            ZipEntry manifest = zip.getEntry("META-INF/MANIFEST.MF");
+            if (manifest != null) {
+                try (InputStream in = zip.getInputStream(manifest)) {
+                    if (new java.util.jar.Manifest(in).getMainAttributes().getValue("FMLModType") != null) return null;
+                }
+            }
+            String text;
+            try (InputStream in = zip.getInputStream(toml)) {
+                text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            String mc = dependencyRange(text, "minecraft");
+            if (mc != null && !mc.contains("${") && !namesNoVersion(mc) || forgeMajor(text) >= 0 || dependencyRange(text, "neoforge") != null) return null;
+            if (!namesForge(zip)) return null;
+            return inspectForge1201(zip, path, "META-INF/mods.toml", "nested in a Forge 1.20.1 jar; its mods.toml names no version and its classes name Forge classes");
+        }
+    }
+
+    private static boolean namesForge(ZipFile zip) throws IOException {
+        for (var entries = zip.entries(); entries.hasMoreElements(); ) {
+            ZipEntry entry = entries.nextElement();
+            if (!entry.getName().endsWith(".class")) continue;
+            try (InputStream in = zip.getInputStream(entry)) {
+                if (new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains("net/minecraftforge/")) return true;
+            }
+        }
+        return false;
+    }
+
     public static LegacyJar inspect(Path path) throws IOException {
         try (ZipFile zip = new ZipFile(path.toFile())) {
             if (zip.getEntry("dev/modding/legacyconnector/loader/LegacyModLocator.class") != null) return null;
@@ -309,6 +349,29 @@ public final class LegacyJarInspector {
      * any code (a data pack), it is a 1.20.1 jar for this layer; a NeoForge 1.20.2+ jar with code is left to the game and reported. A range that accepts
      * 1.21.1, or none, is a native mod.
      */
+    /** Whether the jar's neoforge.mods.toml is a build template: its loader version or Minecraft range is still a {@code ${...}} placeholder. */
+    static boolean unfilledNeoForgeToml(ZipFile zip) throws IOException {
+        String neo;
+        try (InputStream in = zip.getInputStream(zip.getEntry("META-INF/neoforge.mods.toml"))) {
+            neo = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?s)'''.*?'''|\"\"\".*?\"\"\"", "\"\"");
+        }
+        var loader = java.util.regex.Pattern.compile("(?m)^\\s*loaderVersion\\s*=\\s*[\"']([^\"']*)[\"']").matcher(neo);
+        String mc = dependencyRange(neo, "minecraft");
+        return (loader.find() && loader.group(1).contains("${")) || (mc != null && mc.contains("${"));
+    }
+
+    /** Whether a class of the jar (outside META-INF) carries NeoForge's {@code @Mod} entry annotation. */
+    private static boolean hasNeoForgeEntry(ZipFile zip) throws IOException {
+        for (var en = zip.entries(); en.hasMoreElements(); ) {
+            ZipEntry e = en.nextElement();
+            if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
+            try (InputStream in = zip.getInputStream(e)) {
+                if (new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains("Lnet/neoforged/fml/common/Mod;")) return true;
+            }
+        }
+        return false;
+    }
+
     private static LegacyJar inspectPinnedNeoForgeToml(ZipFile zip, Path path) throws IOException {
         String neo;
         try (InputStream in = zip.getInputStream(zip.getEntry("META-INF/neoforge.mods.toml"))) {
@@ -316,7 +379,10 @@ public final class LegacyJarInspector {
         }
         String mc = dependencyRange(neo, "minecraft");
         // no Minecraft pin at all (a multi-loader jar whose NeoForge file is a template): decided by the code like the 1.21.1 case, see below
-        if (mc == null || mc.isBlank()) return zip.getEntry("META-INF/mods.toml") == null ? null : inspectMislabelledForgeJar(zip, path, "(no minecraft pin)");
+        if (mc == null || mc.isBlank()) {
+            boolean forgeFile = zip.getEntry("META-INF/mods.toml") != null;
+            return forgeFile ? inspectMislabelledForgeJar(zip, path, "(no minecraft pin)") : null;
+        }
         if (rangeContains(mc, new int[] {1, 21, 1})) return inspectMislabelledForgeJar(zip, path, mc);
         if (!rangeContains(mc, new int[] {1, 20, 1}) && !rangeContains(mc, new int[] {1, 20})) {
             // a Forge 1.16 to 1.19 jar that ships its mods.toml a second time as neoforge.mods.toml (same text, an old Minecraft pin): NeoForge rejects
@@ -583,7 +649,7 @@ public final class LegacyJarInspector {
     }
 
     /** The version range a {@code [[dependencies.X]]} table gives for {@code modId}, or null. */
-    private static String dependencyRange(String text, String modId) {
+    static String dependencyRange(String text, String modId) {
         var sections = java.util.regex.Pattern.compile("(?ms)^\\s*\\[\\[([^]]+)]]\\s*(.*?)(?=^\\s*\\[|\\z)").matcher(text);
         while (sections.find()) {
             if (!sections.group(1).startsWith("dependencies.")) continue;
@@ -1289,6 +1355,31 @@ public final class LegacyJarInspector {
         if (manifest == null) return false;
         try (InputStream in = zip.getInputStream(manifest)) {
             return new Manifest(in).getMainAttributes().getValue("FMLCorePlugin") != null;
+        }
+    }
+
+    /** NeoForge's own FML service files: a jar that registers one is a NeoForge library (see {@link #inspect}). */
+    static final List<String> NEOFORGE_SPI_SERVICES = List.of(
+            "META-INF/services/net.neoforged.neoforgespi.language.IModLanguageLoader",
+            "META-INF/services/net.neoforged.neoforgespi.locating.IModFileCandidateLocator",
+            "META-INF/services/net.neoforged.neoforgespi.locating.IModFileReader");
+
+    static boolean neoForgeSpiServices(ZipFile zip) {
+        for (String s : NEOFORGE_SPI_SERVICES) if (zip.getEntry(s) != null) return true;
+        return false;
+    }
+
+    /** {@code Automatic-Module-Name}, else {@code Implementation-Title}, lower case: the id a service jar without mod metadata goes by. */
+    private static String serviceId(ZipFile zip) {
+        ZipEntry entry = zip.getEntry(JarFile.MANIFEST_NAME);
+        if (entry == null) return null;
+        try (InputStream in = zip.getInputStream(entry)) {
+            Attributes attrs = new Manifest(in).getMainAttributes();
+            String id = attrs.getValue("Automatic-Module-Name");
+            if (id == null || id.isBlank()) id = attrs.getValue("Implementation-Title");
+            return id == null || id.isBlank() ? null : id.strip().toLowerCase(java.util.Locale.ROOT);
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

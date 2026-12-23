@@ -51,6 +51,16 @@ public class FMLEventChannel {
         FmlChannelBridge1122.send(pkt, FMLOutboundHandler.OutboundTarget.ALLAROUNDPOINT, point);
     }
 
+    /** To every player that has the point's chunk loaded (its range is not used). */
+    public void sendToAllTracking(FMLProxyPacket pkt, NetworkRegistry.TargetPoint point) {
+        FmlChannelBridge1122.send(pkt, FMLOutboundHandler.OutboundTarget.TRACKING_POINT, point);
+    }
+
+    /** To every player that sees the entity; not to the entity itself when it is a player. */
+    public void sendToAllTracking(FMLProxyPacket pkt, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
+        FmlChannelBridge1122.send(pkt, FMLOutboundHandler.OutboundTarget.TRACKING_ENTITY, entity);
+    }
+
     public void sendToDimension(FMLProxyPacket pkt, int dimensionId) {
         FmlChannelBridge1122.send(pkt, FMLOutboundHandler.OutboundTarget.DIMENSION, dimensionId);
     }

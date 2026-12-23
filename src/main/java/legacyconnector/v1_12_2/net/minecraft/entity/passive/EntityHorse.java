@@ -63,6 +63,12 @@ public class EntityHorse extends AbstractHorse {
             "textures/entity/horse/horse_markings_whitedots.png", "textures/entity/horse/horse_markings_blackdots.png"};
 
     /** The texture layers of the horse's coat: base, markings (null for none) and armor (null for none), as resource paths. */
+    /** The kind of armor the horse wears (NONE without). */
+    public HorseArmorType getHorseArmorType() {
+        var armor = HorseArmorType.getByItemStack(getItemStackFromSlot(legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.CHEST));
+        return armor == null ? HorseArmorType.NONE : armor;
+    }
+
     public String[] getVariantTexturePaths() {
         int v = getHorseVariant();
         String[] paths = new String[3];

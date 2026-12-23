@@ -156,6 +156,13 @@ public final class WorldEvents1122 {
             var chunk = legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world(l), e.getChunk());
             TerrainEvents1122.exclusive(() -> post(new ChunkEvent.Unload(chunk)));
         });
+        // the colours of biomes: a lookup asks the legacy mods only once one of them listens
+        bus().mcc$whenListened(legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor.class,
+                () -> dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.add(dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.GRASS, BiomeColors1122.LANE));
+        bus().mcc$whenListened(legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor.class,
+                () -> dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.add(dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.FOLIAGE, BiomeColors1122.LANE));
+        bus().mcc$whenListened(legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor.class,
+                () -> dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.add(dev.modding.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.WATER, BiomeColors1122.LANE));
         // like Save: a modern ChunkDataEvent listener is a hook other mods see (ByePregen and C2ME check for one), so hook it once a 1.12.2 mod listens
         bus().mcc$whenListened(ChunkDataEvent.Load.class, () -> b.addListener((net.minecraftforge.event.level.ChunkDataEvent.Load e) -> {
             if (!listens(ChunkDataEvent.Load.class) || !(e.getLevel() instanceof Level l)) return;

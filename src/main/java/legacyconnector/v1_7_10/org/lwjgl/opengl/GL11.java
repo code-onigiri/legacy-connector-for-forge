@@ -37,30 +37,61 @@ public class GL11 extends GL11Guard {
     // ------------------------------------------------------------------ texture queries
 
     private static final int GL_TEXTURE_BINDING_2D = 0x8069;
-    private static final int GL_TEXTURE_WIDTH = 4096;
-    private static final int GL_TEXTURE_HEIGHT = 4097;
 
     /**
      * Legacy bind calls only tell the render context which texture is current, so the real GL binding is unrelated to it: width and
      * height of "the bound texture" (mods compute UVs from them, Custom Main Menu's images) are read from the texture the legacy code bound.
      */
     public static int glGetTexLevelParameteri(int target, int level, int pname) {
-        if (target == org.lwjgl.opengl.GL11.GL_TEXTURE_2D && (pname == GL_TEXTURE_WIDTH || pname == GL_TEXTURE_HEIGHT) && RenderSystem.isOnRenderThread()) {
-            var rl = RenderContext.texture();
-            if (rl != null) {
-                try {
-                    int id = net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(rl).getId();
-                    int previous = org.lwjgl.opengl.GL11.glGetInteger(GL_TEXTURE_BINDING_2D);
-                    GlStateManager._bindTexture(id);
-                    int value = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(target, level, pname);
-                    GlStateManager._bindTexture(previous);
-                    return value;
-                } catch (RuntimeException | LinkageError e) {
-                    // fall back to whatever is bound
-                }
-            }
+        if (!RenderSystem.isOnRenderThread()) return 0;
+        int previous = bindForQuery(target);
+        try {
+            return org.lwjgl.opengl.GL11.glGetTexLevelParameteri(target, level, pname);
+        } finally {
+            if (previous >= 0) GlStateManager._bindTexture(previous);
         }
-        return GL11Guard.glGetTexLevelParameteri(target, level, pname);
+    }
+
+    // JourneyMap allocates from the queried dimensions. Reading a different, larger texture overwrites native memory.
+    private static int bindForQuery(int target) {
+        if (target != GL_TEXTURE_2D || !RenderContext.onDefaultTextureUnit()) return -1;
+        int id = RenderContext.currentTextureGlId();
+        if (id == 0) return -1;
+        int previous = org.lwjgl.opengl.GL11.glGetInteger(GL_TEXTURE_BINDING_2D);
+        if (previous == id) return -1;
+        GlStateManager._bindTexture(id);
+        return previous;
+    }
+
+    private static void readTexture(int target, Runnable read) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        RenderContext.mcc$beforeTargetChange();
+        int previous = bindForQuery(target);
+        try {
+            read.run();
+        } finally {
+            if (previous >= 0) GlStateManager._bindTexture(previous);
+        }
+    }
+
+    public static void glGetTexImage(int target, int level, int format, int type, java.nio.IntBuffer pixels) {
+        readTexture(target, () -> org.lwjgl.opengl.GL11.glGetTexImage(target, level, format, type, pixels));
+    }
+
+    public static void glGetTexImage(int target, int level, int format, int type, java.nio.ByteBuffer pixels) {
+        readTexture(target, () -> org.lwjgl.opengl.GL11.glGetTexImage(target, level, format, type, pixels));
+    }
+
+    public static void glGetTexImage(int target, int level, int format, int type, java.nio.ShortBuffer pixels) {
+        readTexture(target, () -> org.lwjgl.opengl.GL11.glGetTexImage(target, level, format, type, pixels));
+    }
+
+    public static void glGetTexImage(int target, int level, int format, int type, FloatBuffer pixels) {
+        readTexture(target, () -> org.lwjgl.opengl.GL11.glGetTexImage(target, level, format, type, pixels));
+    }
+
+    public static void glGetTexImage(int target, int level, int format, int type, java.nio.DoubleBuffer pixels) {
+        readTexture(target, () -> org.lwjgl.opengl.GL11.glGetTexImage(target, level, format, type, pixels));
     }
 
     /** LWJGL 2's {@code glGetTexLevelParameter(target, level, pname, buffer)} (the old name of glGetTexLevelParameteriv): the value at the buffer's position. */

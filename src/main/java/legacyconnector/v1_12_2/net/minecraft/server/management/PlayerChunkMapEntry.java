@@ -93,11 +93,21 @@ public class PlayerChunkMapEntry {
         playerChunkMap.markBlockForUpdate(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos((pos.x << 4) + x, y, (pos.z << 4) + z));
     }
 
-    /** The modern chunk map tracks watchers itself. */
+    /** Sends the chunk to a player whose own view does not hold it and keeps it up to date there (a camera far away); the view's own chunks are the game's. */
     public void addPlayer(EntityPlayerMP player) {
+        var sp = mcc$here(player);
+        if (sp != null) dev.modding.legacyconnector.core.ExtraChunkTracking.watch(playerChunkMap.mcc$level().getChunkSource().chunkMap, sp, pos.mcc$modern());
     }
 
+    /** Takes a chunk of {@link #addPlayer} back; a chunk of the player's own view stays. */
     public void removePlayer(EntityPlayerMP player) {
+        var sp = mcc$here(player);
+        if (sp != null) dev.modding.legacyconnector.core.ExtraChunkTracking.unwatch(playerChunkMap.mcc$level().getChunkSource().chunkMap, sp, pos.mcc$modern());
+    }
+
+    private net.minecraft.server.level.ServerPlayer mcc$here(EntityPlayerMP player) {
+        var sp = player == null ? null : player.mcc$serverPlayer();
+        return sp != null && sp.connection != null && playerChunkMap.mcc$level() != null && sp.level() == playerChunkMap.mcc$level() ? sp : null;
     }
 
     public void update() {

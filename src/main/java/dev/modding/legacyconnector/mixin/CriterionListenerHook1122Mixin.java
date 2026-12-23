@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Coremod hook site (generic, {@code CoremodSitesGame1122b.CRITERION_GRANT}): 1.12.2's ICriterionTrigger.Listener.grantCriterion is 1.21's Listener.run. */
+/** Coremod hook site (generic, {@code CoremodSitesGame1122b.CRITERION_GRANT}): 1.12.2's ICriterionTrigger.Listener.grantCriterion is 1.20.1's Listener.run. */
 @CoremodHook
 @Mixin(CriterionTrigger.Listener.class)
 public abstract class CriterionListenerHook1122Mixin {

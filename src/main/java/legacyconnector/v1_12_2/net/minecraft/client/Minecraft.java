@@ -69,11 +69,18 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         return mc.getToastGui();
     }
 
+    /** A mod's own toast stack replaces the game's (1.12.2's stack runs in place of the modern one, {@code GuiToast.mcc$install}). */
     public static void mcc$set$toastGui(Minecraft mc, legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast value) {
+        legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$install(value);
+    }
+
+    /** The tutorial (1.12.2's, over the modern one; see {@link legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial}). */
+    public legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial getTutorial() {
+        return legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial.mcc$instance();
     }
 
     public legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast getToastGui() {
-        return legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$INSTANCE;
+        return legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$current();
     }
 
     /** The game directory (mods build paths from it). */
@@ -265,11 +272,20 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public static int mcc$get$displayWidth(Minecraft m) {
-        return mc().getWindow().getWidth();
+        return dev.modding.legacyconnector.client.LegacyDisplaySize.width();
+    }
+
+    /** A mod sizes the world it is about to draw itself ({@code entityRenderer.renderWorld}) with these; see LegacyDisplaySize. */
+    public static void mcc$set$displayWidth(Minecraft m, int width) {
+        dev.modding.legacyconnector.client.LegacyDisplaySize.setWidth(width);
     }
 
     public static int mcc$get$displayHeight(Minecraft m) {
-        return mc().getWindow().getHeight();
+        return dev.modding.legacyconnector.client.LegacyDisplaySize.height();
+    }
+
+    public static void mcc$set$displayHeight(Minecraft m, int height) {
+        dev.modding.legacyconnector.client.LegacyDisplaySize.setHeight(height);
     }
 
     private static GameSettings settings;
@@ -280,7 +296,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
-        return mc().screen == null && mc().mouseHandler.isMouseGrabbed();
+        // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || dev.modding.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
     /** The modern game's focus is its mouse grab (no screen open): a write grabs or releases it. */
@@ -400,7 +417,9 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal renderGlobal;
 
     public static synchronized legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal mcc$get$renderGlobal(Minecraft m) {
-        if (m.renderGlobalObject == null && CLIENT) m.renderGlobalObject = legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal.mcc$instance();
+        if (!CLIENT) return m.renderGlobalObject;
+        var game = legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal.mcc$instance(); // also brings its tick counter up to date
+        if (m.renderGlobalObject == null) m.renderGlobalObject = game;
         return m.renderGlobalObject;
     }
 
@@ -955,12 +974,19 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     /** Phantom: the time the frame started, in milliseconds ({@link #getSystemTime}). */
     @Deprecated
     public long systemTime;
+    /** Read through {@link #mcc$get$debug}; declared so that a mod that writes it links, as for the other virtual fields. */
+    public String debug;
     /** Phantom: whether an F3 combination was used while F3 was held (the debug overlay then stays closed on release). */
     @Deprecated
     public boolean actionKeyF3;
 
     public static legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData mcc$get$currentServerData(Minecraft m) {
         return m.getCurrentServerData();
+    }
+
+    /** {@code Minecraft.debug}: the frame rate text of the debug screen; mods read the number in front of it. The chunk updates are not counted. */
+    public static String mcc$get$debug(Minecraft m) {
+        return getDebugFPS() + " fps (0 chunk updates) T: " + net.minecraft.client.Minecraft.getInstance().options.framerateLimit().get();
     }
 
     public static long mcc$get$systemTime(Minecraft m) {
@@ -973,5 +999,22 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     public static void mcc$set$actionKeyF3(Minecraft m, boolean v) {
         // the game's keyboard handler tracks F3 combinations itself
+    }
+
+    /** Ctrl and pick block: the tile entity's data goes into the stack (placed again by {@code ItemBlock.setTileEntityNBT}); a skull keeps its owner only. */
+    public legacyconnector.v1_12_2.net.minecraft.item.ItemStack storeTEInStack(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack,
+            legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te) {
+        var data = te.writeToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound());
+        if (stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.SKULL && data.hasKey("Owner")) {
+            stack.setTagInfo("SkullOwner", data.getCompoundTag("Owner"));
+            return stack;
+        }
+        stack.setTagInfo("BlockEntityTag", data);
+        var lore = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
+        lore.appendTag(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagString("(+NBT)"));
+        var display = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+        display.setTag("Lore", lore);
+        stack.setTagInfo("display", display);
+        return stack;
     }
 }

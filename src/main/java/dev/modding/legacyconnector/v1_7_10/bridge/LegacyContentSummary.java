@@ -42,5 +42,18 @@ public final class LegacyContentSummary {
         }
         LoggerFactory.getLogger("LegacyConnector/Content").info("Legacy content: {} mods, {} items, {} blocks, {} entity types, {} spawn eggs{}", byMod.size(),
                 items, blocks, entities, dev.modding.legacyconnector.v1_7_10.entity.LegacySpawnEggs.ids().size(), sb);
+        // the ids behind the counts, for comparing two builds by registry name (Flags.CONTENT_IDS, or LEGACYCONNECTOR_CONTENT_IDS=1 in the environment)
+        if (dev.modding.legacyconnector.core.flags.Flags.CONTENT_IDS.on() || System.getenv("LEGACYCONNECTOR_CONTENT_IDS") != null) {
+            Map<String, java.util.List<String>> ids = new TreeMap<>();
+            BuiltInRegistries.ITEM.entrySet().forEach(e -> {
+                if (e.getValue() instanceof LegacyItemHolder || e.getValue() instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Item
+                        || e.getValue() instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem) ids.computeIfAbsent("item", k -> new java.util.ArrayList<>()).add(e.getKey().location() + "=" + (e.getValue() instanceof LegacyItemHolder h && h.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.Item li ? "legacy:" + legacyconnector.v1_7_10.net.minecraft.item.Item.getIdFromItem(li) + ":" + h.legacyMeta() : e.getValue().getClass().getName()));
+            });
+            BuiltInRegistries.BLOCK.entrySet().forEach(e -> {
+                if (e.getValue() instanceof LegacyBlockAdapter a && !a.isFlattenedMember() || e.getValue() instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122Block) ids.computeIfAbsent("block", k -> new java.util.ArrayList<>()).add(e.getKey().location().toString());
+            });
+            org.slf4j.Logger out = LoggerFactory.getLogger("LegacyConnector/Content");
+            ids.forEach((kind, list) -> list.stream().sorted().forEach(id -> out.info("Legacy content id {} {}", kind, id)));
+        }
     }
 }

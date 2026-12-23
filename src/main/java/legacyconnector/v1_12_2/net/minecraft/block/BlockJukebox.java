@@ -65,7 +65,7 @@ public class BlockJukebox extends BlockContainer {
             ItemStack record = jukebox.getRecord();
             if (!record.isEmpty()) {
                 worldIn.playEvent(1010, pos, 0);
-                worldIn.playRecord(pos, null);
+                worldIn.playRecord(pos, (legacyconnector.v1_12_2.net.minecraft.util.SoundEvent) null);
                 jukebox.setRecord(ItemStack.EMPTY);
                 spawnAsEntity(worldIn, pos, record.copy());
             }

@@ -87,6 +87,129 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         return true;
     }
 
+    private static final java.util.Map<String, java.util.Optional<String[]>> ONLY_WITH_MOD = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final String ONLY_WITH_MOD_DESC = "Ldev/modding/legacyconnector/mixinplugin/OnlyWithMod;";
+
+    /** The mods of the mixin's {@link OnlyWithMod}, read from its class file; null when it has none (or the class cannot be read). */
+    static String[] onlyWithMod(String mixinClassName) {
+        return ONLY_WITH_MOD.computeIfAbsent(mixinClassName, n -> {
+            try {
+                return java.util.Optional.ofNullable(onlyWithMod(org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider()
+                        .getClassNode(n.replace('.', '/'))));
+            } catch (Throwable t) {
+                return java.util.Optional.empty();
+            }
+        }).orElse(null);
+    }
+
+    /**
+     * {mixin simple name, start of a 1.7.10 coremod hook site}: mixins of a very hot method (asked for every block face a chunk mesh looks at) apply only
+     * when a coremod hooks that site, by its key or its earlier key ({@code CoremodHookIndex}).
+     */
+    static final String[][] ONLY_WITH_HOOK = {
+        {"BlockFaceCoremodHookMixin", "net/minecraft/block/Block.func_149646_a("},
+        {"SodiumOcclusionSideMixin", "net/minecraft/block/Block.func_149646_a("},
+    };
+
+    /** The loader's hook lists ({@code Flags.COREMOD_HOOKS}; read here as a plain property, no layer class may load this early). */
+    static final String COREMOD_HOOKS_PROPERTY = "legacyconnector.coremodHooks";
+
+    /** Whether the mixin is one of {@link #ONLY_WITH_HOOK} and no coremod hooks its site. */
+    static boolean hookMissing(String simpleMixinName) {
+        for (String[] r : ONLY_WITH_HOOK) {
+            if (r[0].equals(simpleMixinName)) return !hooked(System.getProperty(COREMOD_HOOKS_PROPERTY), r[1]);
+        }
+        return false;
+    }
+
+    /** Whether one of the hook lists {@code files} names {@code site}; a list that cannot be read counts as naming it. */
+    static boolean hooked(String files, String site) {
+        if (files == null) return false;
+        for (String file : files.split(Pattern.quote(java.io.File.pathSeparator))) {
+            try {
+                java.nio.file.Path path = java.nio.file.Path.of(file);
+                if (java.nio.file.Files.isRegularFile(path) && java.nio.file.Files.readString(path, StandardCharsets.UTF_8).contains(site)) return true;
+            } catch (IOException | RuntimeException e) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The loader's list of the in-place mods of older versions ({@code id=version,...}), set before any mixin config is read. */
+    static final String SOURCES_PROPERTY = "legacyconnector.forge1201.sources";
+
+    /** {mixin simple name, versions...}: mixins that serve only mods of these source versions, on methods the game runs often (every entity it draws, every loot roll). */
+    static final String[][] ONLY_WITH_SOURCE = {
+        {"LivingRenderParts1144Mixin", "1.14.4", "1.13.2"},
+        {"EntityNameParts1144Mixin", "1.14.4", "1.13.2"},
+        {"LootModifierOldOreDropsMixin", "1.16.5", "1.15.2", "1.14.4", "1.13.2"},
+    };
+
+    static boolean sourceMissing(String simpleMixinName) {
+        for (String[] r : ONLY_WITH_SOURCE) {
+            if (!r[0].equals(simpleMixinName)) continue;
+            for (String entry : System.getProperty(SOURCES_PROPERTY, "").split(",")) {
+                String version = entry.substring(entry.indexOf('=') + 1);
+                for (int i = 1; i < r.length; i++) if (version.equals(r[i])) return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** True when {@link #shouldApplyMixin} skips the mixin on purpose: none of the mods of its {@link OnlyWithMod} is installed, or {@link #hookMissing}. */
+    static boolean gatedOff(org.objectweb.asm.tree.ClassNode mixin) {
+        String simple = mixin.name.substring(mixin.name.lastIndexOf('/') + 1);
+        if (hookMissing(simple) || sourceMissing(simple)) return true;
+        String[] mods = onlyWithMod(mixin);
+        return mods != null && !anyModPresent(mods, System.getProperty(PRESENT_LEGACY_MODS_PROPERTY, ""), LegacyMixinPlugin::nativeModLoaded);
+    }
+
+    /** The mods of a class's {@link OnlyWithMod} (an invisible annotation), or null. */
+    static String[] onlyWithMod(org.objectweb.asm.tree.ClassNode node) {
+        for (var list : java.util.Arrays.asList(node.invisibleAnnotations, node.visibleAnnotations)) {
+            if (list == null) continue;
+            for (org.objectweb.asm.tree.AnnotationNode a : list) {
+                if (!ONLY_WITH_MOD_DESC.equals(a.desc) || a.values == null) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> v) return v.stream().map(String::valueOf).toArray(String[]::new);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The loader's list of the legacy mods and APIs present ({@code family:id,...}), set before any mixin config is read. */
+    static final String PRESENT_LEGACY_MODS_PROPERTY = "legacyconnector.presentLegacyMods";
+
+    /**
+     * True when one of {@code mods} is installed: an entry of the loader's list {@code present} ({@code family:id} or {@code id}, ids compared
+     * without case), or a native mod ({@code nativeMod}; only for a spec without a family).
+     */
+    static boolean anyModPresent(String[] mods, String present, java.util.function.Predicate<String> nativeMod) {
+        for (String spec : mods) {
+            int c = spec.indexOf(':');
+            String family = c < 0 ? null : spec.substring(0, c), id = c < 0 ? spec : spec.substring(c + 1);
+            for (String entry : present.split(",")) {
+                int e = entry.indexOf(':');
+                String entryFamily = e < 0 ? null : entry.substring(0, e), entryId = e < 0 ? entry : entry.substring(e + 1);
+                if (entryId.equalsIgnoreCase(id) && (family == null || family.equals(entryFamily))) return true;
+            }
+            if (family == null && nativeMod.test(id)) return true;
+        }
+        return false;
+    }
+
+    private static boolean nativeModLoaded(String id) {
+        try {
+            var list = net.minecraftforge.fml.loading.FMLLoader.getLoadingModList();
+            return list != null && list.getModFileById(id) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /**
      * {mixin simple name, method name, descriptor prefix}: a mixin restoring an old method on a newer build of an API applies only when the target lacks
      * it. When the pack ships the older build itself (translated), the class declares the method, and an added overload would shadow it and fail.
@@ -206,16 +329,20 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         return Map.copyOf(immutable);
     }
 
-    /** True only when at least one mod owning the mixin config declares a dependency on a mod owning the target class. */
+    /**
+     * True only when at least one mod owning the mixin config declares a dependency on a mod owning the target class, itself or through the translated mods
+     * it depends on: a library inside an add-on names the add-on, and only the add-on names the mod both of them hook.
+     */
     static boolean declaresDependency(
             Set<String> mixinModIds,
             Set<String> targetModIds,
             Map<String, Set<String>> dependenciesByOwner) {
-        for (String mixinModId : mixinModIds) {
-            Set<String> dependencies = dependenciesByOwner.get(mixinModId);
-            if (dependencies == null) continue;
-            for (String targetModId : targetModIds) {
-                if (dependencies.contains(targetModId)) return true;
+        Set<String> seen = new HashSet<>(mixinModIds);
+        java.util.ArrayDeque<String> open = new java.util.ArrayDeque<>(mixinModIds);
+        while (!open.isEmpty()) {
+            for (String dependency : dependenciesByOwner.getOrDefault(open.poll(), Set.of())) {
+                if (targetModIds.contains(dependency)) return true;
+                if (seen.add(dependency)) open.add(dependency);
             }
         }
         return false;
@@ -295,7 +422,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
             // a file that lists only rerouted shadows (no drop, no neutralised member) names no loss: nothing for the degraded summary
             if (droppedEntries(text).isEmpty() && !text.contains((char) 10 + "neutralised ")) continue;
             dev.modding.legacyconnector.core.degraded.Degraded.note(dev.modding.legacyconnector.core.degraded.Degraded.Category.MIXIN, owner,
-                    "mixin injections dropped at translation", nl < 0 ? text : text.substring(0, nl));
+                    "mixin injections dropped at translation", compactDropSummary(nl < 0 ? text : text.substring(0, nl)));
             // every dropped injection, injection point and mixin class is also a loss of that mod in the problems report (one place for all drops)
             for (String entry : droppedEntries(text))
                 dev.modding.legacyconnector.core.problems.LegacyProblems.record(dev.modding.legacyconnector.core.problems.LegacyProblems.Kind.MIXIN_DROPPED,
@@ -303,12 +430,24 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
+    /**
+     * The summary line of a file's drops for the degraded report, which keeps 200 characters of a message: the counts and the examples, without the
+     * explanation between them (the category already says it; the log keeps the full sentence). Before, the cut fell before the first example.
+     */
+    static String compactDropSummary(String line) {
+        int why = line.indexOf(" (their ");
+        int eg = line.indexOf(", e.g. ");
+        if (why < 0) return line;
+        String counts = line.substring(0, why).replace(" were dropped at translation", " dropped");
+        return eg < why ? counts : counts + "; e.g. " + line.substring(eg + ", e.g. ".length());
+    }
+
     static java.util.List<String> droppedEntries(String text) {
         java.util.List<String> out = new java.util.ArrayList<>();
         String[] lines = text.split("\\R");
         for (int i = 1; i < lines.length; i++) {
             String l = lines[i].trim();
-            if (l.isEmpty() || l.startsWith("neutralised ") || l.startsWith("rerouted ") || l.matches("\\d+ member\\(s\\)/class\\(es\\) mention .*")) continue;
+            if (l.isEmpty() || l.startsWith("neutralised ") || l.startsWith("rerouted ") || l.startsWith("covered ") || l.matches("\\d+ member\\(s\\)/class\\(es\\) mention .*")) continue;
             out.add(l);
         }
         return out;
@@ -317,6 +456,8 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     private static final class Extension implements IExtension {
         private final ConcurrentHashMap<String, Boolean> legacyRoots = new ConcurrentHashMap<>();
         private final ConcurrentHashMap<String, List<String>> pendingChecks = new ConcurrentHashMap<>();
+        /** Shim classes a legacy mod's mixin changed, whose frames {@link #export} computes again. */
+        private final Set<String> pendingFrames = ConcurrentHashMap.newKeySet();
         private final ConcurrentHashMap<String, Set<String>> modIdsByRoot = new ConcurrentHashMap<>();
         private final ConcurrentHashMap<String, Map<String, Set<String>>> dependenciesByRoot = new ConcurrentHashMap<>();
         private volatile boolean rootsScanned;
@@ -359,6 +500,9 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     // in for it; the loader keeps only those whose shadows and injection targets the API class has (LegacyMixinConfigs)
                     if (config.startsWith(LEGACY_PREFIX) && name.startsWith("legacyconnector/v")) return false;
                     if (config.startsWith(LEGACY_PREFIX)) return !legacy;
+                    // a listed native mixin written for the modern build of the hosted mod, when the hosted class has its shape (compat, mod-specific)
+                    if (legacy && dev.modding.legacyconnector.mixinplugin.compat.NativeMixinsOnHostedClasses.allowed(((IMixinInfo) m).getClassName(),
+                            ((IMixinInfo) m).getClassNode(0), name, context.getClassNode())) return false;
                     if (legacy && !config.startsWith("legacyconnector") && !sameJar(name, config)) {
                         if (declaredDependency(name, config) || legacyModOnLegacyLibrary(name, config)) {
                             dependencyMixinsAllowed[0]++;
@@ -373,7 +517,20 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     IMixinInfo mixin = (IMixinInfo) entry;
                     String config = mixin.getConfig().getName();
                     if (config.startsWith(LEGACY_PREFIX)) AsmMixinMetadata.prepare(mixin);
-                    if (!translatedMixin && (config.startsWith(LEGACY_PREFIX) || fromTranslatedJar(config))) translatedMixin = true;
+                    boolean translated = config.startsWith(LEGACY_PREFIX) || fromTranslatedJar(config);
+                    if (translated) translatedMixin = true;
+                    if (translated && LegacyHookTargets.watched(name)) LegacyHookTargets.record(name, mixin.getClassNode(0));
+                }
+                if (LegacyHookTargets.watched(name)) {
+                    int all = mixins.size();
+                    mixins.removeIf(m -> {
+                        String mixinName = ((IMixinInfo) m).getClassName();
+                        if (LegacyHookTargets.keep(mixinName)) return false;
+                        System.out.println("[LegacyConnector] put-back " + mixinName.substring(mixinName.lastIndexOf('.') + 1) + " not applied to "
+                                + name.replace('/', '.') + ": no translated mixin hooks the method it restores");
+                        return true;
+                    });
+                    before -= all - mixins.size();
                 }
                 if (translatedMixin) {
                     // a translated mod's local captures must see every local in scope (Mixin miscounts CHOP frames: LocalCaptureFrames)
@@ -395,7 +552,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
 
         /**
          * A mod's mixin config targeting a class of its own jar is allowed. Otherwise, a cross-mod mixin is allowed
-         * only when the config-owning legacy mod declares the class-owning legacy mod as a dependency.
+         * only when the config-owning legacy mod declares the class-owning legacy mod as a dependency, itself or through another legacy mod.
          */
         private boolean declaredDependency(String internalName, String config) {
             try {
@@ -406,9 +563,10 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                 String targetRoot = root(classUrl.toString(), internalName + ".class");
                 String mixinRoot = root(configUrl.toString(), config);
                 Set<String> mixinIds = modIdsByRoot.get(mixinRoot);
-                Map<String, Set<String>> dependencies = dependenciesByRoot.get(mixinRoot);
-                return mixinIds != null && dependencies != null
-                        && LegacyMixinPlugin.declaresDependency(mixinIds, LegacyMixinPlugin.shippedWith(targetRoot, modIdsByRoot), dependencies);
+                if (mixinIds == null) return false;
+                Map<String, Set<String>> dependencies = new HashMap<>();
+                dependenciesByRoot.values().forEach(dependencies::putAll);
+                return LegacyMixinPlugin.declaresDependency(mixinIds, LegacyMixinPlugin.shippedWith(targetRoot, modIdsByRoot), dependencies);
             } catch (RuntimeException e) {
                 return false;
             }
@@ -539,7 +697,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                 // the self check must never disturb class loading
             }
             noteLegacyRebuildTask(context);
-            recomputeLegacyFrames(context);
+            noteLegacyFrames(context);
         }
 
         /**
@@ -566,8 +724,13 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
          * which is not the code the mixin was written against, and the frames the application left can disagree with the instructions
          * (a RETURN injection in World.getCollisionBoxes left a frame with the return value on the stack where the stack is empty: VerifyError).
          * The frames are computed from the instructions; when that fails the class is left as it was.
+         *
+         * <p>Only noted here, done in {@link #export}: the new frames come with new method nodes, and MixinExtras runs its late injectors
+         * ({@code @WrapOperation}, {@code @ModifyExpressionValue}, {@code @WrapWithCondition}) and completes captured locals ({@code @Local})
+         * in its own postApply, on the nodes it noted while the mixins were applied. Replaced before that, the class lost those hooks, and the
+         * bridge of a handler with a {@code @Local} was left half made (VerifyError in EntityArrow, #717).
          */
-        private void recomputeLegacyFrames(ITargetClassContext context) {
+        private void noteLegacyFrames(ITargetClassContext context) {
             try {
                 org.objectweb.asm.tree.ClassNode node = context.getClassNode();
                 if (node == null || !node.name.startsWith("legacyconnector/") || mixinsField == null) return;
@@ -578,7 +741,15 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                         break;
                     }
                 }
-                if (!legacyMixin) return;
+                if (legacyMixin) pendingFrames.add(node.name);
+            } catch (Throwable t) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin").debug("Frames of {} kept as the mixins left them: {}",
+                        context.getClassNode() == null ? "?" : context.getClassNode().name, t.toString());
+            }
+        }
+
+        private static void recomputeFrames(org.objectweb.asm.tree.ClassNode node) {
+            try {
                 org.objectweb.asm.ClassWriter writer = new ResourceFramesWriter(contextClassLoader());
                 node.accept(writer);
                 org.objectweb.asm.tree.ClassNode fresh = new org.objectweb.asm.tree.ClassNode();
@@ -591,13 +762,14 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     if (recomputed != null) node.methods.set(i, recomputed);
                 }
             } catch (Throwable t) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin").debug("Frames of {} kept as the mixins left them: {}",
-                        context.getClassNode() == null ? "?" : context.getClassNode().name, t.toString());
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin").debug("Frames of {} kept as the mixins left them: {}", node.name, t.toString());
             }
         }
 
+        /** Mixin calls this after every extension's postApply. */
         @Override
         public void export(MixinEnvironment env, String name, boolean force, ClassNode classNode) {
+            if (pendingFrames.remove(classNode.name)) recomputeFrames(classNode);
             try {
                 List<String> ours = pendingChecks.remove(classNode.name);
                 if (ours != null) MixinSelfCheck.record(classNode, ours);

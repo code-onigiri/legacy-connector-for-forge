@@ -53,6 +53,18 @@ public final class VanillaFlattening {
     /** 1.7.10's head block. */
     private static final int SKULL_ID = 144;
     private static final int FLOWER_POT_ID = 140;
+    /** The torch and the unlit and lit redstone torch: metadata 1 to 4 on a wall, 5 standing; 0 is a torch without a direction yet. */
+    private static final int[] TORCH_IDS = {50, 75, 76};
+    /** Furnaces, chests, ladder, wall sign: metadata 2 to 5 is the side they face, 0 and 1 were never written. */
+    private static final int[] FROM_TWO_IDS = {54, 61, 62, 65, 68, 130, 146};
+
+    /** Whether the game itself wrote the metadata for the block; the flattening gives the others the state of a real one. */
+    private static boolean written(int key) {
+        int id = key >> 4, meta = key & 15;
+        for (int torch : TORCH_IDS) if (id == torch) return meta >= 1 && meta <= 5;
+        for (int two : FROM_TWO_IDS) if (id == two) return meta >= 2 && meta <= 5;
+        return true;
+    }
 
     private VanillaFlattening() {}
 
@@ -122,9 +134,15 @@ public final class VanillaFlattening {
             // fixers never read (1.7.10's metadata was only the plant's damage, 1.12's an unused legacy_data). The legacy pot is the empty pot;
             // its tile entity (TileEntityFlowerPot) swaps in the potted block of the plant.
             for (int meta = 0; meta < 16; meta++) built[FLOWER_POT_ID << 4 | meta] = Blocks.FLOWER_POT.defaultBlockState();
+            // The upgrade table has no entry for a torch's metadata 0 and fills it with its first one, the torch on a wall to the west: every torch
+            // a structure wrote without a direction faced east, beside a wall or not (#105). It is a standing torch, as 1.8 and later read it; where
+            // it hangs in 1.7.10 is decided as it is written (LegacyTorchSupport).
+            for (int id : TORCH_IDS) {
+                for (int meta = 0; meta < 16; meta++) if (!written(id << 4 | meta)) built[id << 4 | meta] = built[id << 4 | 5];
+            }
             for (int key = 0; key < 4096; key++) {
                 BlockState s = built[key];
-                if (s == null) continue;
+                if (s == null || !written(key)) continue;
                 if (builtReverseStates.putIfAbsent(s, key) == null) {
                     builtReverseBlocks.putIfAbsent(s.getBlock(), key);
                     keysByBlock.computeIfAbsent(s.getBlock(), block -> new java.util.ArrayList<>()).add(key);
@@ -323,6 +341,15 @@ public final class VanillaFlattening {
             else if (id != first) return true;
         }
         return false;
+    }
+
+    /**
+     * A liquid's key with the id of its still block (9 water, 11 lava); any other key unchanged. The old game had the flowing block (8, 10)
+     * only while a liquid moved: once settled it was the still block with the same metadata, at every level. The reverse table keeps the lowest id.
+     */
+    public static int settledKey(int key) {
+        int id = key >> 4;
+        return id == 8 || id == 10 ? key + 16 : key;
     }
 
     /** The 1.12 registry name ("minecraft:stone") of a legacy numeric block id, or null. */

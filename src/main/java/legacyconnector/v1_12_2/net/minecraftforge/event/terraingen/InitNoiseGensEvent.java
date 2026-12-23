@@ -34,6 +34,33 @@ public class InitNoiseGensEvent<T extends InitNoiseGensEvent.Context> extends le
         return newValues;
     }
 
+    // 1.8 handed the generators out as an array, in the order of the contexts' constructors
+
+    private legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$newArray;
+
+    /** 1.8: {@code event.newNoiseGens}; what a handler stores in it is read back after the event. */
+    public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$newNoiseGens() {
+        if (mcc$newArray == null) mcc$newArray = newValues.mcc$toArray();
+        return mcc$newArray;
+    }
+
+    public void mcc$newNoiseGens(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] generators) {
+        mcc$newArray = generators;
+    }
+
+    /** 1.8: {@code event.originalNoiseGens}. */
+    public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$originalNoiseGens() {
+        return original.mcc$toArray();
+    }
+
+    void mcc$readArray() {
+        if (mcc$newArray != null) newValues.mcc$fromArray(mcc$newArray);
+    }
+
+    private static legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves octaves(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] a, int i, legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves old) {
+        return i < a.length && a[i] instanceof legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves o ? o : old;
+    }
+
     public static class Context {
         private legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves lperlin1, lperlin2, perlin, scale, depth;
 
@@ -56,6 +83,18 @@ public class InitNoiseGensEvent<T extends InitNoiseGensEvent.Context> extends le
         public void getScale(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves v) { scale = v; }
         public void getDepth(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves v) { depth = v; }
 
+        public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$toArray() {
+            return new legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] {lperlin1, lperlin2, perlin, scale, depth};
+        }
+
+        public void mcc$fromArray(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] a) {
+            lperlin1 = octaves(a, 0, lperlin1);
+            lperlin2 = octaves(a, 1, lperlin2);
+            perlin = octaves(a, 2, perlin);
+            scale = octaves(a, 3, scale);
+            depth = octaves(a, 4, depth);
+        }
+
         @Override
         public Context clone() {
             return new Context(lperlin1, lperlin2, perlin, scale, depth);
@@ -70,6 +109,22 @@ public class InitNoiseGensEvent<T extends InitNoiseGensEvent.Context> extends le
             super(lperlin1, lperlin2, perlin, scale, depth);
             this.height = height;
             this.forest = forest;
+        }
+
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$toArray() {
+            return new legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] {getLPerlin1(), getLPerlin2(), getPerlin(), height, getScale(), getDepth(), forest};
+        }
+
+        @Override
+        public void mcc$fromArray(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] a) {
+            getLPerlin1(octaves(a, 0, getLPerlin1()));
+            getLPerlin2(octaves(a, 1, getLPerlin2()));
+            getPerlin(octaves(a, 2, getPerlin()));
+            if (a.length > 3 && a[3] instanceof legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorPerlin p) height = p;
+            getScale(octaves(a, 4, getScale()));
+            getDepth(octaves(a, 5, getDepth()));
+            forest = octaves(a, 6, forest);
         }
 
         @Override
@@ -110,6 +165,22 @@ public class InitNoiseGensEvent<T extends InitNoiseGensEvent.Context> extends le
         }
 
         @Override
+        public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$toArray() {
+            return new legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] {getLPerlin1(), getLPerlin2(), getPerlin(), perlin2, perlin3, getScale(), getDepth()};
+        }
+
+        @Override
+        public void mcc$fromArray(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] a) {
+            getLPerlin1(octaves(a, 0, getLPerlin1()));
+            getLPerlin2(octaves(a, 1, getLPerlin2()));
+            getPerlin(octaves(a, 2, getPerlin()));
+            perlin2 = octaves(a, 3, perlin2);
+            perlin3 = octaves(a, 4, perlin3);
+            getScale(octaves(a, 5, getScale()));
+            getDepth(octaves(a, 6, getDepth()));
+        }
+
+        @Override
         public ContextHell clone() {
             return new ContextHell(getLPerlin1(), getLPerlin2(), getPerlin(), perlin2, perlin3, getScale(), getDepth());
         }
@@ -118,5 +189,30 @@ public class InitNoiseGensEvent<T extends InitNoiseGensEvent.Context> extends le
         public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves getPerlin3() { return perlin3; }
         public void getPerlin2(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves v) { perlin2 = v; }
         public void getPerlin3(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorOctaves v) { perlin3 = v; }
+    }
+
+    /** The generators of a 1.8 mod's own terrain when they are none of vanilla's sets. */
+    public static class mcc$ContextArray extends Context {
+        private legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] all;
+
+        public mcc$ContextArray(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] all) {
+            super(octaves(all, 0, null), octaves(all, 1, null), octaves(all, 2, null), octaves(all, 3, null), octaves(all, 4, null));
+            this.all = all.clone();
+        }
+
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] mcc$toArray() {
+            return all.clone();
+        }
+
+        @Override
+        public void mcc$fromArray(legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGenerator[] a) {
+            all = a.clone();
+        }
+
+        @Override
+        public mcc$ContextArray clone() {
+            return new mcc$ContextArray(all);
+        }
     }
 }

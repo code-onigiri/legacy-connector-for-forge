@@ -55,6 +55,9 @@ public final class Platform1122 implements LegacyPlatform {
         dev.modding.legacyconnector.v1_12_2.bridge.LegacyBiomeClimate1122.register();
         dev.modding.legacyconnector.v1_12_2.bridge.Spawns1122.register();
         dev.modding.legacyconnector.v1_12_2.entity.ModAttributeSync1122.install();
+        dev.modding.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.install();
+        dev.modding.legacyconnector.core.FarChunks.install();
+        dev.modding.legacyconnector.v1_12_2.bridge.RecipeTransfer1122.install();
     }
 
     /** The modern server's lifecycle as FML's server events, sent to every 1.12.2 mod's {@code @Mod.EventHandler} methods. */
@@ -96,6 +99,27 @@ public final class Platform1122 implements LegacyPlatform {
             }
         }
         if (any && state == LoaderState.SERVER_STOPPED) Loader.mcc$setState(LoaderState.AVAILABLE);
+    }
+
+    @Override
+    public dev.modding.legacyconnector.core.MissingContent.Lane missingContent() {
+        return new dev.modding.legacyconnector.v1_12_2.bridge.MissingContent1122(event -> {
+            for (LegacyModRecord mod : LegacyMods.ordered()) {
+                if (!"1.12.2".equals(mod.version) || mod.instance == null || !(mod.platformData instanceof LegacyModContainer1122 container)) continue;
+                event.applyModContainer(container);
+                try {
+                    dispatch(mod, event);
+                } catch (Exception | LinkageError e) {
+                    LOG.error("{} failed handling the missing names of a world", mod.legacyId, e);
+                }
+            }
+        }, event -> {
+            try {
+                post(event);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.error("A 1.12.2 mod failed handling the missing names of a world", e);
+            }
+        });
     }
 
     @Override
@@ -353,7 +377,7 @@ public final class Platform1122 implements LegacyPlatform {
                 dev.modding.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (container bus " + event.getClass().getSimpleName() + ")");
                 LOG.warn("{}: a lifecycle listener on the container bus failed for {}: {}", mod.legacyId, event.getClass().getSimpleName(), e.toString());
             }
-            for (Method m : handlers(mod.mainClass)) {
+            for (Method m : LifecycleHandlers1122.of(mod.mainClass, FMLEnvironment.dist.isClient())) {
                 if (m.getParameterTypes()[0].isInstance(event)) {
                     m.setAccessible(true);
                     dev.modding.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + event.getClass().getSimpleName());
@@ -388,22 +412,6 @@ public final class Platform1122 implements LegacyPlatform {
         }
     }
 
-    private static List<Method> handlers(Class<?> cls) {
-        List<Method> out = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                // FML's SideTransformer removes methods of the other physical side before dispatch (a @SideOnly(CLIENT) initClient does not exist on a server)
-                legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.SideOnly so = m.getAnnotation(legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.SideOnly.class);
-                if (so != null && so.value() != (FMLEnvironment.dist.isClient() ? legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
-                        : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER)) continue;
-                if (m.isAnnotationPresent(Mod.EventHandler.class) && m.getParameterCount() == 1
-                        && seen.add(m.getName() + ":" + m.getParameterTypes()[0].getName())) out.add(m);
-            }
-        }
-        return out;
-    }
-
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
@@ -426,9 +434,27 @@ public final class Platform1122 implements LegacyPlatform {
         if (dev.modding.legacyconnector.core.NativeMods.isLoaded("curios")) legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.mcc$init();
         // Patchouli's guide book is a modern item 1.12 recipes and loot name
         if (dev.modding.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) dev.modding.legacyconnector.compat.patchouli.PatchouliBooks1122.registerBridge();
+        syncConfigs();
         // mods create their own registries here, before any preInit (EnderIO needs its mod object registry then)
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.NewRegistry());
         Loader.mcc$distributeState(LoaderState.PREINITIALIZATION, legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get(), Loader.instance().getConfigDir());
+    }
+
+    /**
+     * The {@code @Config} classes of all mods. Forge syncs them while it constructs a mod, so they are loaded and filled when it posts NewRegistry: a mod may set
+     * up content in such a class and read it in a NewRegistry handler. Here it waits for the vanilla registries, which such a class may read.
+     */
+    private static void syncConfigs() {
+        for (LegacyModRecord mod : LegacyMods.ordered()) {
+            if (!"1.12.2".equals(mod.version) || dev.modding.legacyconnector.core.LegacyLifecycle.hasFailed(mod)
+                    || !(mod.platformData instanceof LegacyModContainer1122 container)) continue;
+            LegacyModContainer1122.setActive(container);
+            try {
+                legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
+            } finally {
+                LegacyModContainer1122.setActive(null);
+            }
+        }
     }
 
     private static boolean fillsInstalled;
@@ -442,7 +468,6 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void preInit(LegacyModRecord mod) throws Exception {
-        legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
         installFills();
         var event = new FMLPreInitializationEvent(mod);
         java.io.File own = new java.io.File(new java.io.File(Loader.instance().getConfigDir(), "1.12.2"), mod.legacyId);
@@ -530,6 +555,7 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
         injectObjectHolders(); // Forge fills the holders after each registry event: item registration reads block holders
+        java.util.Set<String> blocksMissingForItems = new java.util.TreeSet<>(MISSING_BLOCK_HOLDERS);
         // Forge registers the enabled universal bucket during the item registry event.
         dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.registerForgeBucket();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
@@ -556,6 +582,7 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS));
+
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(dev.modding.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS));
         injectObjectHolders(); // Forge posted the recipes event last, in init: recipe code reads the potion, sound and enchantment holders
@@ -575,6 +602,9 @@ public final class Platform1122 implements LegacyPlatform {
         MISSING_HOLDERS.clear();
         injectObjectHolders();
         if (!MISSING_HOLDERS.isEmpty()) LOG.warn("Object holders with nothing registered under their name: {}", MISSING_HOLDERS);
+        // block holders the item registry event saw empty although the name exists by now: item blocks made from them got a null block
+        blocksMissingForItems.removeAll(MISSING_HOLDERS);
+        if (!blocksMissingForItems.isEmpty()) LOG.warn("Block holders still empty when the items were registered (their names came later): {}", blocksMissingForItems);
         injectItemStackHolders(); // Forge injects these after all registry events, before init
     }
 
@@ -587,7 +617,9 @@ public final class Platform1122 implements LegacyPlatform {
     }
 
     private static final java.util.Set<String> LOG_MODDED_HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> MISMATCHED_HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Set<String> MISSING_HOLDERS = new java.util.TreeSet<>();
+    private static final java.util.Set<String> MISSING_BLOCK_HOLDERS = new java.util.TreeSet<>();
 
     /** Populate static stack holders from the active item registry, preserving metadata and SNBT. */
     private static void injectItemStackHolders() {
@@ -636,10 +668,9 @@ public final class Platform1122 implements LegacyPlatform {
                     if (member.equals(a.clazz().getClassName()) || member.isEmpty()) {
                         var holder = owner.getAnnotation(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class);
                         if (holder == null) continue;
-                        for (Field f : owner.getDeclaredFields()) {
-                            if (Modifier.isStatic(f.getModifiers()) && !f.isAnnotationPresent(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class)) {
-                                holderField(f, holder.value() + ":" + f.getName().toLowerCase(java.util.Locale.ROOT));
-                            }
+                        for (Field f : dev.modding.legacyconnector.core.HolderFields.ofClass(owner,
+                                legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class)) {
+                            holderField(f, holder.value() + ":" + f.getName().toLowerCase(java.util.Locale.ROOT));
                         }
                     } else {
                         Field f = owner.getDeclaredField(member);
@@ -694,6 +725,9 @@ public final class Platform1122 implements LegacyPlatform {
         if (value == null || !f.getType().isInstance(value)) {
             if (value == null && (legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())
                     || legacyconnector.v1_12_2.net.minecraft.item.Item.class.isAssignableFrom(f.getType()))) MISSING_HOLDERS.add(name);
+            if (value == null && legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())) MISSING_BLOCK_HOLDERS.add(name);
+            // found under the name, but not the field's type: the holder stays as it was (Forge 1.12 did the same); say why, once per field
+            if (value != null && MISMATCHED_HOLDERS.add(f.getDeclaringClass().getName() + "." + f.getName())) LOG.warn(Holders1122.describeMismatch(f, name, value));
             return;
         }
         try {
@@ -702,6 +736,7 @@ public final class Platform1122 implements LegacyPlatform {
             LOG.warn("Cannot inject {} into {}: {}", name, f, e.toString());
         }
     }
+
 
     static void post(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event event) {
         legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
@@ -713,6 +748,8 @@ public final class Platform1122 implements LegacyPlatform {
     @Override
     public void afterPostInit() {
         Loader.mcc$distributeState(LoaderState.AVAILABLE);
+        legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.mcc$registerNumbered(); // 1.8 biomes, registered by number only
+        legacyconnector.v1_12_2.net.minecraft.stats.StatList.mcc$fillArrays(dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems());
         dev.modding.legacyconnector.v1_12_2.bridge.ItemBridge1122.completeSubtypes(); // mods' own registries are filled by now
         dev.modding.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.register(); // ore blocks whose subtypes need different block tags: one block each
         dev.modding.legacyconnector.v1_12_2.bridge.TwinOres1122.register(); // the ore dictionary is complete by now

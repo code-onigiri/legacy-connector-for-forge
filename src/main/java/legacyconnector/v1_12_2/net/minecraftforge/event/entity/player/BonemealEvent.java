@@ -19,6 +19,11 @@ public class BonemealEvent extends PlayerEvent {
     private final EnumHand hand;
     private final ItemStack stack;
 
+    /** 1.11's event: no hand or stack yet (both null and empty here, as 1.12 posts them when unknown). */
+    public BonemealEvent(EntityPlayer player, World world, BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState block) {
+        this(player, world, pos, block, null, ItemStack.EMPTY);
+    }
+
     public BonemealEvent(EntityPlayer player, World world, BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState block, EnumHand hand,
             ItemStack stack) {
         super(player);

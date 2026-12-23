@@ -74,6 +74,11 @@ public class RegionFile {
         return x < 0 || x >= 32 || z < 0 || z >= 32;
     }
 
+    /** Whether the region's table has an entry for the chunk (region-local coordinates), readable or not. */
+    public synchronized boolean isChunkSaved(int x, int z) {
+        return !outOfBounds(x, z) && offsets[x + z * 32] != 0;
+    }
+
     /** Whether the chunk (region-local coordinates) has been written. */
     public synchronized boolean chunkExists(int x, int z) {
         if (outOfBounds(x, z)) return false;

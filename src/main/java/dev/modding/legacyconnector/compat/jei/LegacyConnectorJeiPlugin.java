@@ -246,6 +246,15 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         if (NeiBridge.emiNative()) return;
         jeiRuntime = runtime;
         NeiBridge.lookupOpener = (usage, ingredient) -> show(runtime, usage, ingredient);
+        var relisted = NeiBridge.relistedItems();
+        if (!relisted.isEmpty()) {
+            List<net.minecraft.world.item.ItemStack> own = new ArrayList<>();
+            for (var stack : runtime.getIngredientManager().getAllIngredients(VanillaTypes.ITEM_STACK))
+                if (relisted.contains(stack.getItem())) own.add(stack);
+            if (!own.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, own);
+        }
+        List<net.minecraft.world.item.ItemStack> listed = NeiBridge.listedItems();
+        if (!listed.isEmpty()) runtime.getIngredientManager().addIngredientsAtRuntime(VanillaTypes.ITEM_STACK, listed);
         List<net.minecraft.world.item.ItemStack> hidden = NeiBridge.hiddenItems();
         if (!hidden.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
     }
@@ -292,7 +301,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             try {
                 TemplateRecipeHandler target = pageHandler(recipe, handler);
                 replayPage(recipe, target);
-                RecipeScreen gui = new RecipeScreen(target, mx, my);
+                RecipeScreen gui = new RecipeScreen(target, recipe.index(), mx, my);
                 int code = legacyconnector.v1_7_10.codechicken.nei.NEIClientConfig.getKeyBinding(showRecipe ? "gui.recipe" : "gui.usage");
                 java.util.function.Supplier<Boolean> send = mouse
                         ? () -> gui.mouseClicked(target, key.getValue(), recipe.index())
@@ -452,7 +461,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             if (h == null) return List.of();
             try {
                 int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY) + NeiBridge.pageShift(recipe);
-                List<String> tips = new RecipeScreen(h, mx, my).getTooltip(h, recipe.index());
+                List<String> tips = new RecipeScreen(h, recipe.index(), mx, my).getTooltip(h, recipe.index());
                 if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mx, my);
                 if (tips.isEmpty()) return List.of();
                 List<Component> out = new ArrayList<>(tips.size());

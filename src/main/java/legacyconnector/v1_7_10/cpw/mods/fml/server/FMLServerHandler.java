@@ -15,6 +15,11 @@ public class FMLServerHandler {
         return "en_US";
     }
 
+    /** The directory that holds the world's folder: "." on a dedicated server, so its absolute path ends in "/." (mods cut that off). */
+    public java.io.File getSavesDirectory() {
+        return new java.io.File(legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().getSavesDirectory(), ".");
+    }
+
     public MinecraftServer getServer() {
         return legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().getMinecraftServerInstance();
     }

@@ -67,6 +67,12 @@ public final class LegacyCallers {
         if (v != null && !v.isEmpty()) BUILT_BY.put(value, v);
     }
 
+    /** The version the nearest translated jar on the current stack was written for ({@link #writtenFor}); empty when there is none. A stack walk. */
+    public static String callerWrittenFor() {
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass)
+                .filter(LegacyCallers::fromTranslatedJar).findFirst().map(LegacyCallers::writtenFor).orElse(""));
+    }
+
     /** The version {@link #noteBuilt} found for the object (the one its builder's jar was written for), else that of its class's jar. */
     public static String builtBy(Object value) {
         String v = BUILT_BY.get(value);

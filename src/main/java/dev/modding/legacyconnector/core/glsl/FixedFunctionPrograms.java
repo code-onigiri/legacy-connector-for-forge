@@ -30,7 +30,8 @@ import dev.modding.legacyconnector.core.flags.Flags;
  *
  * <p>The programs of the common formats are made when shaders load ({@link RegisterShadersEvent}); a program for any other format is made the first
  * time a draw asks for it (render thread only). A resource reload closes them all. Off with {@code legacyconnector.render.fixedFunction=false}.
- * Callers keep the core shader under an Iris shader pack ({@code IrisState.compatPack()}): Iris skips draws of shaders it does not know there.
+ * Callers keep the core shader while an Iris shader pack replaces the core shaders ({@code IrisState.overridingShaders()}, the level render): Iris
+ * skips draws of shaders it does not know there. Outside it (screens, the HUD) Iris draws with the core shaders and the programs draw as without a pack.
  */
 public final class FixedFunctionPrograms {
     private FixedFunctionPrograms() {}
@@ -83,7 +84,27 @@ public final class FixedFunctionPrograms {
 
     /** Whether {@code format} can be drawn by a program (it has a position). */
     public static boolean supports(VertexFormat format) {
-        return ENABLED && format != null && FixedFunctionSource.Attributes.of(format.getElementAttributeNames()) != null;
+        return ENABLED && format != null && attributes(format) != null;
+    }
+
+    /** The attributes of {@code format} the programs read; {@code UV1}/{@code UV2} of a float type are texture coordinate sets for units 1 and 2. */
+    static FixedFunctionSource.Attributes attributes(VertexFormat format) {
+        List<String> names = format.getElementAttributeNames();
+        List<com.mojang.blaze3d.vertex.VertexFormatElement> elements = format.getElements();
+        boolean float1 = false, float2 = false;
+        for (int i = 0; i < names.size() && i < elements.size(); i++) {
+            boolean isFloat = elements.get(i).getType() == com.mojang.blaze3d.vertex.VertexFormatElement.Type.FLOAT;
+            if (names.get(i).equals("UV1")) float1 = isFloat;
+            if (names.get(i).equals("UV2")) float2 = isFloat;
+        }
+        return FixedFunctionSource.Attributes.of(names, float1, float2);
+    }
+
+    /** Whether {@code format}'s program is the multi-texture one (texture coordinates for unit 1 or 2): {@link #units} configures it. */
+    public static boolean multiTexture(VertexFormat format) {
+        if (format == null) return false;
+        FixedFunctionSource.Attributes a = attributes(format);
+        return a != null && a.multi();
     }
 
     /** The program for {@code format}, made now if needed (render thread only), or null when there is none (unsupported, failed, off). */
@@ -99,7 +120,7 @@ public final class FixedFunctionPrograms {
     }
 
     private static ShaderInstance compile(VertexFormat format, ResourceProvider resources) {
-        FixedFunctionSource.Attributes a = FixedFunctionSource.Attributes.of(format.getElementAttributeNames());
+        FixedFunctionSource.Attributes a = attributes(format);
         if (a == null) return null;
         String name;
         synchronized (PROGRAMS) {
@@ -112,7 +133,7 @@ public final class FixedFunctionPrograms {
         var pack = Minecraft.getInstance().getVanillaPackResources();
         ResourceProvider provider = rl -> {
             byte[] b = rl.equals(json) ? jsonBytes : rl.equals(vsh) ? vshBytes : null;
-            if (b == null) return resources.getResource(rl); // legacy_ff.fsh and the game's includes
+            if (b == null) return fallback(resources, pack, rl); // legacy_ff.fsh and the game's includes
             return Optional.of(new Resource(pack, () -> new ByteArrayInputStream(b)));
         };
         try {
@@ -138,6 +159,32 @@ public final class FixedFunctionPrograms {
                     a.signature(), error);
             return null;
         }
+    }
+
+    /**
+     * A file the program reads besides its own ({@code legacy_ff.fsh}, the game's {@code fog.glsl} and other includes): from the game's resources, or,
+     * while those are not loaded yet (a legacy mod drawing during the first resource load, such as a "generating" overlay its pack listing shows),
+     * from the vanilla pack and then this jar, so the program is made the same way at any time and a format is never given up for that.
+     */
+    static Optional<Resource> fallback(ResourceProvider resources, net.minecraft.server.packs.PackResources vanilla, ResourceLocation rl) {
+        Optional<Resource> found = Optional.empty();
+        try {
+            found = resources.getResource(rl);
+        } catch (RuntimeException ignored) {
+            // a resource manager being replaced: the fallbacks below
+        }
+        if (found.isPresent()) return found;
+        if (vanilla != null) {
+            var supplier = vanilla.getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, rl);
+            if (supplier != null) return Optional.of(new Resource(vanilla, supplier));
+        }
+        String path = "/assets/" + rl.getNamespace() + "/" + rl.getPath();
+        if (FixedFunctionPrograms.class.getResource(path) == null) return Optional.empty();
+        return Optional.of(new Resource(vanilla, () -> {
+            var in = FixedFunctionPrograms.class.getResourceAsStream(path);
+            if (in == null) throw new java.io.FileNotFoundException(path);
+            return in;
+        }));
     }
 
     // ------------------------------------------------------------------ uniforms
@@ -183,6 +230,23 @@ public final class FixedFunctionPrograms {
     public static void texProj(ShaderInstance shader, Matrix4f a, Matrix4f b) {
         shader.safeGetUniform("LegacyTexA").set(a == null ? IDENTITY : a);
         shader.safeGetUniform("LegacyTexB").set(a == null ? ZERO : b);
+    }
+
+    /**
+     * The multi-texture program's units 1 and 2: their texture matrices ({@code tex1}, {@code tex2}; null for identity) and the texture environment
+     * of units 0 to 2, 16 values each (mode, functions, texturing; rgb arguments and scale; alpha arguments and scale; constant colour), as
+     * {@code legacy_ff_multi.fsh} reads them.
+     */
+    public static void units(ShaderInstance shader, Matrix4f tex1, Matrix4f tex2, float[][] env) {
+        shader.safeGetUniform("LegacyTex1").set(tex1 == null ? IDENTITY : tex1);
+        shader.safeGetUniform("LegacyTex2").set(tex2 == null ? IDENTITY : tex2);
+        for (int i = 0; i < 3 && i < env.length; i++) {
+            float[] e = env[i];
+            shader.safeGetUniform("LegacyEnv" + i).set(e[0], e[1], e[2], e[3]);
+            shader.safeGetUniform("LegacyEnvRgb" + i).set(e[4], e[5], e[6], e[7]);
+            shader.safeGetUniform("LegacyEnvAlpha" + i).set(e[8], e[9], e[10], e[11]);
+            shader.safeGetUniform("LegacyEnvColor" + i).set(e[12], e[13], e[14], e[15]);
+        }
     }
 
     /** Eye-space clip planes as matrix columns (four in a, two in b); null: none. */

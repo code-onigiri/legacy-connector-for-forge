@@ -82,12 +82,12 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
         return false;
     }
 
-    /** Whether the enchantment fits the item (its type's rule). */
+    /** Whether the enchantment fits the item (anvil, books). Forge since 1.8: the enchanting table's rule, unless the enchantment widens or narrows it. */
     public boolean canApply(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-        return type != null && type.canEnchantItem(stack.getItem());
+        return canApplyAtEnchantingTable(stack);
     }
 
-    /** Forge: whether the enchanting table may put it on the stack. */
+    /** Forge: whether the enchanting table may put it on the stack; asks the item, whose answer is the enchantment type's rule. */
     public boolean canApplyAtEnchantingTable(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         return stack.getItem().canApplyAtEnchantingTable(stack, this);
     }
@@ -108,7 +108,7 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
     public java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getEntityEquipment(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
         java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> out = new java.util.ArrayList<>();
         if (entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return out;
-        if (this instanceof dev.modding.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaEnchantment) {
+        if (this instanceof dev.modding.legacyconnector.v1_12_2.bridge.VanillaEnchantment1122) {
             var id = dev.modding.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(getRegistryName());
             var modern = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.get(id);
             if (modern != null) {
@@ -182,5 +182,10 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
             case "bane_of_arthropods" -> creatureType == legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.ARTHROPOD ? (float) level * 2.5F : 0.0F;
             default -> 0.0F;
         };
+    }
+
+
+    /** 1.8 Forge: books of every registered enchantment are listed. */
+    public static void addToBookList(Enchantment enchantment) {
     }
 }

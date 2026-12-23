@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 /** Baubles' internal per-player store, as the Curios-backed bridge. */
 public class PlayerHandler {
     public static InventoryBaubles getPlayerBaubles(EntityPlayer player) {
-        return new InventoryBaubles(player);
+        return player == null ? null : new InventoryBaubles(player);
     }
 
     public static void setPlayerBaubles(EntityPlayer player, InventoryBaubles inventory) {

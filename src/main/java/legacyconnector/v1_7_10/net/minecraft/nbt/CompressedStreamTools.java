@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import dev.modding.legacyconnector.core.network.PeerNbt;
 
 /** NBT file/stream IO (the format did not change between 1.7.10 and 1.21). */
 public class CompressedStreamTools {
@@ -61,33 +62,38 @@ public class CompressedStreamTools {
 
     public static NBTTagCompound read(File file) throws IOException {
         if (!file.exists()) return null;
-        try (InputStream in = new FileInputStream(file)) {
-            return readCompressed(in);
+        try (InputStream raw = new java.io.BufferedInputStream(new FileInputStream(file))) {
+            raw.mark(2);
+            int b0 = raw.read(), b1 = raw.read();
+            raw.reset();
+            if (b0 == 0x1f && b1 == 0x8b) return readCompressed(raw);
+            return read((DataInput) new java.io.DataInputStream(raw));
         }
     }
 
     public static void safeWrite(NBTTagCompound tag, File file) throws IOException {
         File tmp = new File(file.getAbsolutePath() + "_tmp");
         if (tmp.exists()) tmp.delete();
-        try (OutputStream out = new FileOutputStream(tmp)) {
-            writeCompressed(tag, out);
-        }
+        write(tag, tmp);
         if (file.exists()) file.delete();
         if (file.exists()) throw new IOException("Failed to delete " + file);
         tmp.renameTo(file);
     }
 
     public static NBTTagCompound decompress(byte[] data, NBTSizeTracker tracker) throws IOException {
-        return decompress(data);
+        if (tracker == null) return decompress(data);
+        return new NBTTagCompound(PeerNbt.readCompressed(data, bytes -> tracker.func_152450_a(bytes * 8L), tracker.mcc$max()));
     }
 
+    /** The bytes read are charged to the tracker, which refuses a tag over its limit. */
     public static NBTTagCompound read(DataInput in, NBTSizeTracker tracker) throws IOException {
-        return read(in);
+        if (tracker == null) return read(in);
+        return new NBTTagCompound(PeerNbt.read(in, bytes -> tracker.func_152450_a(bytes * 8L), tracker.mcc$max()));
     }
 
     /** 1.7.10's MCP mappings never named this one, so mods call it by its SRG name (DragonAPI's NBT files). */
     public static NBTTagCompound func_152456_a(DataInput in, NBTSizeTracker tracker) throws IOException {
-        return read(in);
+        return read(in, tracker);
     }
 
     public static NBTTagCompound readFromFile(File file, NBTSizeTracker tracker) throws IOException {

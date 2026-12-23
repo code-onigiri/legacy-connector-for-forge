@@ -68,7 +68,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
 
     /** The server's fall bookkeeping for a move the client reported (landing hands the fall to the block below). */
     public void handleFalling(double y, boolean onGroundIn) {
-        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos below = getPosition().down();
+        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos below = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(this).down();
         legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state = mcc$world() == null ? null : mcc$world().getBlockState(below);
         updateFallState(y, onGroundIn, state, below);
     }

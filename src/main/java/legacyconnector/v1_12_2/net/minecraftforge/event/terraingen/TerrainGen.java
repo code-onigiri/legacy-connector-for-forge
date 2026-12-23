@@ -17,6 +17,7 @@ public abstract class TerrainGen {
     public static <T extends InitNoiseGensEvent.Context> T getModdedNoiseGenerators(World world, Random rand, T original) {
         InitNoiseGensEvent<T> event = new InitNoiseGensEvent<>(world, rand, original);
         terrain().post(event);
+        event.mcc$readArray();
         return event.getNewValues();
     }
 

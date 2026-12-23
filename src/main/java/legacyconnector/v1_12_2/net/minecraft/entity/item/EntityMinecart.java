@@ -110,6 +110,27 @@ public abstract class EntityMinecart extends Entity {
         return c != null ? c.getHurtTime() : mcc$rollingAmplitude;
     }
 
+    /**
+     * A hit on a mod's cart: it rocks to the other side and takes ten times the damage; past 40 (at once for a creative player) the riders get
+     * off and the cart breaks ({@link #killMinecart}), or just disappears for a creative player when it has no name. A game cart takes the hit itself.
+     */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!mcc$hosted() || mcc$cart() != null) return super.attackEntityFrom(source, amount);
+        if (mcc$entity.level().isClientSide || mcc$get$isDead(this)) return true;
+        if (isEntityInvulnerable(source)) return false;
+        setRollingDirection(-getRollingDirection());
+        setRollingAmplitude(10);
+        markVelocityChanged();
+        setDamage(getDamage() + amount * 10.0F);
+        boolean creative = source != null && source.getTrueSource() instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p && p.isCreative();
+        if (!creative && getDamage() <= 40.0F) return true;
+        removePassengers();
+        if (creative && !hasCustomName()) setDead();
+        else killMinecart(source);
+        return true;
+    }
+
     /** Breaks the cart and drops it (and its contents). */
     public void killMinecart(DamageSource source) {
         var c = mcc$cart();
@@ -121,7 +142,9 @@ public abstract class EntityMinecart extends Entity {
         }
         setDead();
         if (mcc$entity != null && mcc$entity.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOENTITYDROPS)) {
-            entityDropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:minecart")), 0.0F);
+            var stack = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:minecart"));
+            if (hasCustomName()) stack.setStackDisplayName(getCustomNameTag());
+            entityDropItem(stack, 0.0F);
         }
     }
 
@@ -703,6 +726,8 @@ public abstract class EntityMinecart extends Entity {
     private int mcc$rollingDirection = 1;
 
     public void setRollingDirection(int direction) {
+        var c = mcc$cart();
+        if (c != null) c.setHurtDir(direction);
         mcc$rollingDirection = direction;
     }
 
@@ -820,5 +845,10 @@ public abstract class EntityMinecart extends Entity {
     /** Forge: the speed cap on rails the cart currently runs with. */
     public float getCurrentCartSpeedCapOnRail() {
         return mcc$maxSpeedOnRail;
+    }
+
+    /** Forge: the signal a comparator behind a detector rail reads from this cart, -1 when the cart has none of its own (a view asks the modern cart). */
+    public int getComparatorLevel() {
+        return mcc$entity instanceof net.minecraft.world.entity.vehicle.AbstractMinecart cart ? cart.getComparatorLevel() : -1;
     }
 }

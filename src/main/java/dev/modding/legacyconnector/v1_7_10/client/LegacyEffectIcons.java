@@ -32,6 +32,19 @@ public final class LegacyEffectIcons {
                 return true;
             }
 
+            /** Forge's shouldRenderInvText: false leaves the name and time out of the inventory's effect panel (true here = drawn, nothing more). */
+            @Override
+            public boolean renderInventoryText(MobEffectInstance instance, EffectRenderingInventoryScreen<?> screen, GuiGraphics graphics, int x, int y,
+                    int blitOffset) {
+                Potion potion = PotionBridge.legacyOf(instance.getEffect());
+                if (potion == null) return false;
+                try {
+                    return !potion.shouldRenderInvText(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect.mcc$wrap(instance));
+                } catch (RuntimeException | LinkageError e) {
+                    return false;
+                }
+            }
+
             @Override
             public boolean renderGuiIcon(MobEffectInstance instance, net.minecraft.client.gui.Gui gui, GuiGraphics graphics, int x, int y, float z,
                     float alpha) {

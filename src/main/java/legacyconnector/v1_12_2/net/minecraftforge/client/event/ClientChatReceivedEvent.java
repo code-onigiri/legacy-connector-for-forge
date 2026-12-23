@@ -20,6 +20,16 @@ public class ClientChatReceivedEvent extends Event {
         this.message = message;
     }
 
+    /** 1.8 to 1.11's form: 0 chat, 1 system message, 2 action bar. */
+    public ClientChatReceivedEvent(byte type, ITextComponent message) {
+        this(legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.byId(type), message);
+    }
+
+    /** The type as the byte it was until 1.11. */
+    public static byte mcc$typeId(ClientChatReceivedEvent event) {
+        return event.type.getId();
+    }
+
     /** Chat from a player, a system message, or action bar text. */
     public legacyconnector.v1_12_2.net.minecraft.util.text.ChatType getType() {
         return type;

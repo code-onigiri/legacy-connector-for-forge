@@ -75,4 +75,9 @@ public class TileEntityFlowerPot extends TileEntity implements dev.modding.legac
     public int getFlowerPotData() {
         return flowerPotData;
     }
+
+    /** 1.8: the plant as an item and its damage. */
+    public void setFlowerPotData(Item item, int data) {
+        setItemStack(item == null ? ItemStack.EMPTY : new ItemStack(item, 1, data));
+    }
 }

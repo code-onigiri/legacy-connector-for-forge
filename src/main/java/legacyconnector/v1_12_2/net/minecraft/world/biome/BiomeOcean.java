@@ -2,6 +2,12 @@ package legacyconnector.v1_12_2.net.minecraft.world.biome;
 
 /** 1.12.2 ocean: no land animals, the ocean temperature category. */
 public class BiomeOcean extends Biome {
+    /** 1.8's {@code BiomeGenOcean(int id)}: unnamed until the mod's setters name it. */
+    public BiomeOcean(int id) {
+        this(new BiomeProperties("Unnamed"));
+        mcc$claim(id);
+    }
+
     public BiomeOcean(BiomeProperties properties) {
         super(properties);
         spawnableCreatureList.clear();

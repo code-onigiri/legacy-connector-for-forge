@@ -63,6 +63,12 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
         return (legacy != null && legacy.isImmuneToFire) || super.fireImmune();
     }
 
+    /** Forge {@code getPickedResult}: the stack the middle click gives. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        return LegacyHosts.customPick(legacy) ? LegacyHosts.pick(legacy) : super.getPickResult();
+    }
+
     /**
      * Modern ground navigation refuses lava and burning blocks (malus -1 / 16) for every mob but the types that set a malus themselves. A 1.7.10 mob with
      * {@code isImmuneToFire} (Witchery's Elle, sent into a lava pool) gets no path into lava and stutters at its edge, so such a mob treats them as plain ground.
@@ -304,6 +310,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (legacy == null) return super.hurt(source, amount);
+        if (LegacyHookState.ownFireDamage(legacy, source, amount)) return false;
         boolean hit = legacy.attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source), amount);
         // /kill: 1.7.10's command killed only its sender, so mods filter damage without expecting it; the modern command reaches every
         // entity through this damage type, which vanilla lets past invulnerability. A mob whose own filter refused it dies the vanilla way.
@@ -311,6 +318,11 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
             return super.hurt(source, amount);
         }
         return hit;
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!LegacyHookState.ownLavaDamage(legacy)) super.lavaHurt();
     }
 
     @Override
@@ -335,6 +347,37 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
     @Override
     public int getArmorValue() {
         return overridesTotalArmor() ? ((EntityLivingBase) legacy).getTotalArmorValue() : super.getArmorValue();
+    }
+
+    /** True while the legacy getHeldItem runs: its own super call (the shim's, which reads the modern main hand) gets the stored stack. */
+    private boolean heldLookup;
+
+    /**
+     * 1.7.10 mobs that compute their held item (Invasion's zombies return a sword picked by their tier from {@code getHeldItem}, with nothing
+     * in the equipment array) show and report what the legacy method answers: the modern renderer, the equipment tracker and
+     * {@code getMainHandItem} read the main hand here. The stored stack (and the saved NBT, which reads the array directly) is
+     * left alone; a class that does not override getHeldItem is untouched. Runs on both sides, and each side answers what its own copy of the
+     * mob holds: a mod that reloads its item from the watcher only once per client copy (Invasion: watcher 29 against its own mark) keeps the
+     * old one there until the mob is tracked again, as on 1.7.10, whose equipment packet filled the array that getHeldItem override does not read.
+     */
+    @Override
+    public net.minecraft.world.item.ItemStack getItemBySlot(net.minecraft.world.entity.EquipmentSlot slot) {
+        net.minecraft.world.item.ItemStack own = super.getItemBySlot(slot);
+        if (slot != net.minecraft.world.entity.EquipmentSlot.MAINHAND || heldLookup || !(legacy instanceof EntityLivingBase l)
+                || !LegacyHosts.overrides(legacy.getClass(), "getHeldItem")) return own;
+        heldLookup = true;
+        try {
+            net.minecraft.world.item.ItemStack held = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(l.getHeldItem());
+            // the mod computed this item itself and its own damage already counts it: the modern equipment scan must not add the item's attribute modifiers (a sword's +damage) on top
+            if (held.isEmpty() || held.getAttributeModifiers(slot).isEmpty()) return held;
+            net.minecraft.world.item.ItemStack shown = held.copy();
+            shown.getOrCreateTag().put("AttributeModifiers", new net.minecraft.nbt.ListTag());
+            return shown;
+        } catch (RuntimeException e) {
+            return own;
+        } finally {
+            heldLookup = false;
+        }
     }
 
     @Override
@@ -757,11 +800,17 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
         boolean region = !(level instanceof ServerLevel);
         if (region) l.mcc$worldOverride = level;
         try {
-            return l.getCanSpawnHere();
+            boolean allowed = l.getCanSpawnHere();
+            // a spawner's mob was asked only getCanSpawnHere in 1.7.10 (collision included, or not: the mod's rule decides alone); the game asks
+            // checkSpawnObstruction right after, which must not veto what the mod allowed (a worm spawned inside its buried spawner's rock)
+            mcc$spawnerAllowed = reason == net.minecraft.world.entity.MobSpawnType.SPAWNER && allowed;
+            return allowed;
         } finally {
             if (region) l.mcc$worldOverride = null;
         }
     }
+
+    private boolean mcc$spawnerAllowed;
 
     /**
      * A mob on a {@code waterCreature} spawn list spawns IN water: the game's rule that no liquid touches the new mob's box
@@ -770,6 +819,10 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
      */
     @Override
     public boolean checkSpawnObstruction(net.minecraft.world.level.LevelReader level) {
+        if (mcc$spawnerAllowed) {
+            mcc$spawnerAllowed = false;
+            return true;
+        }
         if (dev.modding.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedAs(legacy.getClass(),
                 legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature)) {
             return level.isUnobstructed(this);
@@ -822,6 +875,14 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, de
     @Override
     public void playerTouch(Player player) {
         if (legacy != null) legacy.onCollideWithPlayer(wrap(player));
+    }
+
+    /** Forge 1.7.10 {@code shouldDismountInWater}: a living mount lets its rider go under water. */
+    @Override
+    public boolean dismountsUnderwater() {
+        if (legacy == null) return super.dismountsUnderwater();
+        var rider = getFirstPassenger();
+        return legacy.shouldDismountInWater(rider == null ? null : EntityBridge.wrap(rider));
     }
 
     /** Forge 1.7.10 {@code shouldRiderSit}: stand-on vehicles (OreSpawn's Hoverboard) say false, and the renderers ask the vehicle. */

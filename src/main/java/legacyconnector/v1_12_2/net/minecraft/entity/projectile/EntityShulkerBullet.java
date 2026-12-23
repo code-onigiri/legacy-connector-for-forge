@@ -20,7 +20,7 @@ public class EntityShulkerBullet extends legacyconnector.v1_12_2.net.minecraft.e
             var a = axis == null ? net.minecraft.core.Direction.Axis.Y : net.minecraft.core.Direction.Axis.valueOf(axis.name());
             dev.modding.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this, new net.minecraft.world.entity.projectile.ShulkerBullet(m.level(), o, t, a));
         } else if (owner != null) {
-            var pos = owner.getPosition();
+            var pos = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(owner);
             setLocationAndAngles(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, mcc$get$rotationYaw(this), mcc$get$rotationPitch(this));
         }
     }

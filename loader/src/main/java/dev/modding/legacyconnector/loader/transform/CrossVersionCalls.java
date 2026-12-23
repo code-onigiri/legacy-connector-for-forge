@@ -55,7 +55,7 @@ public final class CrossVersionCalls {
     private static final Handle BOOTSTRAP = new Handle(Opcodes.H_INVOKESTATIC, CALLS, "link",
             "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/invoke/CallSite;", false);
     private static final String INVOKE_DESC = "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;[Ljava/lang/Object;)Ljava/lang/Object;";
-    static final int STATIC = 0, VIRTUAL = 1, INTERFACE = 2, SPECIAL = 3, NEW = 4, GET_FIELD = 5, PUT_FIELD = 6, GET_STATIC = 7, PUT_STATIC = 8;
+    static final int STATIC = 0, VIRTUAL = 1, INTERFACE = 2, SPECIAL = 3, NEW = 4, GET_FIELD = 5, PUT_FIELD = 6, GET_STATIC = 7, PUT_STATIC = 8, BRIDGE = 9;
 
     /** Game types of the 1.7.10, 1.12.2 and Beta shims that sit at different paths in another shim. */
     private static final Map<String, String> TO_BETA = Map.of(
@@ -585,7 +585,27 @@ public final class CrossVersionCalls {
         }
     }
 
+    /** The runtime's items and blocks of declared version bridges by old name; only 1.7.10 has the side that answers old names. */
+    private static final String BRIDGED_1710 = "dev/modding/legacyconnector/v1_7_10/bridge/VersionBridges1710";
+
+    /**
+     * A read of an old class's static item or block field ({@code static} rows of {@link CrossFillTable}): the item or block registered under the
+     * old name, typed as this version's {@code Item} or {@code Block}. The field's own type is a class that is not there, which the verifier would
+     * load wherever the value is passed on.
+     */
+    private boolean bridgedStatic(MethodNode m, FieldInsnNode fi) {
+        if (fi.getOpcode() != Opcodes.GETSTATIC || version.family() != LegacyVersion.V1_7_10 || hierarchy.isLocal(fi.owner) || hierarchy.isPeer(fi.owner)) return false;
+        CrossFillTable.StaticField f = fills.staticField(fi.owner, fi.name);
+        if (f == null) return false;
+        String type = LegacyVersion.V1_7_10.linkPrefix() + (f.block() ? "net/minecraft/block/Block" : "net/minecraft/item/Item");
+        m.instructions.insertBefore(fi, new LdcInsnNode(f.name()));
+        m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGED_1710, f.block() ? "staticBlock" : "staticItem", "(Ljava/lang/String;)L" + type + ";", false));
+        calls++;
+        return true;
+    }
+
     private void rewriteField(MethodNode m, FieldInsnNode fi) {
+        if (bridgedStatic(m, fi)) return;
         LegacyVersion fam = foreignFamily(fi.owner);
         if (fam == null && (hierarchy.isLocal(fi.owner) || hierarchy.isPeer(fi.owner))
                 && hierarchy.resolveField(fi.owner, fi.name, fi.desc) == Hierarchy.Lookup.UNKNOWN) {
@@ -618,11 +638,16 @@ public final class CrossVersionCalls {
             skipped++;
             return false;
         }
-        String helper = "mcc$cross$" + helpers.size();
-        helpers.add(helper(helper, siteDesc, owner, member, kind));
-        m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, node.name, helper, siteDesc, false));
+        m.instructions.set(insn, helperCall(siteDesc, owner, member, kind));
         calls++;
         return true;
+    }
+
+    /** The call of a new helper method that makes the linked call, for class files that cannot hold {@code invokedynamic}. */
+    private MethodInsnNode helperCall(String siteDesc, String owner, String member, int kind) {
+        String helper = "mcc$cross$" + helpers.size();
+        helpers.add(helper(helper, siteDesc, owner, member, kind));
+        return new MethodInsnNode(Opcodes.INVOKESTATIC, node.name, helper, siteDesc, false);
     }
 
     /** {@code static R helper(args)}: boxes the arguments and returns {@code CrossCalls.invoke(...)}, unboxed. Straight-line: needs no frames. */
@@ -796,7 +821,7 @@ public final class CrossVersionCalls {
      * returning nothing, so a call does not end in {@code AbstractMethodError}.
      */
     private void addShapeBridges(List<MethodNode> original, Set<String> declared, LegacyVersion fam) {
-        if (classVersion() < Opcodes.V1_7 || (node.access & Opcodes.ACC_INTERFACE) != 0) return;
+        if ((node.access & Opcodes.ACC_INTERFACE) != 0) return;
         plainFamily = fam;
         List<ClassNode> parents = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -882,7 +907,9 @@ public final class CrossVersionCalls {
             b.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
             slot += t.getSize();
         }
-        b.instructions.add(new InvokeDynamicInsnNode(own.name, "(L" + node.name + ";" + desc.substring(1), SHAPE_BOOTSTRAP, own.desc));
+        String site = "(L" + node.name + ";" + desc.substring(1);
+        if (classVersion() >= Opcodes.V1_7) b.instructions.add(new InvokeDynamicInsnNode(own.name, site, SHAPE_BOOTSTRAP, own.desc));
+        else b.instructions.add(helperCall(site, own.name, own.desc, BRIDGE));
         Type ret = Type.getReturnType(desc);
         b.instructions.add(new InsnNode(ret.getOpcode(Opcodes.IRETURN)));
         b.maxLocals = slot;
@@ -898,7 +925,9 @@ public final class CrossVersionCalls {
             b.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
             slot += t.getSize();
         }
-        b.instructions.add(new InvokeDynamicInsnNode("cross", "(L" + node.name + ";" + desc.substring(1), BOOTSTRAP, owner, name, VIRTUAL));
+        String site = "(L" + node.name + ";" + desc.substring(1);
+        if (classVersion() >= Opcodes.V1_7) b.instructions.add(new InvokeDynamicInsnNode("cross", site, BOOTSTRAP, owner, name, VIRTUAL));
+        else b.instructions.add(helperCall(site, owner, name, VIRTUAL));
         Type ret = Type.getReturnType(desc);
         b.instructions.add(new InsnNode(ret.getOpcode(Opcodes.IRETURN)));
         b.maxLocals = slot;

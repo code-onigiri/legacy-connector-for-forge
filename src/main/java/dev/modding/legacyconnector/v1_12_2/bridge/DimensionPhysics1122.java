@@ -34,9 +34,7 @@ public final class DimensionPhysics1122 {
     private DimensionPhysics1122() {}
 
     public static void register(IEventBus gameBus) {
-        gameBus.addListener((EntityJoinLevelEvent e) -> {
-            if (e.getEntity() instanceof LivingEntity living && !e.getLevel().isClientSide) applyGravity(living, e.getLevel());
-        });
+        gameBus.addListener((EntityJoinLevelEvent e) -> joined(e.getEntity(), e.getLevel()));
         // a player changing dimension keeps the entity (no join event): its attribute is set for the new dimension
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> applyGravity(e.getEntity(), e.getEntity().level()));
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) -> applyGravity(e.getEntity(), e.getEntity().level()));
@@ -54,6 +52,11 @@ public final class DimensionPhysics1122 {
             Float modifier = number(e.getEntity().level(), Methods::fall);
             if (modifier != null && modifier >= 0) e.setDamageMultiplier(e.getDamageMultiplier() * modifier);
         });
+    }
+
+    /** An entity is in the level: called on the join event, and by the way in that has none ({@code World.mcc$addWithoutEvent}). */
+    public static void joined(net.minecraft.world.entity.Entity entity, Level level) {
+        if (entity instanceof LivingEntity living && !level.isClientSide) applyGravity(living, level);
     }
 
     private static void applyGravity(LivingEntity living, Level level) {

@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.codechicken.lib.lighting;
 
+import legacyconnector.v1_7_10.codechicken.lib.vec.Rotation;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Vector3;
 
 /**
@@ -14,6 +15,10 @@ public class LC implements Cloneable {
     public float fd;
 
     public LC() {
+    }
+
+    public LC(int side, float fa, float fb, float fc, float fd) {
+        set(side, fa, fb, fc, fd);
     }
 
     public LC(LC lc) {
@@ -37,26 +42,41 @@ public class LC implements Cloneable {
         return new LC(this);
     }
 
-    /** The weights of a vertex at the given position of the block's face on the side (block-relative coordinates). */
-    public LC compute(Vector3 vec, int side) {
-        double u;
-        double v;
-        double d;
-        switch (side) {
-            case 0 -> { d = vec.y; u = vec.z; v = vec.x; }
-            case 1 -> { d = 1 - vec.y; u = vec.z; v = vec.x; }
-            case 2 -> { d = vec.z; u = vec.x; v = vec.y; }
-            case 3 -> { d = 1 - vec.z; u = vec.x; v = vec.y; }
-            case 4 -> { d = vec.x; u = vec.y; v = vec.z; }
-            default -> { d = 1 - vec.x; u = vec.y; v = vec.z; }
-        }
-        return set(side, (float) ((1 - u) * (1 - v) * (1 - d) + u * v * d), (float) (u * (1 - v) * (1 - d)),
-                (float) ((1 - u) * v * (1 - d)), (float) (d * (1 - u * v)));
+    /** The coordinate of a vertex on the face with this normal; a normal along no axis has no face (side 12, the first weight only). */
+    public LC compute(Vector3 vec, Vector3 normal) {
+        int side = sideOf(normal);
+        return side < 0 ? set(12, 1, 0, 0, 0) : compute(vec, side);
     }
 
-    /** As {@link #compute} for a vertex at the outside of the block (the position of the face's own neighbours). */
+    /** The coordinate of a vertex (block-relative position) of a face on the side; a face inside the block, not on its surface, counts as side + 6. */
+    public LC compute(Vector3 vec, int side) {
+        boolean onSurface = switch (side) {
+            case 0 -> vec.y <= 0;
+            case 1 -> vec.y >= 1;
+            case 2 -> vec.z <= 0;
+            case 3 -> vec.z >= 1;
+            case 4 -> vec.x <= 0;
+            case 5 -> vec.x >= 1;
+            default -> false;
+        };
+        return computeO(vec, onSurface ? side : side + 6);
+    }
+
+    /** The coordinate for exactly this side value: the four weights are the vertex's position between the two axes across the side. */
     public LC computeO(Vector3 vec, int side) {
-        return compute(vec, side);
+        float u = (float) vec.scalarProject(Rotation.axes[((side & 0xE) + 3) % 6]);
+        float v = (float) vec.scalarProject(Rotation.axes[((side & 0xE) + 5) % 6]);
+        return set(side, (1 - u) * (1 - v), (1 - u) * v, u * (1 - v), u * v);
+    }
+
+    private static int sideOf(Vector3 n) {
+        if (n.y <= -0.99) return 0;
+        if (n.y >= 0.99) return 1;
+        if (n.z <= -0.99) return 2;
+        if (n.z >= 0.99) return 3;
+        if (n.x <= -0.99) return 4;
+        if (n.x >= 0.99) return 5;
+        return -1;
     }
 
     public LC clone() {

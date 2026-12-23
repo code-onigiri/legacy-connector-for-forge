@@ -54,6 +54,7 @@ public final class VanillaEntities {
         put("item.EntityEnderPearl", () -> EntityType.ENDER_PEARL);
         put("item.EntityExpBottle", () -> EntityType.EXPERIENCE_BOTTLE);
         put("item.EntityEnderCrystal", () -> EntityType.END_CRYSTAL);
+        put("item.EntityFireworkRocket", () -> EntityType.FIREWORK_ROCKET);
         put("item.EntityXPOrb", () -> EntityType.EXPERIENCE_ORB);
         put("EntityLeashKnot", () -> EntityType.LEASH_KNOT);
         put("item.EntityItemFrame", () -> EntityType.ITEM_FRAME);
@@ -90,6 +91,12 @@ public final class VanillaEntities {
     public static boolean isVanilla(Class<?> cls) {
         String n = legacyName(cls);
         return n != null && TYPES.containsKey(n);
+    }
+
+    /** The modern type instances of exactly this class are views of, or null. */
+    public static EntityType<?> typeOf(Class<?> cls) {
+        String n = legacyName(cls);
+        return n == null ? null : modernTypeNamed(n);
     }
 
     /** Whether a mod's experience orb class has a tick of its own. */

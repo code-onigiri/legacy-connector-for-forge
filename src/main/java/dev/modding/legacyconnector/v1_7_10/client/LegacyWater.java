@@ -1,12 +1,8 @@
 package dev.modding.legacyconnector.v1_7_10.client;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Map;
 import java.util.function.Supplier;
-import javax.imageio.ImageIO;
 
 /**
  * 1.7.10's water textures were blue; the modern ones are grey and tinted by the renderer. Legacy code that draws the water
@@ -14,9 +10,6 @@ import javax.imageio.ImageIO;
  * copies of the modern textures pre-tinted with the default water colour.
  */
 public final class LegacyWater {
-    /** The default (plains) water colour. */
-    private static final int WATER = 0x3F76E4;
-
     private LegacyWater() {
     }
 
@@ -42,19 +35,7 @@ public final class LegacyWater {
     private static byte[] tint(byte[] png) {
         if (png == null) return null;
         try {
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
-            BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            int tr = WATER >> 16 & 255, tg = WATER >> 8 & 255, tb = WATER & 255;
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    int p = image.getRGB(x, y);
-                    int r = (p >> 16 & 255) * tr / 255, g = (p >> 8 & 255) * tg / 255, b = (p & 255) * tb / 255;
-                    result.setRGB(x, y, p & 0xFF000000 | r << 16 | g << 8 | b);
-                }
-            }
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            ImageIO.write(result, "png", bytes);
-            return bytes.toByteArray();
+            return dev.modding.legacyconnector.core.pack.WaterTint.tint(png);
         } catch (IOException | RuntimeException e) {
             return null;
         }

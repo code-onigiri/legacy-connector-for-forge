@@ -26,6 +26,8 @@ public final class ForgeEventConstructors {
                         && !packageName(parent.name).equals(packageName(info.name))) return;
                 append(node);
                 hierarchy.addLocal(ClassInfo.of(node));
+                // the super constructor called may itself be one this pass adds, in a jar translated apart from this one: the link check must know it
+                for (ClassInfo c = hierarchy.find(node.superName); c != null && c != parent; c = hierarchy.find(c.superName)) hierarchy.addMixinMethod(c.name, "<init>()V");
                 return;
             }
             if (parent.name.equals(event) || hasEnclosingInstance(parent)) return;

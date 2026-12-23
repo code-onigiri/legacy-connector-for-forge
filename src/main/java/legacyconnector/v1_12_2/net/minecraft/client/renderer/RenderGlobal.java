@@ -22,7 +22,8 @@ import dev.modding.legacyconnector.v1_12_2.bridge.WorldClient1122;
  * dirty, and the box helpers mods use for outlines draw lines through the emulated GL. Sky and chunk internals (display lists, VBOs)
  * have no modern counterpart and stay empty.
  */
-public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
+public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener,
+        legacyconnector.v1_12_2.net.minecraft.world.IWorldEventListener {
     private static RenderGlobal instance;
     private final Minecraft mc;
     public int starGLCallList = -1;
@@ -31,9 +32,41 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
     public VertexBuffer starVBO;
     public VertexBuffer skyVBO;
     public VertexBuffer sky2VBO;
+    /** The renderer's age in ticks (cloud drift, animated skies). Brought up to date whenever the game's renderer is fetched, so reflective reads see it too. */
+    public int cloudTickCounter;
     public final Set<Object> chunksToUpdate = new java.util.LinkedHashSet<>();
     public final List<Object> renderInfos = new java.util.ArrayList<>();
     public final Map<BlockPos, Object> mapSoundPositions = new java.util.HashMap<>();
+    /** The chunks queued per block layer for drawing ({@link ChunkRenderContainer}); a mod resets it for a view of its own. */
+    public ChunkRenderContainer renderContainer = new VboRenderList();
+    /** The grid of render chunks (the game's: a view of its sections, see {@link ViewFrustum}). */
+    public ViewFrustum viewFrustum;
+
+    /**
+     * 1.12.2's entry of the visible-chunk search ({@code renderInfos}): a chunk, the side it was reached from, the sides already crossed
+     * and its step count from the camera. Mods that search the chunks around a camera of their own build these.
+     */
+    public class ContainerLocalRenderInformation {
+        public final legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.RenderChunk renderChunk;
+        public final legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing;
+        public byte setFacing;
+        public final int counter;
+
+        public ContainerLocalRenderInformation(legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.RenderChunk renderChunkIn,
+                legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facingIn, int counterIn) {
+            this.renderChunk = renderChunkIn;
+            this.facing = facingIn;
+            this.counter = counterIn;
+        }
+
+        public void setDirection(byte dir, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facingIn) {
+            this.setFacing = (byte) (this.setFacing | dir | 1 << facingIn.ordinal());
+        }
+
+        public boolean hasDirection(legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facingIn) {
+            return (this.setFacing & 1 << facingIn.ordinal()) > 0;
+        }
+    }
 
     /** Whether glowing entities are drawn with an outline this frame (the modern level renderer's own outline pass). */
     public boolean isRenderEntityOutlines() {
@@ -115,7 +148,16 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
 
     /** The game's ({@code Minecraft.renderGlobal}). */
     public static synchronized RenderGlobal mcc$instance() {
-        if (instance == null) instance = new RenderGlobal(Minecraft.getMinecraft());
+        if (instance == null) {
+            RenderGlobal created = new RenderGlobal(Minecraft.getMinecraft());
+            ViewFrustum frustum = new ViewFrustum(null, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance(), created, null);
+            created.viewFrustum = frustum;
+            // 1.12 passed every block change through the frustum: mods that hook it mark render chunks of their own
+            dev.modding.legacyconnector.client.SecondWorldView.addSectionDirtyListener(frustum::mcc$gameMarked);
+            instance = created;
+        }
+        var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+        if (renderer != null) instance.cloudTickCounter = renderer.getTicks();
         return instance;
     }
 
@@ -151,6 +193,81 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public void spawnParticle(EnumParticleTypes particleIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
         if (particleIn != null) Minecraft.getMinecraft().effectRenderer.spawnEffectParticle(particleIn.getParticleID(), x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    // ------------------------------------------------------------------ 1.12's IWorldEventListener side of the renderer
+    // The world plays its events on the modern level itself; the modern renderer is not in the legacy listener list. A mod listener that
+    // passes an event on to this renderer (a wrapper put in its place) must not play it twice: World.mcc$dispatching() tells. Called
+    // directly by a mod (outside a world's event), these play the event on the client as 1.12's renderer did.
+
+    /** 1.12's renderer played no sound here: the client world plays sounds itself. */
+    @Override
+    public void playSoundToAllNearExcept(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
+            legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound, legacyconnector.v1_12_2.net.minecraft.util.SoundCategory category,
+            double x, double y, double z, float volume, float pitch) {
+    }
+
+    /** Starts the record at the position (null stops it): no world plays it otherwise, so this acts inside a world's event too. */
+    @Override
+    public void playRecord(legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound, BlockPos pos) {
+        if (pos != null) Records.play(mcc$records, sound, pos);
+    }
+
+    /** The records this renderer started, by position (a new one or null stops the old one, as 1.12's mapSoundPositions did). */
+    private final java.util.Map<net.minecraft.core.BlockPos, Object> mcc$records = new java.util.HashMap<>();
+
+    /** Client-only sound types, out of the renderer's own signature (a dedicated server verifies this class). */
+    @legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.SideOnly(legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT)
+    private static final class Records {
+        static void play(java.util.Map<net.minecraft.core.BlockPos, Object> records, legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound, BlockPos pos) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var at = new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ());
+            if (records.remove(at) instanceof net.minecraft.client.resources.sounds.SoundInstance playing) mc.getSoundManager().stop(playing);
+            var modern = sound == null ? null : sound.mcc$event();
+            if (modern == null) return;
+            var disc = legacyconnector.v1_12_2.net.minecraft.item.ItemRecord.getBySound(sound);
+            if (disc != null) mc.gui.setNowPlaying(net.minecraft.network.chat.Component.literal(disc.getRecordNameLocal()));
+            var instance = net.minecraft.client.resources.sounds.SimpleSoundInstance.forRecord(modern, net.minecraft.world.phys.Vec3.atCenterOf(at));
+            records.put(at, instance);
+            mc.getSoundManager().play(instance);
+        }
+    }
+
+    @Override
+    public void spawnParticle(int particleID, boolean ignoreRange, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
+            int... parameters) {
+        if (World.mcc$dispatching()) return;
+        spawnParticle(EnumParticleTypes.getParticleFromId(particleID), x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    @Override
+    public void spawnParticle(int id, boolean ignoreRange, boolean minimiseParticleLevel, double x, double y, double z, double xSpeed,
+            double ySpeed, double zSpeed, int... parameters) {
+        spawnParticle(id, ignoreRange, x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    /** Empty in 1.12's renderer too. */
+    @Override
+    public void onEntityAdded(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
+    }
+
+    /** Empty in 1.12's renderer too. */
+    @Override
+    public void onEntityRemoved(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
+    }
+
+    @Override
+    public void broadcastSound(int soundID, BlockPos pos, int data) {
+        if (World.mcc$dispatching()) return;
+        var world = Minecraft.mcc$get$world(Minecraft.getMinecraft());
+        if (world != null) world.playBroadcastSound(soundID, pos, data);
+    }
+
+    @Override
+    public void playEvent(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, int type, BlockPos pos, int data) {
+        if (World.mcc$dispatching()) return;
+        var world = Minecraft.mcc$get$world(Minecraft.getMinecraft());
+        if (world != null) world.playEvent(player, type, pos, data);
     }
 
     public String getDebugInfoRenders() {

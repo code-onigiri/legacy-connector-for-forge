@@ -311,6 +311,7 @@ public final class ClientEvents1122 {
         if (!wantsHud() || !drawnForMode(type)) return;
         RenderContext.beginGui(e.getGuiGraphics());
         try {
+            if (dev.modding.legacyconnector.core.client.LegacyHudIcons.drawnFromIcons(id)) legacyMc().getTextureManager().bindTexture(GuiIngameForge.ICONS);
             if (post(new RenderGameOverlayEvent.Pre(root(e.getPartialTick()), type), "HUD")) e.setCanceled(true);
         } finally {
             RenderContext.end();
@@ -322,6 +323,8 @@ public final class ClientEvents1122 {
         if (type == null || !wantsHud() || !drawnForMode(type)) return;
         RenderContext.beginGui(e.getGuiGraphics());
         try {
+            if (type != ElementType.EXPERIENCE && dev.modding.legacyconnector.core.client.LegacyHudIcons.drawnFromIcons(e.getOverlay().id()))
+                legacyMc().getTextureManager().bindTexture(GuiIngameForge.ICONS);
             post(new RenderGameOverlayEvent.Post(root(e.getPartialTick()), type), "HUD");
         } finally {
             RenderContext.end();

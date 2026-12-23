@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
@@ -20,7 +19,6 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyGeneratorFeature extends Feature<LegacyGeneratorFeature.Config> {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/WorldGen");
-    private static final AtomicInteger FAILURES = new AtomicInteger();
     private static final Set<ResourceLocation> UNKNOWN = ConcurrentHashMap.newKeySet();
 
     /** The id of the legacy generator to run ({@code <modid>:legacy_worldgen/<name>}). */
@@ -54,14 +52,8 @@ public class LegacyGeneratorFeature extends Feature<LegacyGeneratorFeature.Confi
                 g.runner().run(ctx.level(), chunkX, chunkZ);
                 return true;
             } catch (RuntimeException | LinkageError e) {
-                dev.modding.legacyconnector.core.degraded.Ledgers.swallowed("legacy world generator " + id, g.generator(), e);
                 if (observed != null) observed.undone = true; // a failed run is not recorded
-                int n = FAILURES.incrementAndGet();
-                if (n <= 3) {
-                    dev.modding.legacyconnector.core.SafeLog.error(LOG, "Legacy world generator {} ({}) failed in chunk {},{}", id, g.generator().getClass().getName(), chunkX, chunkZ, e);
-                } else if (n % 200 == 0) {
-                    dev.modding.legacyconnector.core.SafeLog.error(LOG, "Legacy world generators failed {} times so far (last: {}: {})", n, id, e.toString());
-                }
+                GenerationFailures.report(LOG, "world generator " + id, g.generator(), "chunk " + chunkX + "," + chunkZ + " of " + ctx.level().getLevel().dimension().location(), e);
                 return false;
             } finally {
                 dev.modding.legacyconnector.core.worldgen.GenAudit.end(audit);

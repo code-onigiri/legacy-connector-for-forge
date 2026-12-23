@@ -16,6 +16,7 @@ public final class Data1122 implements GeneratedPack.Contributor {
         dev.modding.legacyconnector.v1_12_2.bridge.LegacyBiomes1122.contribute(out);
         dev.modding.legacyconnector.v1_12_2.bridge.LegacyWorldPresets1122.contribute(out);
         dev.modding.legacyconnector.v1_12_2.bridge.Spawns1122.contribute(out);
+        dev.modding.legacyconnector.v1_12_2.bridge.BiomeBridge1122.contributeClimates(out);
         dev.modding.legacyconnector.v1_12_2.bridge.Records1122.contribute(out);
         dev.modding.legacyconnector.v1_12_2.bridge.ToolTags1122.contribute(out);
         dev.modding.legacyconnector.v1_12_2.bridge.FluidBridge1122.contributeTags(out);
