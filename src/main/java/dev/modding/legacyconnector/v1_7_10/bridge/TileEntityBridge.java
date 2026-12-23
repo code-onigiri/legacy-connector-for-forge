@@ -381,6 +381,7 @@ public final class TileEntityBridge {
 
     /** Called before legacy code changes the block at {@code pos}: writes back reflective edits to chest views. */
     public static void beforeBlockChange(World world, BlockPos pos) {
+        if (world.mcc$level() == null) return; // a mod's own world that only holds its blocks (StructureLib building a multiblock to measure it)
         var be = blockEntityAt(world.mcc$level(), pos);
         if (be == null) return;
         TileEntity view = VIEWS.get(be);

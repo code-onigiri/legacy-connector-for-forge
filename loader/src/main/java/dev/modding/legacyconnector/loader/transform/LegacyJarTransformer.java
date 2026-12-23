@@ -831,6 +831,7 @@ public final class LegacyJarTransformer {
         for (ClassNode node : nodes.values()) Am2SpellBookFix.apply(node);
         for (ClassNode node : nodes.values()) Am2LecternFix.apply(node);
         if (version == LegacyVersion.V1_7_10) for (ClassNode node : nodes.values()) dev.modding.legacyconnector.loader.transform.compat.PoolCatalystFix.apply(node);
+        if (version == LegacyVersion.V1_7_10) for (ClassNode node : nodes.values()) dev.modding.legacyconnector.loader.transform.compat.ReplicatorAspectsFix.apply(node);
         int downgraded = 0;
         for (ClassNode node : nodes.values()) downgraded += JvmDowngraderStubs.apply(node);
         if (downgraded > 0) result.notes.add(downgraded + " JVM Downgrader stub call(s) turned back into the Java 21 methods they replace");

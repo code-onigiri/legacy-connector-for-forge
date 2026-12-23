@@ -39,6 +39,12 @@ public final class CoreModPlugins {
      */
     private static final Set<String> DATA_ONLY = Set.of("com.gtnewhorizon.gtnhlib.core.GTNHLibCore");
 
+    /**
+     * Coremods that only repair a library of 1.7.10's the game no longer has: Healer takes the JNDI lookup (CVE-2021-44228) out of
+     * log4j 2.0-beta9, reaching into that version's classes. The game's log4j has no such lookup by default.
+     */
+    private static final Set<String> NOT_NEEDED = Set.of("net.glease.healer.Healer");
+
     private CoreModPlugins() {}
 
     public static synchronized void runAll(ClassLoader loader) {
@@ -74,6 +80,10 @@ public final class CoreModPlugins {
         // other's state there, e.g. OpenBlocks requires OpenModsLib's plugin to have run).
         List<Object[]> constructed = new ArrayList<>();
         for (String name : classes) {
+            if (NOT_NEEDED.contains(name)) {
+                LOG.info("Legacy coremod {} is not needed with this game's libraries; skipped", name);
+                continue;
+            }
             timed(name, loader, () -> {
                 legacyconnector.v1_7_10.cpw.mods.fml.relauncher.FMLInjectionData.mcc$setMcVersion(versions.getOrDefault(name, "1.7.10"));
                 Class<?> cls = Class.forName(name, true, loader);
@@ -118,7 +128,14 @@ public final class CoreModPlugins {
         for (Object[] o : ordered) names.add((String) o[0]);
         for (Object[] o : ordered) {
             if (!(o[1] instanceof legacyconnector.v1_7_10.com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader early)) continue;
-            timed((String) o[0], loader, () -> early.getMixins(new LinkedHashSet<>(names)));
+            timed((String) o[0], loader, () -> {
+                try {
+                    early.getMixins(new LinkedHashSet<>(names));
+                } catch (org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError e) {
+                    // the list is an enum in the mod's own mixin package, which Mixin keeps closed once the configs are read; nothing is lost
+                    LOG.debug("Legacy coremod {} keeps its list of mixins in its mixin package: {}", o[0], e.getMessage());
+                }
+            });
         }
     }
 

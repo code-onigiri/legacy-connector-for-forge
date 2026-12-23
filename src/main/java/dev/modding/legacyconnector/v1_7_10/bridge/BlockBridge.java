@@ -543,9 +543,9 @@ public final class BlockBridge {
         }
     }
 
-    /** Old id -> renamed id in a registry (no-op on Forge 1.20.1 where Registry.addAlias does not exist). */
+    /** Old id -> renamed id in a registry: a world saved with the old one loads with the new one (core/registry/RenamedIds). */
     static void aliasRenamed(net.minecraft.core.Registry<?> registry, ResourceLocation old, ResourceLocation now) {
-        // Forge 1.20.1 BuiltInRegistries do not support addAlias
+        dev.modding.legacyconnector.core.registry.RenamedIds.add(registry.key(), old, now);
     }
 
     /**

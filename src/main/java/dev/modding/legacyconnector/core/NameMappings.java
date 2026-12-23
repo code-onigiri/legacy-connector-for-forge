@@ -315,6 +315,17 @@ public final class NameMappings {
         }
     }
 
+    /** How often {@link #steady} asks: a name drawn from four passes for a fixed one in 1 of 16384 cases. */
+    private static final int STEADY_ASKS = 8;
+
+    /** The name {@code ask} gives, or null when it gives another one each time (a mod drawing it at random): that is no name for an id. */
+    public static String steady(java.util.function.Supplier<String> ask) {
+        String first = ask.get();
+        if (first == null) return null;
+        for (int i = 1; i < STEADY_ASKS; i++) if (!first.equals(ask.get())) return null;
+        return first;
+    }
+
     /** {@code ns:path}, or with {@code _2}, {@code _3}... when taken (registration order decides, the same on client and server). */
     private static ResourceLocation unique(String namespace, String path, java.util.function.Predicate<ResourceLocation> taken) {
         ResourceLocation c = new ResourceLocation(namespace, path);
@@ -424,47 +435,42 @@ public final class NameMappings {
                 now = new ResourceLocation(base.getNamespace(), name);
                 source = source(kind, legacyModId, base.getNamespace(), derivedSub.getPath());
             } else if (ownNamesOn(kind) && cached(base, derivedSub, taken) != null) {
-                // the name this subtype had on an earlier start (its own, or learned once its mod could name it): ids stay the same
-                // across starts even when the mod cannot name it this time
+                // the name this subtype had on an earlier start stands, whatever its mod calls it now. Taking a newer name let an id move on
+                // every start: a mod drawing the name at random (dreamcraft's oven glove), or several items whose subtypes share one name
+                // (Tinkers' Construct parts of one material), each start handing the shared id to another of them
                 now = cached(base, derivedSub, taken);
-                // the mod names it now, differently (an earlier build named it from a stand-in's key): the name it gives wins, as on a fresh
-                // install, and the cached one stays a former name (aliased below)
-                String own = own(ownName, derivedSub.getPath(), base.getNamespace(), from.getNamespace(), legacyModId);
-                if (own != null && !own.equals(now.getPath()) && !own.equals(base.getPath())) {
-                    ResourceLocation renamed = new ResourceLocation(base.getNamespace(), own);
-                    if (!OWN_IDS.contains(renamed) && (taken == null || !taken.test(renamed))) {
-                        LOG.info("Subtype {} of {} was {}; its own name now makes it {} (the old id stays an alias)", sub, base, now, renamed);
-                        LearnedNames.rename(base.getNamespace(), derivedSub.getPath(), own);
-                        now = renamed;
-                    }
-                }
                 OWN_IDS.add(now);
                 source = "cached";
             } else if (ownName != null && ownNamesOn(kind)) {
-                String own = own(ownName, derivedSub.getPath(), base.getNamespace(), from.getNamespace(), legacyModId);
+                String own = own(() -> steady(ownName), derivedSub.getPath(), base.getNamespace(), from.getNamespace(), legacyModId);
                 String key = unlocalized == null ? null : own(() -> {
-                    String u = unlocalized.get();
+                    String u = steady(unlocalized);
                     return u == null ? null : u.replaceFirst("^(item|tile)\\.", "");
                 }, derivedSub.getPath(), base.getNamespace(), from.getNamespace(), legacyModId);
                 java.util.List<String> candidates = new java.util.ArrayList<>();
                 if (own != null) candidates.add(own);
                 if (key != null) candidates.add(key);
                 if (own != null && !own.startsWith(base.getPath())) candidates.add(base.getPath() + "_" + own);
+                // a name another subtype had on an earlier start is that one's, also while it is not registered yet
+                java.util.function.Predicate<ResourceLocation> unavailable = id -> taken != null && taken.test(id)
+                        || LearnedNames.usedByOther(id.getNamespace(), id.getPath(), derivedSub.getPath());
                 for (String c : candidates) {
                     if (c.equals(base.getPath())) continue;
                     ResourceLocation id = new ResourceLocation(base.getNamespace(), c);
-                    if (OWN_IDS.contains(id) || taken != null && taken.test(id)) continue;
+                    if (OWN_IDS.contains(id) || unavailable.test(id)) continue;
                     now = id;
                     break;
                 }
                 if (now == null && !candidates.isEmpty() && !candidates.get(0).equals(base.getPath())) {
-                    now = unique(base.getNamespace(), candidates.get(0), taken);
+                    now = unique(base.getNamespace(), candidates.get(0), unavailable);
                 }
                 if (now != null) {
                     OWN_IDS.add(now);
                     source = "name";
-                    // kept, so the subtype keeps this id even on a start where its mod cannot name it (LearnedNames)
-                    LearnedNames.learn(base.getNamespace(), derivedSub.getPath(), now.getPath());
+                    // kept, so the subtype keeps this id from now on (LearnedNames); one that lost its kept name to other content gets this one
+                    if (!LearnedNames.learn(base.getNamespace(), derivedSub.getPath(), now.getPath())) {
+                        LearnedNames.rename(base.getNamespace(), derivedSub.getPath(), now.getPath());
+                    }
                 }
             }
             boolean collided = false;
