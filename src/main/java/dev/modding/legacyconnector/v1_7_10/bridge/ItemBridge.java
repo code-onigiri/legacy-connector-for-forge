@@ -690,7 +690,7 @@ public final class ItemBridge {
         Item outer = discovering;
         discovering = item;
         try {
-            String own = BlockBridge.subtypeOwnName(item, meta);
+            String own = dev.modding.legacyconnector.core.NameMappings.steady(() -> BlockBridge.subtypeOwnName(item, meta));
             return own == null ? null : dev.modding.legacyconnector.core.NameMappings.ownPath(own.replaceFirst("^(item|tile)\\.", ""));
         } catch (RuntimeException | LinkageError e) {
             return null;

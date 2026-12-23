@@ -58,13 +58,17 @@ public class OreDictionary {
         OreDictBridge.registerVanillaDefaults();
     }
 
-    public static int getOreID(String name) {
+    /**
+     * The id of a name, a new one for a name not seen yet. The client's and the integrated server's thread both ask: two new names at once got
+     * mixed up ids, and a name listed before its stacks failed the other thread's walk over all names (CoFH Core's when a player joins).
+     */
+    public static synchronized int getOreID(String name) {
         Integer id = nameToId.get(name);
         if (id == null) {
-            idToName.add(name);
-            id = idToName.size() - 1;
-            nameToId.put(name, id);
+            id = idToName.size();
             idToStack.add(new OreList<>(id, changedLists, unreadLists));
+            idToName.add(name);
+            nameToId.put(name, id);
         }
         return id;
     }

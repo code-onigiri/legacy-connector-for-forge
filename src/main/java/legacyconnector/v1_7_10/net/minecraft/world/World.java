@@ -1263,6 +1263,8 @@ public class World implements IBlockAccess {
     }
 
     public boolean setBlockToAir(int x, int y, int z) {
+        // 1.7.10's setBlockToAir was setBlock: a mod's own world without a modern level overrides that one (StructureLib's)
+        if (lvl() == null) return setBlock(x, y, z, legacyconnector.v1_7_10.net.minecraft.init.Blocks.air, 0, 3);
         if (outsideRegion(pos(x, y, z))) {
             dev.modding.legacyconnector.core.worldgen.GenAudit.write(dev.modding.legacyconnector.core.worldgen.GenAudit.Outcome.DROPPED_OUTSIDE_REGION);
             return false;
@@ -1491,7 +1493,8 @@ public class World implements IBlockAccess {
         // a client world in single player (1.2.5-1.6.4 mods read Minecraft.theWorld.saveHandler to find the save folder): the integrated server's
         if (server == null && level != null && level.isClientSide() && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) server = ClientServers.integrated();
         java.io.File dir = server != null ? server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toFile() : new java.io.File(".");
-        return new legacyconnector.v1_7_10.net.minecraft.world.storage.SaveHandler(dir, dir.getName());
+        // the root path is "world/.": the folder's name is the normalised path's (CosmeticArmor saved its players in "saves/.")
+        return new legacyconnector.v1_7_10.net.minecraft.world.storage.SaveHandler(dir, dir.toPath().toAbsolutePath().normalize().toFile().getName());
     }
 
     /** Client-only lookup in its own class: a dedicated server must never load the client classes. */
@@ -2113,6 +2116,7 @@ public class World implements IBlockAccess {
 
     /** {@link #getChunkFromChunkCoords} for the layer's own code: null where the chunk is not available. */
     public legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk mcc$chunkOrNull(int cx, int cz) {
+        if (lvl() == null) return null; // a mod's own world without a modern level behind it
         if (lvl() instanceof net.minecraft.server.level.ServerLevel sl && !sl.getServer().isSameThread()) {
             // another thread (the render thread reading the integrated server's world, as BuildCraft's RenderTank does): the level would
             // block until the busy server thread answers; 1.7.10 read the loaded chunk directly and had nothing for an unloaded one

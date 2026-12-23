@@ -210,6 +210,22 @@ public final class ResourceCompat {
         }
     }
 
+    /**
+     * {@code URI.getPath()}: the jar's path for a {@code jar:file:...!/} location, which has none of its own. A coremod that opens its own jar
+     * by its class's location (OpenSecurity unpacks its alarm sounds) stopped on the null.
+     */
+    public static String getPath(java.net.URI uri) {
+        String path = uri.getPath();
+        if (path != null || !"jar".equalsIgnoreCase(uri.getScheme())) return path;
+        String inner = uri.getRawSchemeSpecificPart();
+        int end = inner.indexOf("!/");
+        try {
+            return java.net.URI.create(end < 0 ? inner : inner.substring(0, end)).getPath();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static boolean isArchive(String path) {
         String lower = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(".jar") || lower.endsWith(".zip");

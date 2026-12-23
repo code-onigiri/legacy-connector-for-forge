@@ -104,6 +104,7 @@ public final class JavaCompatRedirects {
         virtualToStatic("java/lang/ClassLoader", "getResourceAsStream", "(Ljava/lang/String;)Ljava/io/InputStream;", COMPAT + "ResourceCompat");
         virtualToStatic("java/lang/ClassLoader", "getResources", "(Ljava/lang/String;)Ljava/util/Enumeration;", COMPAT + "ResourceCompat");
         virtualToStatic("java/security/CodeSource", "getLocation", "()Ljava/net/URL;", COMPAT + "ResourceCompat");
+        virtualToStatic("java/net/URI", "getPath", "()Ljava/lang/String;", COMPAT + "ResourceCompat");
         // Network calls without timeouts stall the loading thread as long as a dead host takes to give up (NetCompat).
         // Real and canonical paths take a file system lookup per folder on Windows; mods resolve the same folders per chunk (FileCompat).
         virtualToStatic("java/nio/file/Path", "toRealPath", "([Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", COMPAT + "FileCompat");

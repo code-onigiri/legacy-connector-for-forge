@@ -42,7 +42,8 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
 
         /**
          * No world is loaded (a legacy main menu drawing the player's head and name): a modern player cannot be built without a
-         * level, so a hollow remote player that only knows its profile and an empty inventory stands in (skin and name lookups work, nothing ticks it).
+         * level, so a hollow remote player that only knows its profile, an empty inventory and its shared flags (sneaking, sprinting) stands in
+         * (skin and name lookups work, nothing ticks it).
          */
         private static Player menuStandIn(com.mojang.authlib.GameProfile profile) {
             try {
@@ -60,7 +61,8 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
                                 : type == net.minecraft.world.entity.player.Abilities.class ? new net.minecraft.world.entity.player.Abilities()
                                 : type == net.minecraft.world.food.FoodData.class ? new net.minecraft.world.food.FoodData()
                                 : type == net.minecraft.world.phys.Vec3.class ? net.minecraft.world.phys.Vec3.ZERO
-                                : type == net.minecraft.core.BlockPos.class ? net.minecraft.core.BlockPos.ZERO : null;
+                                : type == net.minecraft.core.BlockPos.class ? net.minecraft.core.BlockPos.ZERO
+                                : type == net.minecraft.network.syncher.SynchedEntityData.class ? flags(player) : null;
                         if (value != null) unsafe.putObject(player, unsafe.objectFieldOffset(field), value);
                     }
                 }
@@ -68,6 +70,12 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
             } catch (ReflectiveOperationException | RuntimeException e) {
                 throw new IllegalStateException("cannot make a menu stand-in player", e);
             }
+        }
+
+        private static net.minecraft.network.syncher.SynchedEntityData flags(net.minecraft.world.entity.Entity player) {
+            var data = new net.minecraft.network.syncher.SynchedEntityData(player);
+            data.define(net.minecraft.world.entity.Entity.DATA_SHARED_FLAGS_ID, (byte) 0);
+            return data;
         }
     }
 

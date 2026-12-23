@@ -253,6 +253,7 @@ public final class LegacyConnector {
 
         game.addListener(EventPriority.HIGHEST, dev.modding.legacyconnector.v1_7_10.bridge.ItemBridge::onAttributeModifiers);
         dev.modding.legacyconnector.core.LevelReleases.register(game);
+        dev.modding.legacyconnector.core.registry.RenamedIds.register(game);
         dev.modding.legacyconnector.core.WorldStateReset.register(game);
         dev.modding.legacyconnector.core.DimensionWeather.register(game);
         dev.modding.legacyconnector.core.pack.LegacyRecipeSync.register(game);

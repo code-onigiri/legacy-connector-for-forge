@@ -253,8 +253,15 @@ public class Loader {
         return out;
     }
 
+    /** The mod whose code runs: the one being loaded or, as FML's {@code findActiveContainerFromStack}, that of the nearest mod class on the stack. */
     public ModContainer activeModContainer() {
-        return LegacyModContainer1710.active();
+        ModContainer active = LegacyModContainer1710.active();
+        if (active != null) return active;
+        String id = dev.modding.legacyconnector.core.degraded.Ledgers.ownerFromStack();
+        for (LegacyModRecord r : LegacyMods.ordered()) {
+            if (r.legacyId.equals(id) && r.platformData instanceof LegacyModContainer1710 c) return c;
+        }
+        return null;
     }
 
     public String getMCVersionString() {
