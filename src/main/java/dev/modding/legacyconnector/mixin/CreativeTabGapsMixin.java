@@ -18,13 +18,13 @@ public abstract class CreativeTabGapsMixin {
 
     /** The second {@code addAll} of {@code selectTab} takes a category tab's stacks (the first loads a saved hotbar). */
     @ModifyArg(method = "selectTab(Lnet/minecraft/world/item/CreativeModeTab;)V", require = 0,
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;addAll(Ljava/util/Collection;)Z", ordinal = 1))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;addAll(Ljava/util/Collection;)Z", ordinal = 1, remap = false))
     private Collection<ItemStack> legacyconnector$gapsOnSelect(Collection<ItemStack> shown) {
         return CreativeGaps.arrange(selectedTab, shown);
     }
 
     @ModifyArg(method = "refreshCurrentTabContents(Ljava/util/Collection;)V", require = 0,
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;addAll(Ljava/util/Collection;)Z"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/core/NonNullList;addAll(Ljava/util/Collection;)Z", remap = false))
     private Collection<ItemStack> legacyconnector$gapsOnRefresh(Collection<ItemStack> shown) {
         return CreativeGaps.arrange(selectedTab, shown);
     }

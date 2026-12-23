@@ -20,7 +20,6 @@ public class LegacyTallModelLightMixin {
     @Inject(method = "calculateShape", at = @At("TAIL"), require = 0)
     private void legacyconnector$lightWithinCell(BlockAndTintGetter level, BlockState state, BlockPos pos, int[] vertices, Direction direction,
             float[] shape, BitSet flags, CallbackInfo ci) {
-        if (shape != null && (state.getBlock() instanceof Legacy1122Block || state.getBlock() instanceof LegacyBlockAdapter
-               )) CellLight.clampToCell(shape);
+        if (shape != null && (state.getBlock() instanceof Legacy1122Block || state.getBlock() instanceof LegacyBlockAdapter)) CellLight.clampToCell(shape);
     }
 }

@@ -35,6 +35,13 @@ public final class LegacySprites {
     private static int reportedMissing;
 
     public static final class ModResources extends legacyconnector.v1_7_10.net.minecraft.client.resources.SimpleReloadableResourceManager {
+        public ModResources() {
+            var vanilla = new legacyconnector.v1_7_10.net.minecraft.client.resources.FallbackResourceManager(
+                    legacyconnector.v1_7_10.net.minecraft.client.resources.ResourcePackRepository.INSTANCE.rprMetadataSerializer);
+            vanilla.addResourcePack(legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE);
+            domainResourceManagers.put("minecraft", vanilla);
+        }
+
         @Override
         public Set getResourceDomains() {
             return Set.of();

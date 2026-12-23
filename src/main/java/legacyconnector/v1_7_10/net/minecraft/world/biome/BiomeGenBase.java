@@ -95,7 +95,7 @@ public class BiomeGenBase {
             new dev.modding.legacyconnector.core.worldgen.LegacyClimate[256];
 
     static {
-        for (int i = 0; i < biomeList.length; i++) if (biomeList[i] != null) MCC_CLIMATE_BASE[i] = biomeList[i].mcc$climate();
+        for (int i = 0; i < MCC_CLIMATE_BASE.length; i++) if (biomeList[i] != null) MCC_CLIMATE_BASE[i] = biomeList[i].mcc$climate();
     }
 
     private dev.modding.legacyconnector.core.worldgen.LegacyClimate mcc$climate() {
@@ -105,9 +105,11 @@ public class BiomeGenBase {
     /** What mods wrote into the climate fields of the game's own biomes ({@code temperature}, {@code setEnableSnow()}, ...), by biome. */
     public static java.util.Map<BiomeGenBase, dev.modding.legacyconnector.core.worldgen.LegacyClimate.Change> mcc$climateChanges() {
         var out = new java.util.LinkedHashMap<BiomeGenBase, dev.modding.legacyconnector.core.worldgen.LegacyClimate.Change>();
-        for (int i = 0; i < biomeList.length; i++) {
+        // EndlessIDs expands the registry, not the set of vanilla biomes we captured.
+        for (int i = 0; i < MCC_CLIMATE_BASE.length; i++) {
+            if (MCC_CLIMATE_BASE[i] == null) continue;
             BiomeGenBase b = biomeList[i];
-            if (MCC_CLIMATE_BASE[i] == null || b == null || b.mcc$owner != null) continue;
+            if (b == null || b.mcc$owner != null) continue;
             var change = MCC_CLIMATE_BASE[i].changeTo(b.mcc$climate());
             if (change != null) out.put(b, change);
         }

@@ -196,7 +196,12 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
 
     @Override
     public int getGlTextureId() {
-        return 0;
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return 0;
+        var atlas = dev.modding.legacyconnector.core.client.StitchedAtlases.blocks();
+        if (atlas == null) return 0;
+        int id = atlas.getId();
+        dev.modding.legacyconnector.v1_7_10.client.RawGlTextures.remember(id, atlas.location());
+        return id;
     }
 
     public int getTextureType() {

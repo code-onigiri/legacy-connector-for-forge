@@ -23,7 +23,7 @@ public class FallbackResourceManager implements IResourceManager {
 
     public void addResourcePack(IResourcePack pack) {
         resourcePacks.add(pack);
-        LegacyResourcePacks.add(pack);
+        if (pack != DefaultResourcePack.mcc$INSTANCE) LegacyResourcePacks.add(pack);
     }
 
     @Override
@@ -40,10 +40,11 @@ public class FallbackResourceManager implements IResourceManager {
         throw new FileNotFoundException(location.toString());
     }
 
-    /** The newest pack that has {@code location}, or null. */
+    /** Only mod packs: the default pack maps vanilla names through TextureLocations, which calls back here. */
     public IResourcePack mcc$packWith(ResourceLocation location) {
         for (int i = resourcePacks.size() - 1; i >= 0; i--) {
             IResourcePack pack = (IResourcePack) resourcePacks.get(i);
+            if (pack == DefaultResourcePack.mcc$INSTANCE) continue;
             try {
                 if (pack.resourceExists(location)) return pack;
             } catch (RuntimeException | LinkageError e) {
