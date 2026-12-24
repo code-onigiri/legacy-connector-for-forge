@@ -374,13 +374,13 @@ public class World implements IBlockAccess {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof World other)) return false;
-        Level mine = mcc$fullLevel();
-        return mine != null && mine == other.mcc$fullLevel();
+        Level mine = mcc$levelObject();
+        return mine != null && mine == other.mcc$levelObject();
     }
 
     @Override
     public int hashCode() {
-        Level level = mcc$fullLevel();
+        Level level = mcc$levelObject();
         return level != null ? System.identityHashCode(level) : System.identityHashCode(this);
     }
 

@@ -9,7 +9,8 @@
 - Scape and Run: Parasites 1.12.2: client view access no longer loads client classes on dedicated servers, client respawn requests work, mod furnaces and custom inventory interaction objects open their menus, and mod `PotionType`s get modern `Potion` entries so potion advancements load.
 - HBM 1.7.10: explosion exposure (`World.getBlockDensity`) is real instead of constant 1, block tooltips delegate to the block, `Mouse.next()` consumes the held LWJGL event, lightmap disable/enable reaches the renderer, and `Block.getIdFromBlock(null)` returns air id 0.
 - VisibleRayGenerator / IC2 1.7.10: `World.calculateInitialSkylight` applies the time-of-day darkening; IC2 bundled EJML is merged into the translated jar.
-- Performance: 1.7.10 entity persistent-data views and AI task snapshots are reused; legacy sound attenuation wrappers use weak values; legacy mixin configs carry `minVersion` 0.8.
+- Performance: 1.7.10 entity persistent-data views and AI task snapshots are reused; legacy sound attenuation wrappers use weak values; legacy mixin configs carry `minVersion` 0.8; legacy surface-event scratch arrays are reused per generation thread.
+- Fixed worlds whose legacy dimensions list biomes of mods that are no longer installed (for example HBM/SRP biomes in an ExtraUtilities dimension) failing to load with `WorldGenSettings: Not a map`; missing biomes are filtered from the connector's legacy biome sources.
 
 ### 日本語
 - [本家 `7a59574d72`](https://github.com/KyleBeep/Legacy-Connector/commit/7a59574d72) までの更新から、既存の 1.7.10 系・1.12.2 系向けにディメンション移動、エンティティデータの保存、1.12.2 の進捗や JEI のレシピ転送などを移植しました。
@@ -18,7 +19,8 @@
 - Scape and Run: Parasites 1.12.2: 専用サーバーでクライアントビュー取得がクライアントクラスを読まないようにし、クライアント再スポーン要求、MOD の furnace / 独自インベントリ GUI、`PotionType` の現行 `Potion` 登録（進捗のポーション条件）を修正しました。
 - HBM 1.7.10: 爆発の遮蔽計算 (`World.getBlockDensity`) を実装し、ブロックのツールチップ委譲、`Mouse.next()` のイベント消費、ライトマップの無効化/有効化、`Block.getIdFromBlock(null)` の air ID 0 を修正しました。
 - VisibleRayGenerator / IC2 1.7.10: `World.calculateInitialSkylight` で時間帯の暗さを反映し、IC2 同梱の EJML を変換後 JAR に統合しました。
-- パフォーマンス: 1.7.10 のエンティティ永続データビューと AI タスクスナップショットを再利用し、サウンド減衰ラッパーを弱参照値にし、旧 Mixin 設定に `minVersion` 0.8 を付与しました。
+- パフォーマンス: 1.7.10 のエンティティ永続データビューと AI タスクスナップショットを再利用し、サウンド減衰ラッパーを弱参照値にし、旧 Mixin 設定に `minVersion` 0.8 を付与しました。旧地形イベントの作業配列も生成スレッドごとに再利用します。
+- 旧ディメンションが未導入 MOD のバイオーム（例: ExtraUtilities ディメンション内の HBM/SRP バイオーム）を列挙しているワールドが `WorldGenSettings: Not a map` で開けない問題を修正しました。コネクタの旧バイオームソースからは存在しないバイオームを除外します。
 
 ## 0.6.0-forge1.20.1-0.2.9-alpha
 

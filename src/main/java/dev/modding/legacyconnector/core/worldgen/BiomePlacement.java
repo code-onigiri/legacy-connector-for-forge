@@ -24,9 +24,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Places legacy mod biomes in the overworld by sharing the climate points of their vanilla analogs. TerraBlender is a required dependency
- * and the placement path: the biomes join its overworld layout as regions (the connector-owned multi-noise overlay below is only a
- * safety net for when the region registration itself fails).
+ * Places legacy mod biomes in the overworld by sharing the climate points of their vanilla analogs. TerraBlender is the optional
+ * preferred placement path when installed: the biomes join its overworld layout as regions; without TerraBlender (or when the
+ * region registration itself fails), the connector-owned multi-noise overlay below places them directly.
  * Each legacy biome is modelled on a vanilla land biome (its "analog", chosen by the legacy family from the
  * legacy climate and type tags) and takes a share of that biome's parameter points, split along the humidity axis in
  * proportion to its legacy weight.
@@ -144,7 +144,7 @@ public final class BiomePlacement {
         });
     }
 
-    /** Registers the TerraBlender regions (a required dependency). */
+    /** Registers the TerraBlender regions when TerraBlender is installed. */
     public static synchronized void registerTerraBlender() {
         if (terraBlenderRegistered || !commonSetupDone || !dev.modding.legacyconnector.core.NativeMods.isLoaded("terrablender")) return;
         List<Entry> list = entries();
