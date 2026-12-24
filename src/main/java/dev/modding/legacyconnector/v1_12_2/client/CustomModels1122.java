@@ -255,9 +255,9 @@ public final class CustomModels1122 {
     }
 
     /** The locations of the loader models baked for states beyond a block's metadata. */
-    private static final java.util.Set<net.minecraft.client.resources.model.ModelResourceLocation> STATE_MODELS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<net.minecraft.resources.ResourceLocation> STATE_MODELS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    static boolean isStateModel(net.minecraft.client.resources.model.ModelResourceLocation location) {
+    static boolean isStateModel(net.minecraft.resources.ResourceLocation location) {
         return location != null && STATE_MODELS.contains(location);
     }
 
@@ -285,7 +285,7 @@ public final class CustomModels1122 {
                     // a state beyond the block's metadata (a connection): its own model, chosen by the actual state (ActualStateModels1122)
                     var location = Models1122.stateLocations().get(dev.modding.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(variant.state()));
                     if (location != null) {
-                        models.put(location, Models1122.modern(baked));
+                        ((Map) models).put(location, Models1122.modern(baked));
                         STATE_MODELS.add(location);
                     }
                     continue;

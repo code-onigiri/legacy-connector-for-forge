@@ -942,7 +942,18 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
     private boolean mcc$writeLevel(net.minecraft.core.BlockPos p, BlockState modernState, int flags) {
         var level = acc();
         boolean placed = level.setBlock(p, modernState, flags);
-        if (placed) dev.modding.legacyconnector.core.ClickAim.wrote(level, p, flags);
+        if (placed) {
+            dev.modding.legacyconnector.core.ClickAim.wrote(level, p, flags);
+            if (level instanceof ServerLevel server && modernState.hasBlockEntity()) {
+                var be = server.getBlockEntity(p);
+                if (be instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) {
+                    var packet = net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(be);
+                    for (var player : server.players()) {
+                        if (player.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) <= 64 * 64) player.connection.send(packet);
+                    }
+                }
+            }
+        }
         return placed;
     }
 
