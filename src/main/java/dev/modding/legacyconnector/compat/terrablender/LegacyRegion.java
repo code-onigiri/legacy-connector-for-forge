@@ -42,7 +42,8 @@ public final class LegacyRegion extends Region {
     public void addBiomes(Registry<Biome> registry, Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> mapper) {
         try {
             List<BiomePlacement.Entry> entries = BiomePlacement.entries().stream()
-                    .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog())).toList();
+                    .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog()))
+                    .map(e -> e.hill() == null || registry.containsKey(e.hill()) ? e : e.withHill(null)).toList();
             List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> points =
                     BiomePlacement.region(BiomePlacement.vanillaOverworld(), entries, index, count, k -> k, k -> k, dev.modding.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
             points.forEach(mapper);
