@@ -1700,8 +1700,21 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
 
     // ------------------------------------------------------------------ tile entities
 
+    /** The removed block's tile entity while its drops are worked out (the block is gone from the level already). */
+    private static final ThreadLocal<Object[]> DROP_TILE = new ThreadLocal<>();
+
+    public void mcc$useDropTile(BlockPos pos, TileEntity tile) {
+        DROP_TILE.set(new Object[] {this, pos, tile});
+    }
+
+    public void mcc$clearDropTile() {
+        DROP_TILE.remove();
+    }
+
     @Override
     public TileEntity getTileEntity(BlockPos pos) {
+        var drop = DROP_TILE.get();
+        if (drop != null && drop[0] == this && drop[1].equals(pos)) return (TileEntity) drop[2];
         var p = modern(pos);
         TileEntity scratch = shiftedTile(p, pos);
         if (scratch != null) return scratch;

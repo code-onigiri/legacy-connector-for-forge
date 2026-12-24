@@ -38,6 +38,15 @@ public final class CustomModels1122 {
         return present(baking, location);
     }
 
+    /** The baked plain model (ModelEvent.RegisterAdditional) of a bake in progress, or null. */
+    @SuppressWarnings("unchecked")
+    public static BakedModel bakingModel(net.minecraft.resources.ResourceLocation location) {
+        if (baking == null || location == null) return null;
+        var models = (Map<net.minecraft.resources.ResourceLocation, BakedModel>) (Map) baking;
+        BakedModel found = models.get(location);
+        return found == null || found == models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION) ? null : found;
+    }
+
     static BakedModel present(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models,
             net.minecraft.client.resources.model.ModelResourceLocation location) {
         if (models == null) return null;
