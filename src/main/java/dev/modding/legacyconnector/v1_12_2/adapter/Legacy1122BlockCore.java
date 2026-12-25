@@ -826,7 +826,10 @@ public final class Legacy1122BlockCore {
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
             net.minecraft.world.level.material.FluidState fluid) {
         if (!removed) return host.mcc$super$onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
-        // the mod's removedByPlayer calls onBlockHarvested itself, as Forge's did
+        // The mod's removedByPlayer calls onBlockHarvested itself, as Forge's did. Modern Forge's default
+        // onDestroyedByPlayer first calls Block.playerWillDestroy, which sends the 2001 break event (sound and
+        // particles); a mod that replaces removedByPlayer still needs that event.
+        host.mcc$super$playerWillDestroy(level, pos, state, player);
         try {
             return legacy.removedByPlayer(state(state), world(level), pos(pos), player(player), willHarvest);
         } catch (RuntimeException | LinkageError e) {
@@ -1797,6 +1800,9 @@ public final class Legacy1122BlockCore {
         World w = world(level);
         IBlockState legacyState = state(state);
         Entity breaker = params.getOptionalParameter(LootContextParams.THIS_ENTITY);
+        BlockEntity oldHost = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity oldTile = oldHost instanceof Legacy1122BlockEntity host ? host.legacy() : null;
+        if (oldTile != null) w.mcc$useDropTile(pos(pos), oldTile);
         List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> drops;
         try {
             if (silk && legacy.canSilkHarvest(w, pos(pos), legacyState, breaker instanceof Player p ? player(p) : null)) {
@@ -1811,6 +1817,8 @@ public final class Legacy1122BlockCore {
             LegacyCall.failed("getDrops", legacy, e, null);
             failure("getDrops", e);
             return List.of();
+        } finally {
+            if (oldTile != null) w.mcc$clearDropTile();
         }
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         for (var s : drops) if (s != null && !s.isEmpty()) out.add(Stacks1122.toModern(s));

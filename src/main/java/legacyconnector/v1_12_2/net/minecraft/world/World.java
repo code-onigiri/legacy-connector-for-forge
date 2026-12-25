@@ -942,7 +942,25 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
     private boolean mcc$writeLevel(net.minecraft.core.BlockPos p, BlockState modernState, int flags) {
         var level = acc();
         boolean placed = level.setBlock(p, modernState, flags);
-        if (placed) dev.modding.legacyconnector.core.ClickAim.wrote(level, p, flags);
+        if (placed) {
+            dev.modding.legacyconnector.core.ClickAim.wrote(level, p, flags);
+            // A legacy item that places a tile block with flag 0 (IC2's crop stick) expects the block entity to
+            // exist before its immediate setTileEntity call; modern setBlock with no update flags may leave it out.
+            if (modernState.hasBlockEntity() && level.getBlockEntity(p) == null
+                    && modernState.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock) {
+                var created = entityBlock.newBlockEntity(p, modernState);
+                if (created != null && level instanceof Level l) l.setBlockEntity(created);
+            }
+            if (level instanceof ServerLevel server && modernState.hasBlockEntity()) {
+                var be = server.getBlockEntity(p);
+                if (be instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) {
+                    var packet = net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(be);
+                    for (var player : server.players()) {
+                        if (player.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) <= 64 * 64) player.connection.send(packet);
+                    }
+                }
+            }
+        }
         return placed;
     }
 
@@ -991,7 +1009,10 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
 
     private boolean mcc$loaded(int x, int z) {
         // getChunkNow alone always returns null on a mod's worker thread, even for the chunk it just read.
-        return acc() instanceof ServerLevel sl ? dev.modding.legacyconnector.core.ReadyChunks.ready(sl, x, z) : acc().hasChunk(x, z);
+        // A chunk being loaded already has a holder before its full chunk is visible (IC2's energy net checks
+        // isBlockLoaded while queued cable additions are processed at login, and dropped every one of them).
+        return acc() instanceof ServerLevel sl ? sl.hasChunk(x, z) || dev.modding.legacyconnector.core.ReadyChunks.holder(sl, x, z) != null
+                || dev.modding.legacyconnector.core.ReadyChunks.ready(sl, x, z) : acc().hasChunk(x, z);
     }
 
     public boolean isAreaLoaded(BlockPos center, int radius) {
@@ -1689,8 +1710,21 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
 
     // ------------------------------------------------------------------ tile entities
 
+    /** The removed block's tile entity while its drops are worked out (the block is gone from the level already). */
+    private static final ThreadLocal<Object[]> DROP_TILE = new ThreadLocal<>();
+
+    public void mcc$useDropTile(BlockPos pos, TileEntity tile) {
+        DROP_TILE.set(new Object[] {this, pos, tile});
+    }
+
+    public void mcc$clearDropTile() {
+        DROP_TILE.remove();
+    }
+
     @Override
     public TileEntity getTileEntity(BlockPos pos) {
+        var drop = DROP_TILE.get();
+        if (drop != null && drop[0] == this && drop[1].equals(pos)) return (TileEntity) drop[2];
         var p = modern(pos);
         TileEntity scratch = shiftedTile(p, pos);
         if (scratch != null) return scratch;
@@ -1823,6 +1857,16 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
             return;
         }
         var be = acc().getBlockEntity(p);
+        if (be == null) {
+            var state = acc().getBlockState(p);
+            if (state.hasBlockEntity() && state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock) {
+                var created = entityBlock.newBlockEntity(p, state);
+                if (created != null && acc() instanceof Level l) {
+                    l.setBlockEntity(created);
+                    be = created;
+                }
+            }
+        }
         if (be instanceof dev.modding.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity host) {
             tileEntity.setPos(pos);
             host.mcc$setLegacy(tileEntity);
